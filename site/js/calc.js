@@ -133,6 +133,7 @@
         h += "<tr><td>" + r.year + "</td><td>" + money(r.paid, c) + "</td><td>" + money(r.interest, c) + "</td><td>" + money(r.principal, c) + "</td><td>" + money(r.balance, c) + "</td></tr>";
       });
       h += "</tbody></table></div></details>";
+      h += tips();                                                       // French pages only (CP.tips)
       out.innerHTML = h;
     }
   };
@@ -164,6 +165,7 @@
       if (ins > 0) h += "<div class='kv'><span>" + t("total_insurance") + "</span><b>" + money(res.insurance, c) + "</b></div>";
       if (down > 0) h += "<div class='kv total'><span>" + t("max_purchase") + "</span><b>" + money(res.purchase, c) + "</b></div>";
       h += "<p class='small'>" + t("cap_explain", { ratio: fmt(ratio, ratio % 1 ? 1 : 0), income: money(inc, c), debts: money(debts, c), budget: money(res.budget, c) }) + "</p>";
+      h += tips({ ins: ins > 0 });                                       // French pages only (CP.tips)
       out.innerHTML = h;
     }
   };
@@ -850,6 +852,7 @@
         h += "<tr><td>" + label + "</td><td>" + fmt(b.rate / 1000, 3) + " %</td><td>" + ec(b.base) + "</td><td>" + ec(b.fee) + "</td></tr>";
       });
       h += "</tbody></table></div><p class='small'>" + t("nf_note") + "</p>";
+      h += tips();                                                       // French pages only (CP.tips)
       out.innerHTML = h;
     }
   };
