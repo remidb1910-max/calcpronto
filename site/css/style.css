@@ -268,3 +268,7 @@ nav.top .dd-panel a{padding:10px 8px}
 .sticky-cta .cta{white-space:nowrap;padding:11px 14px}
 body.has-sticky{padding-bottom:76px}
 @media(min-width:900px){.sticky-cta{display:none}body.has-sticky{padding-bottom:0}}
+/* Offers shown directly under a calculator and at the top of a guide */
+.offers-band{margin:22px 0}
+.offers-band h2{font-size:1.2rem;margin-bottom:4px}
+.offers-band .small{margin:6px 0 0}
