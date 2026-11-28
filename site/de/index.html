@@ -146,5 +146,5 @@ document.querySelectorAll('section.topic').forEach(function(sec){var n=0;
 sec.querySelectorAll('li').forEach(function(li){var k=norm(li.dataset.k),ok=words.every(function(w){return k.indexOf(w)>=0});li.hidden=!ok;if(ok)n++});
 sec.hidden=!n;shown+=n});none.hidden=shown>0;quick.hidden=words.length>0;document.getElementById('features').hidden=words.length>0;browse.hidden=words.length>0})})();
 </script>
-</body>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
 </html>
