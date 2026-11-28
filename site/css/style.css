@@ -272,3 +272,35 @@ body.has-sticky{padding-bottom:76px}
 .offers-band{margin:22px 0}
 .offers-band h2{font-size:1.2rem;margin-bottom:4px}
 .offers-band .small{margin:6px 0 0}
+
+/* --- Colour pass (28 Nov 2026): the site read as flat grey-white. More depth and colour, same structure. --- */
+body{background:linear-gradient(180deg,#e6f3ed 0,#f6f8fa 460px) no-repeat,var(--bg)}
+header.site{box-shadow:0 6px 18px rgba(22,32,43,.06)}
+header.site::after{content:"";display:block;height:3px;background:linear-gradient(90deg,#0b6e4f,#18a37a 55%,#f2a900)}
+.hero{margin:4px 0 0;padding:46px 22px 32px;border-radius:22px;color:#fff;background:radial-gradient(900px 340px at 88% -20%,rgba(242,169,0,.38),transparent 62%),radial-gradient(700px 300px at 0% 120%,rgba(255,255,255,.10),transparent 60%),linear-gradient(135deg,#064a35 0%,#0b6e4f 48%,#13936e 100%);box-shadow:0 18px 40px rgba(11,110,79,.24)}
+.hero h1{color:#fff}
+.hero .sub{color:#d9f0e7}
+.search input{border-color:transparent;box-shadow:0 10px 28px rgba(0,0,0,.20)}
+.search input:focus{outline:3px solid rgba(242,169,0,.75)}
+.quick span{color:#d9f0e7}
+.quick a{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.38);color:#fff}
+.quick a:hover{background:#fff;color:var(--brand);border-color:#fff}
+@media (max-width:640px){.hero{padding:28px 14px 22px;border-radius:16px}}
+.topic{border-top:4px solid var(--tc,var(--brand));box-shadow:0 1px 2px rgba(22,32,43,.04),0 8px 22px rgba(22,32,43,.06);transition:transform .15s,box-shadow .15s}
+.topic:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(22,32,43,.05),0 14px 30px rgba(22,32,43,.10)}
+.topic h3 .emo{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:11px;background:var(--tb,var(--brand-2));font-size:1.25rem;flex:none}
+.topic li a b{color:var(--tc,var(--brand))}
+#business{--tc:#0b6e4f;--tb:#dff1e9}#realestate{--tc:#1a64a8;--tb:#e1eefa}#work{--tc:#6546b8;--tb:#ece6fa}#finance{--tc:#8f5c00;--tb:#fcefd2}#travel{--tc:#0a7272;--tb:#daf2f2}
+h2.browse{margin-top:1.6em}
+main > .wrap > h1{position:relative;padding-bottom:.4em}
+main > .wrap > h1::after{content:"";position:absolute;left:0;bottom:0;width:68px;height:5px;border-radius:3px;background:linear-gradient(90deg,#0b6e4f,#f2a900)}
+.grid > .card:first-child{border-top:4px solid var(--brand)}
+.grid > .card:last-child{border-top:4px solid var(--accent)}
+button.primary,.cta,.feature em,.offer em,.next .btn{background:linear-gradient(180deg,#11926a,#0b6e4f)}
+.tile{box-shadow:0 1px 2px rgba(22,32,43,.04),0 6px 16px rgba(22,32,43,.05);border-left:4px solid transparent}
+.tile:hover{border-left-color:var(--accent);box-shadow:0 2px 4px rgba(22,32,43,.05),0 12px 26px rgba(22,32,43,.10)}
+.faq details{box-shadow:0 1px 2px rgba(22,32,43,.04)}
+.faq details[open]{border-color:#c5e2d5;background:#fbfefc}
+footer.site{background:#0f241c;color:#b7cbc2;border-top:0;margin-top:20px}
+footer.site a{color:#e2efe9}
+footer.site b{color:#fff}
