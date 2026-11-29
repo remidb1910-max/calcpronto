@@ -1235,6 +1235,105 @@
     }
   };
 
+  // ------------------------------------------------------------ French property capital gains tax 2026
+  // Same rules as the pvimmofr engine of the CalcPronto AI tools. Exact integer arithmetic: amounts in cents, allowance
+  // rates in hundredths of a percent (6 % -> 600), each line rounded half up to the cent, a co-owner's share rounded down.
+  var PropertyGain = {
+    BP: 10000, IR: 1900, PS: 1720, ACQ: 750, WORKS: 1500, WORKS_YEARS: 5, SURTAX_MIN: 5000000, EXEMPT_PRICE: 1500000,
+    MAX: 10000000000,                       // 100 000 000 € in cents
+    // surtax (CGI art. 1609 nonies G): [upper bound in cents, a, b], tax = (a x gain - b) / 100 cents
+    BRACKETS: [[6000000, 7, 30000000], [10000000, 2, 0], [11000000, 13, 110000000], [15000000, 3, 0], [16000000, 19, 240000000],
+               [20000000, 4, 0], [21000000, 25, 420000000], [25000000, 5, 0], [26000000, 31, 650000000], [null, 6, 0]],
+    bp: function (c, r) { return Math.floor((2 * c * r + 10000) / 20000); },
+    irBp: function (n) { return n <= 5 ? 0 : (n < 22 ? 600 * (n - 5) : 10000); },
+    psBp: function (n) { return n <= 5 ? 0 : (n < 22 ? 165 * (n - 5) : (n < 30 ? 2800 + 900 * (n - 22) : 10000)); },
+    surtax: function (c) {
+      if (c <= PropertyGain.SURTAX_MIN) return 0;
+      var B = PropertyGain.BRACKETS;
+      for (var i = 0; i < B.length; i++) {
+        if (B[i][0] === null || c <= B[i][0]) return Math.floor((2 * (B[i][1] * c - B[i][2]) + 100) / 200);
+      }
+      return 0;
+    },
+    // cents; mode 'purchase', 'gift' or 'inheritance'; costs and works: null for the default (flat rate or nothing)
+    compute: function (sale, saleCosts, acq, mode, years, costs, works, owners, main) {
+      var P = PropertyGain, costsM = "actual", worksM = "actual";
+      if (costs === null) { if (mode === "purchase") { costs = P.bp(acq, P.ACQ); costsM = "flat"; } else { costs = 0; costsM = "none"; } }
+      if (works === null) { if (mode === "purchase" && years >= P.WORKS_YEARS) { works = P.bp(acq, P.WORKS); worksM = "flat"; } else { works = 0; worksM = "none"; } }
+      var netSale = sale - saleCosts, basis = acq + costs + works, gross = netSale - basis;
+      var irB = P.irBp(years), psB = P.psBp(years);
+      var exemption = main ? "main" : (sale <= P.EXEMPT_PRICE ? "price" : (gross <= 0 ? "loss" : (psB === P.BP ? "30" : null)));
+      var base = exemption === null || exemption === "30" ? Math.max(gross, 0) : 0;   // after 30 years: allowances of 100 %
+      var irAllow = P.bp(base, irB), irBase = base - irAllow, ir = P.bp(irBase, P.IR);
+      var psAllow = P.bp(base, psB), psBase = base - psAllow, ps = P.bp(psBase, P.PS);
+      var share = Math.floor(irBase / owners), one = P.surtax(share), sur = one * owners, total = ir + ps + sur;
+      return { costs: costs, costsMethod: costsM, works: works, worksMethod: worksM, netSale: netSale, basis: basis, gross: gross,
+               exemption: exemption, irBp: irB, psBp: psB, irAllow: irAllow, irBase: irBase, ir: ir, psAllow: psAllow, psBase: psBase,
+               ps: ps, share: share, surtaxOne: one, surtax: sur, total: total, after: netSale - total,
+               rate: gross > 0 ? Math.floor((2 * total * 10000 + gross) / (2 * gross)) / 100 : 0 };
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    render: function () {
+      var P = PropertyGain, out = $("#result"), mode = $("#pv-mode").value, years = +$("#pv-years").value;
+      $("#pv-costs").placeholder = t(mode === "purchase" ? "pv_costs_ph_flat" : "pv_costs_ph_free");
+      $("#pv-works").placeholder = t(mode === "purchase" && years >= P.WORKS_YEARS ? "pv_works_ph_flat" : "pv_works_ph_none");
+      var sale = val("pv-sale"), acq = val("pv-acq"), costs = P.opt("pv-costs"), works = P.opt("pv-works"), saleCosts = P.opt("pv-sale-costs");
+      var owners = +$("#pv-owners").value, main = $("#pv-main").checked;
+      if (!isFinite(sale) || sale <= 0 || !isFinite(acq) || acq < 0 || [costs, works, saleCosts].some(function (x) { return x !== null && isNaN(x); })) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      sale = Math.round(sale * 100); acq = Math.round(acq * 100);
+      if (saleCosts === null) saleCosts = 0;
+      if ([sale, acq, costs, works, saleCosts].some(function (x) { return x !== null && x > P.MAX; })) {
+        out.innerHTML = "<p class='hint'>" + esc(t("pv_max")) + "</p>"; return;
+      }
+      if (saleCosts > sale) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var r = P.compute(sale, saleCosts, acq, mode, years, costs, works, owners, main);
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var pc = function (b) { return fmt(b / 100, b % 100 ? 2 : 0); };
+      var yl = function (n) { return n === 0 ? t("pv_years_0") : n + " " + t(n === 1 ? "pv_y1" : "pv_yn"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var taxed = r.exemption === null, h = "";
+      h += "<div class='big'><span>" + t("pv_total") + "</span><strong>" + e(r.total) + "</strong></div>";
+      if (taxed) h += "<p class='small'>" + esc(t("pv_rate", { r: fmt(r.rate, 1) })) + "</p>";
+      // Split of the gross gain: what is left after tax, income tax, social levies, surtax
+      if (taxed) h += chart([{ l: t("pv_ch_after"), v: r.gross - r.total }, { l: t("pv_ch_ir"), v: r.ir }, { l: t("pv_ch_ps"), v: r.ps }, { l: t("pv_ch_sur"), v: r.surtax }]);
+      h += kv(t("pv_net_sale"), e(r.netSale)) + kv(t("pv_acq_line"), e(acq));
+      h += kv(t("pv_costs_line") + (r.costsMethod === "flat" ? " (" + t("pv_flat75") + ")" : ""), e(r.costs));
+      h += kv(t("pv_works_line") + (r.worksMethod === "flat" ? " (" + t("pv_flat15") + ")" : ""), e(r.works));
+      h += kv("<b>" + t("pv_gross") + "</b>", e(r.gross));
+      if (taxed) {
+        h += kv(t("pv_ir_allow", { r: pc(r.irBp) }), "− " + e(r.irAllow)) + kv(t("pv_ir_base"), e(r.irBase)) + kv(t("pv_ir"), e(r.ir));
+        h += kv(t("pv_ps_allow", { r: pc(r.psBp) }), "− " + e(r.psAllow)) + kv(t("pv_ps_base"), e(r.psBase)) + kv(t("pv_ps"), e(r.ps));
+        h += kv(t("pv_surtax"), e(r.surtax));
+      }
+      h += kv("<b>" + t("pv_total_line") + "</b>", taxed ? e(r.total) : t("pv_exempt") + " (" + e(0) + ")", "total");
+      h += kv(t("pv_after"), e(r.after));
+      var notes = [];
+      if (r.exemption === "main") notes.push(t("pv_note_main"));
+      else if (r.exemption === "price") notes.push(t("pv_note_15000"));
+      else if (r.exemption === "loss") notes.push(t("pv_note_loss"));
+      else if (r.exemption === "30") notes.push(t("pv_note_30"));
+      else if (r.irBp === P.BP) notes.push(t("pv_note_22"));
+      else notes.push(t("pv_note_years", { n: yl(years), a: yl(22 - years), b: yl(30 - years) }));
+      if (r.costsMethod === "flat") notes.push(t("pv_note_flat75"));
+      else if (r.costsMethod === "none") notes.push(t("pv_note_free_costs"));
+      if (r.worksMethod === "flat") notes.push(t("pv_note_flat15"));
+      else if (r.worksMethod === "none") notes.push(t(mode === "purchase" ? "pv_note_works_lt5" : "pv_note_works_free"));
+      if (r.surtax > 0) notes.push(t("pv_note_surtax", { x: e(r.share) }));
+      if (taxed && owners > 1) notes.push(t("pv_note_owners", { n: String(owners), x: e(r.share) }));
+      if (taxed) notes.push(t("pv_note_notary"));
+      notes.push(t("pv_note_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ wiring
   function bind(ids, fn) {
     ids.forEach(function (id) {
@@ -1300,6 +1399,12 @@
       bind(["sv-type", "sv-salary", "sv-salary3", "sv-years", "sv-months", "sv-paid", "sv-conv", "sv-prev", "sv-pension"], Severance.render);
       Severance.render();
     }
+    if (page === "pvimmo") {
+      var pv = CP.prefillPv;
+      if (pv) { $("#pv-sale").value = pv.sale; $("#pv-acq").value = pv.acq; $("#pv-years").value = pv.years; }
+      bind(["pv-sale", "pv-mode", "pv-acq", "pv-years", "pv-costs", "pv-works", "pv-sale-costs", "pv-owners", "pv-main"], PropertyGain.render);
+      PropertyGain.render();
+    }
     if (page === "unemployment") {
       var ue = CP.prefillUnemployment;
       if (ue) { $("#ue-salary").value = ue.salary; $("#ue-months").value = ue.months; $("#ue-age").value = ue.age; }
@@ -1327,6 +1432,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
