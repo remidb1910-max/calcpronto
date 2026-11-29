@@ -757,6 +757,7 @@
         h += "<tr><td>" + label + "</td><td>" + b.rate + "\u00a0%</td><td>" + ec(b.income) + "</td><td>" + ec(b.tax) + "</td></tr>";
       });
       h += "</tbody></table></div><p class='small'>" + t("ir_note") + "</p>";
+      h += tips({ per: r.due > 0 });                                    // French pages only (CP.tips): a PER payment lowers the tax
       out.innerHTML = h;
     }
   };
