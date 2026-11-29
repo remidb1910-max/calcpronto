@@ -947,7 +947,7 @@
       else if (r.aboveVat) notes.push(t("me_vat", { x: e0(Micro.VAT[act][0]), y: e0(Micro.VAT[act][1]) }));
       notes.push(t("me_note_expenses"));
       notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
-      h += tips({ ca10k: r.annual.turnover > 1000000, acre: !!r.acre });
+      h += tips({ ca10k: r.annual.turnover > 1000000, acre: !!r.acre, vat: r.aboveVat });
       out.innerHTML = h;
     }
   };
