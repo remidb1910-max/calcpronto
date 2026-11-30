@@ -324,3 +324,10 @@ body.embed.has-sticky{padding-bottom:0}
 .embed-brand{font-weight:800}
 /* Very narrow screens and frames (320 px phones, embedded calculators in a sidebar): one date per line in the Schengen stays */
 @media (max-width:380px){.stay-row{grid-template-columns:minmax(0,1fr)}.stay-row button{grid-column:auto}}
+
+.flight-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:26px 0 8px;padding:14px 18px;border-radius:14px;border:2px solid var(--accent);background:#fff8e6;text-decoration:none;color:var(--ink)}
+.flight-strip .emo{font-size:1.6rem;line-height:1}
+.flight-strip .ft{flex:1 1 240px}
+.flight-strip .ft b{display:block;font-size:1.08rem;line-height:1.3}
+.flight-strip .ft span{color:var(--muted);font-size:.93rem}
+.flight-strip em{font-style:normal;background:linear-gradient(180deg,#11926a,#0b6e4f);color:#fff;font-weight:700;border-radius:9px;padding:9px 15px;white-space:nowrap}
