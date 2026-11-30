@@ -1457,6 +1457,130 @@
     }
   };
 
+  // ------------------------------------------------------------ French inheritance and gift tax (droits de succession et de donation, 2026)
+  // Same rules as the dmtgfr engine of the CalcPronto AI tools (CGI art. 777 to 796-0 ter). Exact integer arithmetic:
+  // amounts in cents; each bracket is taxed exactly (cents x rate in %, i.e. in 1/100 of a cent) and the duties are
+  // rounded half up to the cent.
+  var Succession = {
+    SCALES: {
+      direct: [[807200, 5], [1210900, 10], [1593200, 15], [55232400, 20], [90283800, 30], [180567700, 40], [null, 45]],
+      spouse: [[807200, 5], [1593200, 10], [3186500, 15], [55232400, 20], [90283800, 30], [180567700, 40], [null, 45]],
+      sibling: [[2443000, 35], [null, 45]],
+      fourth_degree: [[null, 55]],
+      other: [[null, 60]]
+    },
+    // tariff, allowance of a gift, allowance of an inheritance (euros; "x": exempt, "d": 1 594 € failing any other)
+    REL: {
+      child: ["direct", 100000, 100000], parent: ["direct", 100000, 100000], grandchild: ["direct", 31865, "d"],
+      great_grandchild: ["direct", 5310, "d"], spouse: ["spouse", 80724, "x"], pacs_partner: ["spouse", 80724, "x"],
+      sibling: ["sibling", 15932, 15932], nephew_niece: ["fourth_degree", 7967, 7967],
+      relative_4th_degree: ["fourth_degree", 0, "d"], unrelated: ["other", 0, "d"]
+    },
+    DISABILITY: 159325, DEFAULT: 1594, CASH: 31865, MAX: 1000000000,
+    CASH_RELS: ["child", "grandchild", "great_grandchild", "nephew_niece"],
+    PRIOR_SUCC: ["child", "parent", "sibling", "nephew_niece", "spouse", "pacs_partner"],
+    // duties (1/100 of a cent) on `taxable` cents, the first `lo` cents of the brackets being used by earlier gifts
+    tax: function (scale, taxable, lo) {
+      var S = Succession.SCALES[scale], hi = lo + taxable, start = 0, total = 0, rows = [];
+      for (var i = 0; i < S.length; i++) {
+        var lim = S[i][0], rate = S[i][1], a = Math.max(start, lo), b = lim === null ? hi : Math.min(lim, hi);
+        if (b > a) { total += (b - a) * rate; rows.push({ from: start, to: lim, rate: rate, base: b - a, duty: Math.floor(((b - a) * rate + 50) / 100) }); }
+        if (lim === null || lim >= hi) break;
+        start = lim;
+      }
+      return { total: total, rows: rows };
+    },
+    // allowance in cents by kind {rel, dis, def}, null when exempt
+    allowance: function (kind, rel, disabled) {
+      var S = Succession, v = S.REL[rel][kind === "donation" ? 1 : 2];
+      if (v === "x") return null;
+      if (v === "d") return disabled ? { rel: 0, dis: S.DISABILITY * 100, def: 0 } : { rel: 0, dis: 0, def: S.DEFAULT * 100 };
+      return { rel: v * 100, dis: disabled ? S.DISABILITY * 100 : 0, def: 0 };
+    },
+    // o: {kind, rel, amount, prior, priorCash (cents), disabled, sibex, cash}
+    compute: function (o) {
+      var S = Succession, scale = S.REL[o.rel][0];
+      if (o.prior > 0 && o.kind === "succession" && S.PRIOR_SUCC.indexOf(o.rel) < 0) return { error: "prior" };
+      var parts = S.allowance(o.kind, o.rel, o.disabled), sibex = o.sibex && o.kind === "succession" && o.rel === "sibling";
+      if (parts === null || sibex) {
+        return { exempt: parts === null ? "spouse" : "sibling", scale: scale, duties: 0, net: o.amount, taxable: 0, rows: [], avg: 0, marg: 0, taxFree: null };
+      }
+      var total = parts.rel + parts.dis + parts.def, used = Math.min(o.prior, total), avail = total - used, priorTaxable = o.prior - used;
+      var cash = o.cash && o.kind === "donation" && S.CASH_RELS.indexOf(o.rel) >= 0;
+      var room = cash ? S.CASH * 100 - o.priorCash : 0, cashExempt = Math.min(o.amount, room);
+      var base = o.amount - cashExempt, applied = Math.min(base, avail), taxable = base - applied;
+      var tx = S.tax(scale, taxable, priorTaxable), duties = Math.floor((tx.total + 50) / 100);
+      return { exempt: null, scale: scale, allowance: parts, total: total, used: used, avail: avail, applied: applied, left: avail - applied,
+               cashExempt: cashExempt, cashRoom: room, priorTaxable: priorTaxable, taxable: taxable, rows: tx.rows, duties: duties,
+               net: o.amount - duties, avg: o.amount > 0 ? Math.floor((duties * 20000 + o.amount) / (2 * o.amount)) : 0,
+               marg: taxable > 0 ? tx.rows[tx.rows.length - 1].rate : 0, taxFree: avail + room };
+    },
+    cents: function (id, empty) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return empty;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    render: function () {
+      var S = Succession, out = $("#result");
+      var kind = $("#su-kind").value, rel = $("#su-rel").value;
+      var cashOk = kind === "donation" && S.CASH_RELS.indexOf(rel) >= 0, sibOk = kind === "succession" && rel === "sibling";
+      $("#su-sibex-box").hidden = !sibOk;
+      $("#su-cash-box").hidden = !cashOk;
+      var cash = cashOk && $("#su-cash").checked;
+      $("#su-priorcash-box").hidden = !cash;
+      var o = { kind: kind, rel: rel, amount: S.cents("su-amount", NaN), prior: S.cents("su-prior", 0), priorCash: cash ? S.cents("su-priorcash", 0) : 0,
+                disabled: $("#su-disabled").checked, sibex: sibOk && $("#su-sibex").checked, cash: cash };
+      if (isNaN(o.amount) || isNaN(o.prior) || isNaN(o.priorCash)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (o.amount > S.MAX * 100 || o.prior > S.MAX * 100 || o.priorCash > S.CASH * 100) { out.innerHTML = "<p class='hint'>" + esc(t("su_max")) + "</p>"; return; }
+      var r = S.compute(o);
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("su_prior_unsupported")) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var pc = function (x, d) { return fmt(x, d) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("su_big") + "</span><strong>" + e(r.duties) + "</strong></div>";
+      var notes = [];
+      if (r.exempt) {
+        h += "<p class='small'><b>" + esc(t(r.exempt === "spouse" ? "su_ex_spouse" : "su_ex_sibling")) + "</b></p>";
+        h += kv(t("su_amount_line"), e(o.amount)) + kv(t("su_net"), e(r.net));
+      } else {
+        h += chart([{ l: t("su_ch_net"), v: r.net }, { l: t("su_ch_tax"), v: r.duties }]);
+        h += kv(t("su_amount_line"), e(o.amount));
+        if (r.cashExempt) h += kv(t("su_cash_line"), "−\u00a0" + e(r.cashExempt));
+        var label = t("su_rel_" + rel);
+        if (CP.lang !== "de" && label.length > 1 && label.charAt(1) === label.charAt(1).toLowerCase()) label = label.charAt(0).toLowerCase() + label.slice(1);
+        h += kv(esc(t("su_allow_of", { rel: label })), e(r.total));
+        if (r.allowance.dis) h += kv(t("su_allow_dis"), e(r.allowance.dis));
+        if (o.prior) {
+          h += kv(t("su_prior_line"), e(o.prior)) + kv(t("su_used_line"), "−\u00a0" + e(r.used));
+          if (r.priorTaxable) h += kv(t("su_ptax_line"), e(r.priorTaxable));
+        }
+        h += kv(t("su_allow_line"), "−\u00a0" + e(r.applied));
+        h += kv(t("su_taxable"), e(r.taxable));
+        r.rows.forEach(function (x) { h += kv(esc(t("su_bracket", { x: e(x.base), r: pc(x.rate, 0) })), e(x.duty)); });
+        h += kv("<b>" + t("su_total") + "</b>", e(r.duties), "total");
+        h += kv(t("su_net"), e(r.net));
+        if (o.amount > 0) h += kv(t("su_avg"), pc(r.avg / 100, 2));
+        if (r.taxable > 0) h += kv(t("su_marg"), pc(r.marg, 0));
+        var left = r.left + r.cashRoom - r.cashExempt;
+        if (kind === "donation" && left > 0) h += "<p class='small'>" + esc(t("su_left", { x: e(left) })) + "</p>";
+        if (kind === "succession" && rel === "child") notes.push("su_note_child");
+        if (kind === "donation" && ["child", "grandchild", "great_grandchild"].indexOf(rel) >= 0) notes.push("su_note_renew");
+        if (kind === "succession" && (rel === "grandchild" || rel === "great_grandchild")) notes.push("su_note_grand");
+        if (rel === "nephew_niece") notes.push("su_note_nephew");
+        if (rel === "unrelated") notes.push("su_note_unrelated");
+        if (kind === "donation" && (rel === "spouse" || rel === "pacs_partner")) notes.push("su_note_spouse_don");
+        if (o.disabled) notes.push("su_note_disabled");
+        if (cash) notes.push("su_note_cash");
+        if (o.prior) notes.push("su_note_prior");
+        else if (kind === "succession") notes.push("su_note_prior_hint");
+      }
+      notes.push("su_note_general");
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(t(n)) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ wiring
   function bind(ids, fn) {
     ids.forEach(function (id) {
@@ -1689,6 +1813,12 @@
             "per-pay2", "per-act2", "per-unused2", "per-ceil2", "per-pool", "per-emp1", "per-emp2", "per-age1", "per-age2"], Per.render);
       Per.render();
     }
+    if (page === "succession") {
+      var su = CP.prefillSuccession;
+      if (su) { $("#su-kind").value = su.kind; $("#su-rel").value = su.rel; $("#su-amount").value = su.amount; $("#su-cash").checked = !!su.cash; }
+      bind(["su-kind", "su-rel", "su-amount", "su-disabled", "su-sibex", "su-cash", "su-prior", "su-priorcash"], Succession.render);
+      Succession.render();
+    }
     if (page === "mileage") {
       var mi = CP.prefillMileage;
       if (mi) { $("#mi-vehicle").value = mi.vehicle; $("#mi-cv-car").value = mi.cv; $("#mi-km").value = mi.km; $("#mi-electric").checked = !!mi.electric; }
@@ -1723,6 +1853,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
