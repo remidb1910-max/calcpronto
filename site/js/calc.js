@@ -1480,6 +1480,144 @@
     });
   }
 
+  // ------------------------------------------------------------ French mileage allowance scale (barème kilométrique 2026)
+  // Same rules as the ikfr engine of the CalcPronto AI tools (CGI annexe IV art. 6 B). Exact integer arithmetic:
+  // distances in tenths of a km, rates in thousandths of a euro per km, amounts in 1/10000 € then rounded half up to
+  // the cent; the 20 % increase of electric vehicles is applied before rounding.
+  var Mileage = {
+    SCALE: {
+      car: { "3": [[529, 0], [316, 1065], [370, 0]], "4": [[606, 0], [340, 1330], [407, 0]], "5": [[636, 0], [357, 1395], [427, 0]],
+             "6": [[665, 0], [374, 1457], [447, 0]], "7": [[697, 0], [394, 1515], [470, 0]] },
+      motorcycle: { "1-2": [[395, 0], [99, 891], [248, 0]], "3-5": [[468, 0], [82, 1158], [275, 0]], "6": [[606, 0], [79, 1583], [343, 0]] },
+      moped: { all: [[315, 0], [79, 711], [198, 0]] }
+    },
+    BANDS: { car: [5000, 20000], motorcycle: [3000, 6000], moped: [3000, 6000] },
+    CAP: 40, DED_MIN: 509, DED_MAX: 14555, MAX_KM: 200000,
+    // amount of the scale for a distance in tenths of a km: band (0-2), rate, fixed, base and allowance in cents
+    amount: function (veh, cls, tenths, elec) {
+      var B = Mileage.BANDS[veh], b = tenths <= B[0] * 10 ? 0 : (tenths <= B[1] * 10 ? 1 : 2), r = Mileage.SCALE[veh][cls][b];
+      var m4 = tenths * r[0] + r[1] * 10000;
+      var base = Math.floor((m4 + 50) / 100);
+      return { band: b, rate: r[0], fixed: r[1], base: base, allowance: elec ? Math.floor((m4 * 12 + 500) / 1000) : base };
+    },
+    // 10 % deduction on a salary in whole euros (2025 income), in euros
+    ded10: function (s) { var a = Math.floor((s + 5) / 10); return Math.max(Math.min(a, Mileage.DED_MAX), Math.min(Mileage.DED_MIN, s)); },
+    // highest whole-euro salary for which costs (cents) exceed the 10 % deduction; null: whatever the salary
+    breakeven: function (c) {
+      if (c > Mileage.DED_MAX * 100) return null;
+      if (c <= 0) return 0;
+      var k = Math.floor((c + 99) / 100) - 1;
+      return c <= Mileage.DED_MIN * 100 ? k : 10 * k + 4;
+    },
+    // o: {veh, cls, elec, mode 'total'|'commute', km, oneway, other (tenths), days, just, tolls, interest, allow, othercosts (cents), salary (euros) or null}
+    compute: function (o) {
+      var M = Mileage, d, commute = null;
+      if (o.mode === "commute") {
+        var counted = o.just ? o.oneway : Math.min(o.oneway, M.CAP * 10);
+        commute = { counted: counted, km: counted * 2 * o.days, full: o.oneway * 2 * o.days, capped: !o.just && o.oneway > M.CAP * 10 };
+        d = commute.km + o.other;
+      } else d = o.km;
+      var a = M.amount(o.veh, o.cls, d, o.elec);
+      var vehicle = a.allowance + o.tolls + o.interest;
+      var r = { distance: d, commute: commute, band: a.band, rate: a.rate, fixed: a.fixed, base: a.base, increase: a.allowance - a.base,
+                allowance: a.allowance, tolls: o.tolls, interest: o.interest, vehicle: vehicle,
+                perKm4: d > 0 ? Math.floor((2000 * a.allowance + d) / (2 * d)) : null };   // € per km in 1/10000 €, half up
+      if (o.salary !== null) {
+        var ded = M.ded10(o.salary) * 100, real = vehicle + o.othercosts, net = real - o.allow, gain = net - ded;
+        r.cmp = { ded: ded, real: real, net: net, better: gain > 0 ? "actual_costs" : "10pct", diff: Math.abs(gain),
+                  withDed: o.salary * 100 - ded, withReal: o.salary * 100 + o.allow - real, breakeven: net > 0 ? M.breakeven(net) : 0 };
+      }
+      return r;
+    },
+    cents: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return 0;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    tenths: function (id, empty) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return empty;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 10) : NaN;
+    },
+    toggle: function () {
+      var veh = $("#mi-vehicle").value, commute = $("#mi-mode").value === "commute";
+      $("#mi-cv-car-box").hidden = veh !== "car";
+      $("#mi-cv-moto-box").hidden = veh !== "motorcycle";
+      $("#mi-total-box").hidden = commute;
+      $("#mi-commute-box").hidden = !commute;
+    },
+    render: function () {
+      var M = Mileage, out = $("#result");
+      M.toggle();
+      var veh = $("#mi-vehicle").value, mode = $("#mi-mode").value;
+      var cls = veh === "car" ? $("#mi-cv-car").value : (veh === "motorcycle" ? $("#mi-cv-moto").value : "all");
+      var o = { veh: veh, cls: cls, elec: $("#mi-electric").checked, mode: mode, just: $("#mi-justified").checked,
+                km: M.tenths("mi-km", NaN), oneway: M.tenths("mi-oneway", NaN), other: M.tenths("mi-other", 0), days: val("mi-days"),
+                tolls: M.cents("mi-tolls"), interest: M.cents("mi-interest"), allow: M.cents("mi-allow"), othercosts: M.cents("mi-othercosts"), salary: null };
+      var sal = $("#mi-salary").value.trim();
+      if (sal !== "") { var sv = num(sal); o.salary = isFinite(sv) && sv >= 0 ? Math.round(sv) : NaN; }
+      var bad = [o.tolls, o.interest, o.allow, o.othercosts, o.salary].some(function (x) { return x !== null && isNaN(x); });
+      if (mode === "commute") bad = bad || isNaN(o.oneway) || isNaN(o.other) || !isFinite(o.days) || o.days < 0 || o.days !== Math.floor(o.days);
+      else bad = bad || isNaN(o.km);
+      if (bad) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var big = [o.tolls, o.interest, o.allow, o.othercosts].some(function (x) { return x > 1000000000; }) || (o.salary !== null && o.salary > 100000000);
+      if (mode === "commute" && (o.oneway > 10000 || o.days > 366 || (o.just ? o.oneway : Math.min(o.oneway, 400)) * 2 * o.days + o.other > M.MAX_KM * 10)) big = true;
+      if (mode === "total" && o.km > M.MAX_KM * 10) big = true;
+      if (big) { out.innerHTML = "<p class='hint'>" + esc(t("mi_max")) + "</p>"; return; }
+      var r = M.compute(o);
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n); };
+      var km = function (tn) { return fmt(tn / 10, tn % 10 ? 1 : 0) + " " + t("mi_km_unit"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var B = M.BANDS[veh], h = "";
+      h += "<div class='big'><span>" + t("mi_big") + "</span><strong>" + e(r.allowance) + "</strong></div>";
+      h += chart([{ l: t("mi_ch_scale"), v: r.base }, { l: t("mi_ch_elec"), v: r.increase }, { l: t("mi_ch_tolls"), v: r.tolls }, { l: t("mi_ch_interest"), v: r.interest }]);
+      if (r.commute) {
+        h += kv(esc(t("mi_commute_line", { km: fmt(r.commute.counted / 10, r.commute.counted % 10 ? 1 : 0), days: String(o.days) })), km(r.commute.km));
+        if (o.other) h += kv(t("mi_other_line"), km(o.other));
+      }
+      h += kv(t("mi_dist"), km(r.distance));
+      var lineKey = veh === "car" ? "mi_cv" + cls : (veh === "motorcycle" ? { "1-2": "mi_cvm12", "3-5": "mi_cvm35", "6": "mi_cvm6" }[cls] : "mi_moped");
+      h += kv(t("mi_line"), esc(t(lineKey)));
+      var bandTxt = r.band === 0 ? t("mi_band1", { b: fmt(B[0], 0) }) : (r.band === 1 ? t("mi_band2", { a: fmt(B[0] + 1, 0), b: fmt(B[1], 0) }) : t("mi_band3", { a: fmt(B[1], 0) }));
+      h += kv(t("mi_band"), esc(bandTxt));
+      var dTxt = fmt(r.distance / 10, r.distance % 10 ? 1 : 0), formula = dTxt + " × " + fmt(r.rate / 1000, 3);
+      if (r.fixed) formula = "(" + formula + ") + " + fmt(r.fixed, 0);
+      h += kv(t("mi_formula"), formula);
+      h += kv(t("mi_scale"), e(r.base));
+      if (o.elec) h += kv(t("mi_elec"), "+ " + e(r.increase));
+      if (r.tolls || r.interest) {
+        h += kv(t("mi_allowance"), e(r.allowance));
+        if (r.tolls) h += kv(t("mi_tolls_line"), "+ " + e(r.tolls));
+        if (r.interest) h += kv(t("mi_interest_line"), "+ " + e(r.interest));
+        h += kv("<b>" + t("mi_total") + "</b>", e(r.vehicle), "total");
+      }
+      if (r.perKm4 !== null) h += kv(t("mi_perkm"), new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(Math.floor((r.perKm4 + 5) / 10) / 1000));
+      if (r.cmp) {
+        var c = r.cmp;
+        h += "<h3>" + t("mi_cmp_h") + "</h3>";
+        h += kv(esc(t("mi_ded10", { x: e0(o.salary) })), e(c.ded));
+        h += kv(t("mi_real"), e(c.real));
+        if (o.othercosts) h += kv(t("mi_other_costs_line"), e(o.othercosts));
+        if (o.allow) h += kv(t("mi_allow_line"), "− " + e(o.allow));
+        h += "<p class='small'><b>" + esc(c.diff === 0 ? t("mi_tie") : t(c.better === "actual_costs" ? "mi_win_real" : "mi_win_10", { x: e(c.diff) })) + "</b></p>";
+        if (c.net > 0) h += "<p class='small'>" + esc(c.breakeven === null ? t("mi_breakeven_all") : t("mi_breakeven", { x: e0(c.breakeven) })) + "</p>";
+      }
+      var notes = [];
+      if (r.commute && r.commute.capped) notes.push(t("mi_note_cap", { a: fmt(r.commute.km / 10, r.commute.km % 10 ? 1 : 0), b: fmt(r.commute.full / 10, r.commute.full % 10 ? 1 : 0) }));
+      if (r.commute) notes.push(t("mi_note_days"));
+      if (o.elec) notes.push(t("mi_note_elec"));
+      if (veh === "car") notes.push(t("mi_note_owner"));
+      notes.push(t("mi_note_cover"));
+      if (r.cmp && r.cmp.better === "actual_costs") notes.push(t("mi_note_allow"));
+      notes.push(t("mi_note_scale"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   function init() {
     var page = CP.page;
     copyButtons();
@@ -1551,6 +1689,13 @@
             "per-pay2", "per-act2", "per-unused2", "per-ceil2", "per-pool", "per-emp1", "per-emp2", "per-age1", "per-age2"], Per.render);
       Per.render();
     }
+    if (page === "mileage") {
+      var mi = CP.prefillMileage;
+      if (mi) { $("#mi-vehicle").value = mi.vehicle; $("#mi-cv-car").value = mi.cv; $("#mi-km").value = mi.km; $("#mi-electric").checked = !!mi.electric; }
+      bind(["mi-vehicle", "mi-cv-car", "mi-cv-moto", "mi-electric", "mi-mode", "mi-km", "mi-oneway", "mi-days", "mi-justified", "mi-other",
+            "mi-tolls", "mi-interest", "mi-salary", "mi-allow", "mi-othercosts"], Mileage.render);
+      Mileage.render();
+    }
     if (page === "unemployment") {
       var ue = CP.prefillUnemployment;
       if (ue) { $("#ue-salary").value = ue.salary; $("#ue-months").value = ue.months; $("#ue-age").value = ue.age; }
@@ -1578,6 +1723,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
