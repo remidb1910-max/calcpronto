@@ -1465,8 +1465,24 @@
     });
   }
 
+  // "Copy the code" buttons (block "Embed this calculator" under each calculator page): data-copy = id of the textarea.
+  function copyButtons() {
+    $all("[data-copy]").forEach(function (b) {
+      var src = document.getElementById(b.dataset.copy), label = b.textContent;
+      if (!src) return;
+      src.addEventListener("focus", function () { src.select(); });
+      b.addEventListener("click", function () {
+        var done = function () { b.textContent = b.dataset.done || label; setTimeout(function () { b.textContent = label; }, 2500); };
+        var fallback = function () { src.focus(); src.select(); try { if (document.execCommand("copy")) done(); } catch (e) { /* text stays selected */ } };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(src.value).then(done, fallback);
+        else fallback();
+      });
+    });
+  }
+
   function init() {
     var page = CP.page;
+    copyButtons();
     if (page === "loan") {
       if (CP.prefillLoan) { $("#loan-amount").value = CP.prefillLoan.amount; $("#loan-years").value = CP.prefillLoan.years; $("#loan-ins").value = CP.prefillLoan.ins; }
       bind(["loan-amount", "loan-rate", "loan-years", "loan-ins", "loan-fees", "currency"], Loan.render); Loan.render();

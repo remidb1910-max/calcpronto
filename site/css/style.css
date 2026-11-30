@@ -309,3 +309,18 @@ footer.site b{color:#fff}
 .diagram{margin:18px 0}
 .diagram img{display:block;max-width:100%;height:auto;border-radius:14px;box-shadow:0 1px 2px rgba(22,32,43,.04),0 8px 22px rgba(22,32,43,.06)}
 .diagram figcaption{margin-top:8px;font-size:.88rem;color:var(--muted)}
+/* Embeddable calculators (content/embed.py): code block under each calculator, light page shown in a frame on other sites */
+.embed-code{display:block;width:100%;min-height:8.5em;padding:10px 12px;border:1px solid #c9d2da;border-radius:9px;background:#fff;color:var(--ink);font:.8rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical;white-space:pre-wrap;word-break:break-all}
+.embed-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:10px 0 4px}
+body.embed{background:var(--bg)}
+.embed-main{padding:12px}
+.embed-h{font-size:1.15rem;line-height:1.3;margin:0 0 10px;letter-spacing:0}
+.embed .grid{gap:12px}
+.embed .grid > .card:first-child{position:static}
+.embed .sticky-cta{display:none}
+body.embed.has-sticky{padding-bottom:0}
+.embed-foot{margin-top:10px;font-size:.88rem}
+.embed-foot p{margin:4px 0}
+.embed-brand{font-weight:800}
+/* Very narrow screens and frames (320 px phones, embedded calculators in a sidebar): one date per line in the Schengen stays */
+@media (max-width:380px){.stay-row{grid-template-columns:minmax(0,1fr)}.stay-row button{grid-column:auto}}
