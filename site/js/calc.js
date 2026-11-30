@@ -1334,6 +1334,129 @@
     }
   };
 
+  // ------------------------------------------------------------ French PER (plan d'épargne retraite) 2026
+  // Same rules as the perfr engine of the CalcPronto AI tools: ceiling of the payments of 2026 = 10 % of the 2025
+  // professional income (counted within 8 PASS 2025), at least 10 % of the PASS, less company contributions, plus the
+  // unused ceilings; tax with and without the payments by the income tax calculator above. Integer euros.
+  var Per = {
+    PASS: 47100, MULT: 8, MAX: 100000000,
+    ceiling: function (act, emp) {
+      var cap = Per.PASS * Per.MULT, counted = Math.min(act, cap), ten = IncomeTax.rhu(counted, 10), floor = IncomeTax.rhu(Per.PASS, 10);
+      var a = Math.max(ten, floor);
+      return { act: act, ten: ten, floor: floor, gross: a, rule: floor > ten ? "min" : (act > cap ? "max" : "pct"), emp: emp, ceiling: Math.max(0, a - emp) };
+    },
+    // largest deduction (euros) that keeps the marginal rate; null when the rate is 0 %
+    room: function (inc, o) {
+      var rate = IncomeTax.compute(inc, o).marginal;
+      if (!rate) return null;
+      var lo = 0, hi = inc;
+      while (lo < hi) {
+        var mid = Math.floor((lo + hi + 1) / 2);
+        if (IncomeTax.compute(inc - mid, o).marginal === rate) lo = mid; else hi = mid - 1;
+      }
+      return lo;
+    },
+    // smallest deduction (euros) that brings the tax to 0; null when no tax is due
+    zero: function (inc, o) {
+      if (!IncomeTax.compute(inc, o).due) return null;
+      var lo = 1, hi = inc;
+      while (lo < hi) {
+        var mid = Math.floor((lo + hi) / 2);
+        if (IncomeTax.compute(inc - mid, o).due === 0) hi = mid; else lo = mid + 1;
+      }
+      return lo;
+    },
+    // pays, avail: euros per declarant (1 or 2); ages: aged 70 or more; pool: couple pooling requested
+    compute: function (inc, o, pays, avail, ages, pool) {
+      var n = pays.length, elig = [], own = [], tr = [], i;
+      for (i = 0; i < n; i++) { elig.push(ages[i] ? 0 : pays[i]); own.push(Math.min(elig[i], avail[i])); tr.push(0); }
+      var pooled = !!(pool && n === 2 && !ages[0] && !ages[1]);
+      if (pooled) for (i = 0; i < 2; i++) tr[i] = Math.min(elig[i] - own[i], avail[1 - i] - own[1 - i]);
+      var decl = [], ded = 0, paid = 0;
+      for (i = 0; i < n; i++) {
+        var used = own[i] + (n === 2 ? tr[1 - i] : 0), d = own[i] + tr[i];
+        decl.push({ pay: pays[i], avail: avail[i], deducted: d, transfer: tr[i], used: used, left: avail[i] - used, excess: pays[i] - d });
+        ded += d; paid += pays[i];
+      }
+      var after = Math.max(0, inc - ded), b = IncomeTax.compute(inc, o), a = IncomeTax.compute(after, o), saving = b.due - a.due;
+      return { decl: decl, pooled: pooled, paid: paid, deducted: ded, excess: paid - ded, incomeAfter: after, before: b, after: a,
+               saving: saving, per100: ded > 0 ? IncomeTax.rhu(saving * 10000, ded) / 100 : null, cost: paid - saving, room: Per.room(inc, o),
+               zero: Per.zero(inc, o) };
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return 0;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? IncomeTax.rhu(Math.round(v * 100), 100) : NaN;
+    },
+    toggle: function () {
+      var couple = $("#per-situation").value === "couple", notice = $("#per-mode").value === "notice", kids = IncomeTax.int("per-children");
+      $("#per-decl2-box").hidden = !couple; $("#per-alone-box").hidden = couple || !kids;
+      $("#per-income-box1").hidden = notice; $("#per-notice-box1").hidden = !notice;
+      $("#per-income-box2").hidden = notice; $("#per-notice-box2").hidden = !notice;
+      $("#per-emp1-box").hidden = notice; $("#per-emp2-box").hidden = notice || !couple; $("#per-age2-box").hidden = !couple;
+      $("#per-pay1-label").textContent = t(couple ? "per_pay1" : "per_pay");
+    },
+    render: function () {
+      Per.toggle();
+      var out = $("#result"), couple = $("#per-situation").value === "couple", notice = $("#per-mode").value === "notice";
+      var kids = IncomeTax.int("per-children"), raw = val("per-income"), hint = "<p class='hint'>" + t("fill_fields") + "</p>";
+      if (!isFinite(raw) || raw < 0 || (notice && String($("#per-ceil1").value).trim() === "")) { out.innerHTML = hint; return; }
+      var inc = IncomeTax.euros("per-income"), ns = couple ? ["1", "2"] : ["1"];
+      var pays = ns.map(function (k) { return Per.opt("per-pay" + k); }), ages = ns.map(function (k) { return $("#per-age" + k).checked; });
+      var ceils = [], unused = [], avail = [], all = pays.slice();
+      ns.forEach(function (k) {
+        if (notice) { var v = Per.opt("per-ceil" + k); avail.push(v); all.push(v); return; }
+        var act = Per.opt("per-act" + k), emp = Per.opt("per-emp" + k), un = Per.opt("per-unused" + k);
+        all.push(act, emp, un);
+        var c = Per.ceiling(isNaN(act) ? 0 : act, isNaN(emp) ? 0 : emp);
+        ceils.push(c); unused.push(un); avail.push(c.ceiling + un);
+      });
+      if (all.some(function (x) { return isNaN(x); })) { out.innerHTML = hint; return; }
+      if (raw > Per.MAX || all.some(function (x) { return x > Per.MAX; })) { out.innerHTML = "<p class='hint'>" + esc(t("per_max")) + "</p>"; return; }
+      var o = { couple: couple, children: kids, shared: 0, alone: !couple && kids > 0 && $("#per-alone").checked, disabled: 0, veteran: false,
+                caseL: false, dchildren: 0, dshared: 0 };
+      var r = Per.compute(inc, o, pays, avail, ages, couple && $("#per-pool").checked), b = r.before, a = r.after;
+      var e0 = function (x) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(x); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("per_saving") + "</span><strong>" + e0(r.saving) + "</strong></div>";
+      if (r.deducted > 0) h += "<p class='small'>" + esc(t("per_rate", { r: money(r.per100, "EUR") })) + "</p>";
+      h += chart([{ l: t("per_ch_cost"), v: r.cost }, { l: t("per_ch_saving"), v: r.saving }]);
+      h += kv(t("per_paid"), e0(r.paid));
+      r.decl.forEach(function (d, i) {
+        var lab = function (key, extra) { return t(couple ? key + "_n" : key, Object.assign({ n: String(i + 1) }, extra || {})); };
+        if (!notice) {
+          var c = ceils[i];
+          h += kv(lab("per_ceil_year", { rule: t("per_rule_" + c.rule) }), e0(c.gross));
+          if (c.emp > 0) h += kv(t("per_minus_emp"), "− " + e0(Math.min(c.emp, c.gross)));
+          if (unused[i] > 0) h += kv(t("per_unused_line"), "+ " + e0(unused[i]));
+        }
+        h += kv(lab("per_avail"), e0(d.avail));
+      });
+      h += kv("<b>" + t("per_deducted") + "</b>", e0(r.deducted));
+      if (r.excess > 0) h += kv(t("per_excess"), e0(r.excess));
+      h += kv(t("per_income_after"), e0(r.incomeAfter));
+      h += kv(t("per_tax_before"), e0(b.due)) + kv(t("per_tax_after"), e0(a.due));
+      h += kv("<b>" + t("per_cost") + "</b>", e0(r.cost), "total");
+      h += kv(t("per_tmi"), b.marginal === a.marginal ? b.marginal + " %" : b.marginal + " % → " + a.marginal + " %");
+      var left = 0; r.decl.forEach(function (d) { left += d.left; });
+      if (left > 0) h += kv(t("per_left"), e0(left));
+      var notes = [];
+      if (r.deducted > 0 && b.due === 0) notes.push(t("per_note_zero"));
+      else if (b.decote > 0) notes.push(t("per_note_decote"));
+      if (r.zero !== null && r.deducted > r.zero) notes.push(t("per_note_zero_at", { x: e0(r.zero) }));
+      else if (r.room !== null) notes.push(t(r.deducted > 0 && a.marginal < b.marginal ? "per_note_drop" : "per_note_room", { x: e0(r.room), r: String(b.marginal) }));
+      if (r.excess > 0) notes.push(t("per_note_excess"));
+      if (!notice && ceils.some(function (c) { return c.act === 0; })) notes.push(t("per_note_min", { x: e0(IncomeTax.rhu(Per.PASS, 10)) }));
+      if (left > 0) notes.push(t("per_note_left"));
+      if (r.pooled) notes.push(t("per_note_pool"));
+      if (ages.some(function (x) { return x; })) notes.push(t("per_note_age"));
+      notes.push(t("per_note_deadline"), t("per_note_scale"), t("per_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ wiring
   function bind(ids, fn) {
     ids.forEach(function (id) {
@@ -1405,6 +1528,13 @@
       bind(["pv-sale", "pv-mode", "pv-acq", "pv-years", "pv-costs", "pv-works", "pv-sale-costs", "pv-owners", "pv-main"], PropertyGain.render);
       PropertyGain.render();
     }
+    if (page === "per") {
+      var pp = CP.prefillPer;
+      if (pp) { $("#per-income").value = pp.income; $("#per-pay1").value = pp.pay; $("#per-act1").value = pp.act; }
+      bind(["per-situation", "per-children", "per-alone", "per-income", "per-pay1", "per-mode", "per-act1", "per-unused1", "per-ceil1",
+            "per-pay2", "per-act2", "per-unused2", "per-ceil2", "per-pool", "per-emp1", "per-emp2", "per-age1", "per-age2"], Per.render);
+      Per.render();
+    }
     if (page === "unemployment") {
       var ue = CP.prefillUnemployment;
       if (ue) { $("#ue-salary").value = ue.salary; $("#ue-months").value = ue.months; $("#ue-age").value = ue.age; }
@@ -1432,6 +1562,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
