@@ -42,7 +42,7 @@
     });
   }
   // Stacked bar showing how a total splits (parts: [{l: label, v: value}], zero or missing parts are dropped).
-  var CHART_COLORS = ["#1b2559", "#2b48d8", "#9aabeb", "#b42318"];
+  var CHART_COLORS = ["#26302a", "#c2542d", "#9fb39a", "#b42318"];
   function chart(parts) {
     parts = parts.filter(function (p) { return isFinite(p.v) && p.v > 0; });
     var total = parts.reduce(function (a, p) { return a + p.v; }, 0);
