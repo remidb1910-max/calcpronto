@@ -1742,6 +1742,132 @@
     }
   };
 
+  // ------------------------------------------------------------ French car malus (malus écologique CO2 and malus au poids, 2026)
+  // Same rules as the malusfr engine of the CalcPronto AI tools (CIBS art. L421-58 to L421-88). Whole euros; masses in
+  // hundredths of a kg (the 15 % limit of the plug-in hybrid abatement can leave a fraction, but only under 1 500 kg).
+  var Malus = {
+    CO2: [50, 75, 100, 125, 150, 170, 190, 210, 230, 240, 260, 280, 310, 330, 360, 400, 450, 540, 650, 740, 818, 898, 983, 1074, 1172, 1276, 1386, 1504, 1629, 1761, 1901, 2049, 2205, 2370, 2544, 2726, 2918, 3119, 3331, 3552, 3784, 4026, 4279, 4543, 4818, 5105, 5404, 5715, 6126, 6537, 7248, 7959, 8770, 9681, 10692, 11803, 13014, 14325, 15736, 17247, 18858, 20569, 22380, 24291, 26302, 28413, 30624, 32935, 35346, 37857, 40468, 43179, 45990, 48901, 51912, 55023, 58134, 61245, 64356, 67467, 70578, 73689, 76800, 79911],   // 108 to 191 g/km
+    CO2_FIRST: 108, CO2_LAST: 191, CO2_MAX: 80000,
+    CV: { 3: 500, 4: 2000, 5: 4750, 6: 7500, 7: 10250, 8: 15250, 9: 21250, 10: 29000, 11: 36000, 12: 44000, 13: 52750, 14: 62500 }, CV_FIRST: 3, CV_LAST: 14, CV_MAX: 80000,
+    BR: [[1500, 1699, 10], [1700, 1799, 15], [1800, 1899, 20], [1900, 1999, 25], [2000, null, 30]],
+    CAP: 80000, TH: 1500,
+    co2: function (g) { var M = Malus; return g < M.CO2_FIRST ? 0 : (g > M.CO2_LAST ? M.CO2_MAX : M.CO2[g - M.CO2_FIRST]); },
+    cv: function (c) { var M = Malus; return c < M.CV_FIRST ? 0 : (c > M.CV_LAST ? M.CV_MAX : M.CV[c]); },
+    // brackets reached by a taxable mass in hundredths of a kg (a whole number of kg from 1 500 kg)
+    brackets: function (h) {
+      var out = [];
+      if (h < Malus.TH * 100) return out;
+      var m = Math.floor(h / 100);
+      Malus.BR.forEach(function (b) {
+        if (m < b[0]) return;
+        var kg = (b[1] === null ? m : Math.min(m, b[1])) - b[0] + 1;
+        out.push({ from: b[0], to: b[1], kg: kg, rate: b[2], amount: kg * b[2] });
+      });
+      return out;
+    },
+    mass: function (h) { return Malus.brackets(h).reduce(function (a, b) { return a + b.amount; }, 0); },
+    // mass abatement in hundredths of a kg
+    abat: function (energy, m, range) {
+      if (energy === "hybrid") return 10000;
+      if (energy === "plug_in_hybrid" && range) return Math.min(20000, m * 15);
+      return 0;
+    },
+    taxes: function (method, value, hasMass, h) {
+      var M = Malus, c = method === "wltp" ? M.co2(value) : M.cv(value), b = hasMass ? M.mass(h) : 0;
+      var mc = Math.min(b, Math.max(0, M.CAP - c));
+      return { co2: c, before: b, mass: mc, total: c + mc };
+    },
+    // o: {method 'wltp'|'cv', value (g/km or CV), mass (kg or null), energy, range, children, seats, disabled}
+    compute: function (o) {
+      var M = Malus, hasMass = o.mass !== null;
+      var exempt = o.energy === "electric" ? "electric" : (o.disabled ? "disability" : null);
+      var abat = !hasMass || exempt ? 0 : M.abat(o.energy, o.mass, o.range);
+      var h = hasMass ? o.mass * 100 - abat : null;
+      var t = exempt ? { co2: 0, before: 0, mass: 0, total: 0 } : M.taxes(o.method, o.value, hasMass, h);
+      var r = { exempt: exempt, co2: t.co2, abat: abat, taxable: h, brackets: !hasMass || exempt ? [] : M.brackets(h),
+                before: t.before, mass: t.mass, cap: t.mass < t.before, total: t.total,
+                next: o.method === "wltp" && !exempt && o.value <= M.CO2_LAST ? M.co2(o.value + 1) - M.co2(o.value) : null };
+      if (o.children >= 3 && !exempt && t.total > 0 && o.seats) {
+        var red = Math.max(o.value - (o.method === "wltp" ? 20 : 1) * o.children, 0), fam = 20000 * o.children;
+        var lowH = hasMass ? Math.max(o.mass * 100 - Math.max(abat, fam), 0) : null;
+        var highH = hasMass ? Math.max(o.mass * 100 - abat - fam, 0) : null;
+        var low = M.taxes(o.method, red, hasMass, lowH), high = M.taxes(o.method, red, hasMass, highH);
+        var unsure = hasMass && abat > 0 && high.total !== low.total;
+        r.fam = { reduced: red, massH: lowH, co2After: low.co2, massAfter: low.mass, after: low.total, refund: t.total - low.total,
+                  refundCo2: t.co2 - low.co2, refundMass: t.mass - low.mass, max: unsure ? t.total - high.total : null };
+      } else if (o.children >= 3) r.fam = null;
+      return r;
+    },
+    toggle: function () {
+      var cvm = $("#ma-method").value === "cv";
+      $("#ma-co2-box").hidden = cvm;
+      $("#ma-cv-box").hidden = !cvm;
+      $("#ma-range-box").hidden = $("#ma-energy").value !== "plug_in_hybrid";
+    },
+    whole: function (id, empty) {
+      var el = document.getElementById(id), s = el ? String(el.value).trim() : "";
+      if (s === "") return empty;
+      var v = num(s);
+      return isFinite(v) && v >= 0 && v === Math.floor(v) ? v : NaN;
+    },
+    render: function () {
+      var M = Malus, out = $("#result");
+      M.toggle();
+      var method = $("#ma-method").value, energy = $("#ma-energy").value;
+      var value = M.whole(method === "wltp" ? "ma-co2" : "ma-cv", NaN);
+      if (energy === "electric" && method === "wltp" && $("#ma-co2").value.trim() === "") value = 0;
+      var o = { method: method, value: value, mass: M.whole("ma-mass", null), energy: energy, range: $("#ma-range").checked,
+                children: M.whole("ma-children", 0), seats: $("#ma-seats").checked, disabled: $("#ma-disabled").checked };
+      if (isNaN(o.value) || (o.mass !== null && isNaN(o.mass)) || isNaN(o.children)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (o.value > (method === "wltp" ? 1000 : 100) || (o.mass !== null && (o.mass < 1 || o.mass > 10000)) || o.children > 20) {
+        out.innerHTML = "<p class='hint'>" + esc(t("ma_max")) + "</p>"; return;
+      }
+      var r = M.compute(o);
+      var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n); };
+      var kg = function (hh) { return fmt(hh / 100, hh % 100 ? 2 : 0) + " kg"; };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("ma_big") + "</span><strong>" + e0(r.total) + "</strong></div>";
+      h += chart([{ l: t("ma_ch_co2"), v: r.co2 }, { l: t("ma_ch_mass"), v: r.mass }]);
+      if (r.exempt) h += "<p><b>" + esc(t(r.exempt === "electric" ? "ma_exempt_electric" : "ma_exempt_disability")) + "</b></p>";
+      else {
+        h += kv(esc(t(method === "wltp" ? "ma_co2_line" : "ma_cv_line", { v: fmt(o.value, 0) })), e0(r.co2));
+        if (r.next) h += kv(t("ma_next"), "+ " + e0(r.next));   // hidden under 107 g/km and above 191 g/km
+        if (o.mass !== null) {
+          h += kv(t("ma_mass_line"), kg(o.mass * 100));
+          if (r.abat) { h += kv(t("ma_abat_line"), "− " + kg(r.abat)); h += kv(t("ma_taxable"), kg(r.taxable)); }
+          r.brackets.forEach(function (b) {
+            h += kv(esc(t(b.to === null ? "ma_bracket_open" : "ma_bracket", { a: fmt(b.from, 0), b: b.to === null ? "" : fmt(b.to, 0), kg: fmt(b.kg, 0), r: e0(b.rate) })), e0(b.amount));
+          });
+          h += kv(t("ma_mass_tax"), e0(r.before));
+          if (r.cap) h += kv(t("ma_cap_line"), e0(r.mass));
+          h += kv("<b>" + t("ma_total") + "</b>", e0(r.total), "total");
+        }
+      }
+      if (r.fam) {
+        var f = r.fam;
+        h += "<h3>" + t("ma_fam_h") + "</h3>";
+        h += kv(esc(t(method === "wltp" ? "ma_fam_value" : "ma_fam_value_cv", { n: String(o.children) })), fmt(f.reduced, 0) + (method === "wltp" ? " g/km" : " CV"));
+        if (o.mass !== null) h += kv(esc(t("ma_fam_mass", { n: String(o.children) })), kg(f.massH));
+        h += kv(t("ma_fam_after"), e0(f.after));
+        h += kv("<b>" + t("ma_fam_refund") + "</b>", e0(f.refund), "total");
+        if (f.max !== null) h += "<p class='small'>" + esc(t("ma_fam_max", { x: e0(f.max) })) + "</p>";
+      }
+      var notes = [];
+      if (r.exempt === "electric") notes.push(t("ma_note_electric"));
+      if (r.exempt === "disability") notes.push(t("ma_note_disabled"));
+      if (!r.exempt && o.mass === null) notes.push(t("ma_note_nomass"));
+      if (!r.exempt && o.mass !== null && energy === "hybrid") notes.push(t("ma_note_hybrid"));
+      if (!r.exempt && o.mass !== null && energy === "plug_in_hybrid") notes.push(t(o.range ? "ma_note_phev" : "ma_note_phev_short"));
+      if (r.cap) notes.push(t("ma_note_cap", { a: e0(r.before), b: e0(r.mass) }));
+      if (method === "cv") notes.push(t("ma_note_cv"));
+      if (o.children >= 3 && !r.exempt && r.total > 0 && !o.seats) notes.push(t("ma_note_seats"));
+      if (r.fam) notes.push(t("ma_note_fam"));
+      notes.push(t("ma_note_date"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   function init() {
     var page = CP.page;
     copyButtons();
@@ -1819,6 +1945,12 @@
       bind(["su-kind", "su-rel", "su-amount", "su-disabled", "su-sibex", "su-cash", "su-prior", "su-priorcash"], Succession.render);
       Succession.render();
     }
+    if (page === "malus") {
+      var ma = CP.prefillMalus;
+      if (ma) { $("#ma-co2").value = ma.co2; $("#ma-mass").value = ma.mass; $("#ma-energy").value = ma.energy; $("#ma-children").value = ma.children; }
+      bind(["ma-method", "ma-co2", "ma-cv", "ma-mass", "ma-energy", "ma-range", "ma-children", "ma-seats", "ma-disabled"], Malus.render);
+      Malus.render();
+    }
     if (page === "mileage") {
       var mi = CP.prefillMileage;
       if (mi) { $("#mi-vehicle").value = mi.vehicle; $("#mi-cv-car").value = mi.cv; $("#mi-km").value = mi.km; $("#mi-electric").checked = !!mi.electric; }
@@ -1853,6 +1985,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
