@@ -42,7 +42,7 @@
     });
   }
   // Stacked bar showing how a total splits (parts: [{l: label, v: value}], zero or missing parts are dropped).
-  var CHART_COLORS = ["#0b6e4f", "#f2a900", "#5b7c99", "#b42318"];
+  var CHART_COLORS = ["#1b2559", "#2b48d8", "#9aabeb", "#b42318"];
   function chart(parts) {
     parts = parts.filter(function (p) { return isFinite(p.v) && p.v > 0; });
     var total = parts.reduce(function (a, p) { return a + p.v; }, 0);
@@ -61,7 +61,7 @@
     var list = (CP.tips || []).filter(function (x) { return !x.when || (flags && flags[x.when]); });
     if (!list.length) return "";
     var h = "<div class='next'><b>" + esc(CP.tipsTitle || "") + "</b><ul>";
-    list.forEach(function (x) { h += "<li><span>" + esc(x.text) + "</span><a class='btn' href='" + esc(x.url) + "'>" + esc(x.label) + " →</a></li>"; });
+    list.forEach(function (x) { h += "<li><span>" + esc(x.text) + "</span><a class='btn' href='" + esc(x.url) + "'>" + esc(x.label) + "</a></li>"; });
     return h + "</ul></div>";
   }
   function currency() { var el = document.getElementById("currency"); return el ? el.value : (CP.currency || "EUR"); }
@@ -277,7 +277,7 @@
       var used = Schengen.usedOn(data.days, control), left = Math.max(Schengen.LIMIT - used, 0);
       var h = "<div class='big'><span>" + t("sch_days_left", { date: showDate(control) }) + "</span><strong>" + left + " / 90</strong></div>";
       h += "<div class='kv'><span>" + t("sch_days_used") + "</span><b>" + used + "</b></div>";
-      h += "<div class='kv'><span>" + t("sch_window") + "</span><b>" + showDate(control - 179) + " → " + showDate(control) + "</b></div>";
+      h += "<div class='kv'><span>" + t("sch_window") + "</span><b>" + showDate(control - 179) + " " + showDate(control) + "</b></div>";
       if (used > 90) h += "<p class='warn'>" + t("sch_overstay", { n: used - 90 }) + "</p>";
       var inWin = data.days.filter(function (d) { return d >= control - 179 && d <= control; });
       if (inWin.length) h += "<div class='kv'><span>" + t("sch_next_release") + "</span><b>" + showDate(inWin[0] + 180) + "</b></div>";
@@ -443,7 +443,7 @@
       var box = document.querySelector("#result .action");
       if (!amount || !CP.claimUrl || !box) return;
       var bar = document.createElement("div"); bar.id = "sticky-cta"; bar.className = "sticky-cta";
-      bar.innerHTML = "<span><small>" + t("partner_tag") + "</small><b>" + esc(amount) + "</b></span><a class='cta' href='" + esc(CP.claimUrl) + "' rel='sponsored nofollow noopener' target='_blank'>" + t("eu_claim_cta") + " →</a>";
+      bar.innerHTML = "<span><small>" + t("partner_tag") + "</small><b>" + esc(amount) + "</b></span><a class='cta' href='" + esc(CP.claimUrl) + "' rel='sponsored nofollow noopener' target='_blank'>" + t("eu_claim_cta") + "</a>";
       document.body.appendChild(bar); document.body.classList.add("has-sticky");
       if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { bar.hidden = en[0].isIntersecting; }).observe(box);
     },
@@ -514,7 +514,7 @@
             (e.eligible ? money(e.amount, e.cur) + " " + t("eu_per_passenger") : t("eu_no_compensation")) + "</strong></div>";
           if (e.eligible && CP.claimUrl && !shownAction) {
             shownAction = true; stickyAmount = money(e.amount, e.cur) + " " + t("eu_per_passenger");
-            h += "<div class='action'><b>" + t("eu_claim_title") + "</b><a class='cta' href='" + esc(CP.claimUrl) + "' rel='sponsored nofollow noopener' target='_blank'>" + t("eu_claim_cta") + " →</a><p class='small'>" + t("eu_claim_note") + "</p></div>";
+            h += "<div class='action'><b>" + t("eu_claim_title") + "</b><a class='cta' href='" + esc(CP.claimUrl) + "' rel='sponsored nofollow noopener' target='_blank'>" + t("eu_claim_cta") + "</a><p class='small'>" + t("eu_claim_note") + "</p></div>";
           }
           h += "<ul class='why'>" + e.why.map(function (k) { return "<li>" + t("eu_why_" + k) + "</li>"; }).join("") + "</ul>";
           if (e.reduction) h += "<p class='small'>" + t("eu_" + e.reduction, { min: money(e.amount / 2, e.cur) }) + "</p>";
@@ -1438,7 +1438,7 @@
       h += kv(t("per_income_after"), e0(r.incomeAfter));
       h += kv(t("per_tax_before"), e0(b.due)) + kv(t("per_tax_after"), e0(a.due));
       h += kv("<b>" + t("per_cost") + "</b>", e0(r.cost), "total");
-      h += kv(t("per_tmi"), b.marginal === a.marginal ? b.marginal + " %" : b.marginal + " % → " + a.marginal + " %");
+      h += kv(t("per_tmi"), b.marginal === a.marginal ? b.marginal + " %" : b.marginal + " % " + a.marginal + " %");
       var left = 0; r.decl.forEach(function (d) { left += d.left; });
       if (left > 0) h += kv(t("per_left"), e0(left));
       var notes = [];
