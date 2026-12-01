@@ -420,7 +420,12 @@ footer.site a{color:#424245}footer.site b{color:var(--deep)}
 @media(max-width:640px){.hero{padding:44px 0 16px}.hero .sub{font-size:1.15rem}.feature{padding:32px 22px}.big strong{font-size:2.6rem}}
 
 .hero{padding-bottom:0}
-.hero::after{content:"";display:block;max-width:1040px;aspect-ratio:1040/380;margin:44px auto 0;background:center/contain no-repeat}
+.hero-art{position:relative;max-width:1040px;aspect-ratio:1040/380;margin:44px auto 0;background:center/contain no-repeat}
+.hero-art a{position:absolute;border-radius:7%/8%}
+.hero-art a:focus-visible{outline:3px solid var(--cta);outline-offset:3px}
+.hero-art .ha-eu261{left:3.85%;top:15.8%;width:30.77%;height:71.05%;rotate:-5deg}
+.hero-art .ha-salary{left:33.65%;top:6.3%;width:32.7%;height:78.95%;z-index:1}
+.hero-art .ha-loan{left:66.35%;top:16.3%;width:30.77%;height:76.3%;rotate:5deg}
 .features{margin-top:14px}
 .feature.gold{background:#26302a}
 .feature.gold .ft b{color:#fff}.feature.gold .ft span{color:#a1a1a6}
@@ -440,7 +445,7 @@ h2.browse{margin-top:84px}
 .grid>.card:last-child a:not(.cta):not(.btn){color:#bcd3b3}
 .grid>.card:last-child .action{background:#34413a}.grid>.card:last-child .action .small{color:#a1a1a6}
 main>.wrap>h1{max-width:none}
-@media(max-width:640px){.hero::after{margin-top:26px}}
+@media(max-width:640px){.hero-art{margin-top:26px}}
 .feature:nth-child(2) .emo::before{background:#c2542d}.trust li::before{color:#c2542d}
 .feature.gold em{background:#fff!important;color:#26302a!important}.feature.gold:hover em{background:#e6ede2!important}
 .grid>.card:last-child .action{background:#fff!important}.grid>.card:last-child .action>b{color:#26302a}.grid>.card:last-child .action .small{color:#5b665f}.grid>.card:last-child .action a:not(.cta){color:#466049}
@@ -452,7 +457,7 @@ main>.wrap>h1{max-width:none}
 .grid>.card:last-child .warn,.grid>.card:last-child .warn b{color:#7a1810}.grid>.card:last-child .warn{background:#fdecea}
 .grid>.card:last-child .note-box{background:#34413a;border-color:#cfe3c5}
 .grid>.card:last-child .table-wrap{background:none}
-html[lang=fr] .hero::after{background-image:url(/img/hero-fr.svg)}html[lang=en] .hero::after{background-image:url(/img/hero-en.svg)}html[lang=de] .hero::after{background-image:url(/img/hero-de.svg)}html[lang=es] .hero::after{background-image:url(/img/hero-es.svg)}html[lang=it] .hero::after{background-image:url(/img/hero-it.svg)}
+html[lang=fr] .hero-art{background-image:url(/img/hero-fr.svg)}html[lang=en] .hero-art{background-image:url(/img/hero-en.svg)}html[lang=de] .hero-art{background-image:url(/img/hero-de.svg)}html[lang=es] .hero-art{background-image:url(/img/hero-es.svg)}html[lang=it] .hero-art{background-image:url(/img/hero-it.svg)}
 .sticky-cta{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.sticky-cta b{color:#26302a}
 :root{--ink:#26302a;--pen:#466049;--line:#e3e3e8;--mark:transparent}
 .burger span{background:#26302a}
