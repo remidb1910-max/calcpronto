@@ -825,6 +825,67 @@
                profit: profit, is: is, div: dv, ps: ps, it: it, itFlat: ft, itScale: scale, mode: mode, net: ns + dv - ps - it,
                quarters: Math.min(4, Math.floor(12 * g / Sasu.QUARTER)), levies: 12 * m.employer + 12 * m.employee + is + ps + it };
     },
+    // EURL: gérant travailleur non salarié, 2025 reform of the base (26 % abatement); same rules as the sasufr engine
+    PASS: 4806000, SMIC_H: 1202, CAPITAL: 100000, CFP: { commercant: 250, artisan: 290 },
+    HP: [[2, 0], [4, 1500], [6, 4000], [11, 6500], [20, 7700], [30, 8500]],  // D621-2: tenths of the PASS, rate
+    eu: function (n, d) { return Sasu.div(n, d * 100) * 100; },              // n / d cents, half up to the euro
+    divB: function (n, d) { var D = BigInt(d); return Number((2n * n + D) / (2n * D)); },   // BigInt n >= 0
+    abat: function (g) {
+      var P = Sasu.PASS, lo = Sasu.div(P * 1760, 10000000) * 100, hi = Sasu.div(P * 130000, 10000000) * 100;
+      return Math.min(Math.max(Sasu.pct(g, 26000), lo), hi);
+    },
+    health: function (a) {
+      var P = Sasu.PASS, top = 3 * P, H = Sasu.HP;
+      if (a >= top) return Sasu.eu(top * 8500 + (a - top) * 6500, 100000);
+      if (a < Math.floor(P * H[0][0] / 10)) return 0;
+      for (var i = 0; i + 1 < H.length; i++) {
+        var lo = Math.floor(P * H[i][0] / 10), hi = Math.floor(P * H[i + 1][0] / 10);
+        if (a < hi) return Sasu.divB(BigInt(a) * (BigInt(H[i][1]) * BigInt(hi - lo) + BigInt(H[i + 1][1] - H[i][1]) * BigInt(a - lo)), (hi - lo) * 10000000) * 100;
+      }
+      return 0;
+    },
+    family: function (a) {
+      var lo = Math.floor(Sasu.PASS * 11 / 10), hi = Math.floor(Sasu.PASS * 14 / 10);
+      if (a <= lo) return 0;
+      if (a >= hi) return Sasu.eu(a * 3100, 100000);
+      return Sasu.divB(BigInt(a) * 3100n * BigInt(a - lo), (hi - lo) * 10000000) * 100;
+    },
+    tns: function (g, trade) { // contributions (cents) on the gross social income g (cents, before the abatement)
+      var S = Sasu, P = S.PASS; g = Math.max(0, g);
+      var ab = Math.min(S.abat(g), g), a = g - ab, pb = Math.max(a, 450 * S.SMIC_H);
+      var L = [["health", S.health(a)],
+               ["daily_allowances", S.eu(Math.min(Math.max(a, Math.floor(P * 4 / 10)), 5 * P) * 500, 100000)],
+               ["basic_pension", S.eu(Math.min(pb, P) * 17870 + Math.max(0, pb - P) * 720, 100000)],
+               ["supplementary_pension", S.eu(Math.min(a, P) * 8100 + Math.max(0, Math.min(a, 4 * P) - P) * 9100, 100000)],
+               ["invalidity_death", S.eu(Math.min(Math.max(a, 552700), P) * 1300, 100000)],
+               ["family", S.family(a)], ["csg", S.eu(a * 9200, 100000)], ["crds", S.eu(a * 500, 100000)],
+               ["training", S.eu(P * S.CFP[trade], 100000)]];
+      var tot = 0; L.forEach(function (l) { tot += l[1]; });
+      var cc = L[6][1] + L[7][1];
+      return { gross: g, abat: ab, base: a, lines: L, total: tot, contrib: tot - cc, csgCrds: cc,
+               csgd: S.eu(a * 6800, 100000), quarters: Math.min(4, Math.floor(pb / S.QUARTER)) };
+    },
+    eurl: function (margin, pay, c) { // pay: what the company spends on the gérant a year (net pay + contributions)
+      var S = Sasu, profit = margin - pay, is = S.is(profit, c.reduced), dv = profit - is;
+      var thr = S.div(c.capital * 10000, 100000), dx = Math.max(0, dv - thr), ds = dv - dx;
+      var t = S.tns(pay + dx, c.cfp), np = pay - t.total, ps = S.pct(ds, S.PS);
+      var share = t.gross > 0 ? S.divB(BigInt(t.csgd) * BigInt(pay), t.gross) : 0, tp = Math.max(0, pay - t.contrib - share);
+      var flat = S.tax(tp, c.other, c.hh) - c.tax0, pfu = S.div(dv * S.PFU, 10000000) * 100;
+      var dtax = Math.max(0, dv - S.pct(dv, S.ABAT) - S.pct(ds, S.CSGD));
+      var scale = S.tax(tp, c.other + dtax, c.hh) - c.tax0, ft = flat + pfu, mode;
+      if (dv <= 0) mode = "flat"; else if (c.dt === "best") mode = scale < ft ? "scale" : "flat"; else mode = c.dt;
+      var it = mode === "flat" ? ft : scale;
+      return { pay: pay, t: t, contrib: t.total, netPay: np, taxablePay: tp, profit: profit, is: is, div: dv, dx: dx, thr: thr,
+               ps: ps, it: it, mode: mode, net: np + dv - ps - it, quarters: t.quarters, levies: t.total + is + ps + it };
+    },
+    eurlMin: function (margin, c) { // smallest pay that covers the gérant's contributions (bisection, like the engine)
+      var ok = function (b) { return Sasu.eurl(margin, b, c).netPay >= 0; };
+      if (ok(0)) return 0;
+      if (!ok(margin)) return margin;
+      var lo = 0, hi = margin;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (ok(mid)) hi = mid; else lo = mid; }
+      return hi;
+    },
     micro: function (ca, ex, c) {
       var r = Micro.compute(ca, 12, c.act, c.trade, 0, c.vl, true, "mainland"), y = r.annual;
       var it = c.vl ? y.flat : Sasu.tax(0, c.other + r.taxable, c.hh) - c.tax0;
@@ -851,11 +912,21 @@
         if (o.salary > margin || 12 * S.cost(o.salary, c.eo) > margin) err = gAll;
         else custom = S.scenario(margin, o.salary, c);
       }
-      var opts = [["micro", micro.net], ["sasu_all_salary", all.net], ["sasu_all_dividends", none.net], ["sasu_best_mix", best.net]];
+      c.capital = o.capital === undefined || o.capital === null ? S.CAPITAL : o.capital;
+      c.cfp = a[1] === "artisan" ? "artisan" : "commercant";
+      var pmin = S.eurlMin(margin, c), ePay = S.eurl(margin, margin, c), eDiv = S.eurl(margin, pmin, c), eBest = null, eCurve = [];
+      for (var k2 = 0; k2 <= 100; k2++) {
+        var x = S.eurl(margin, Math.max(pmin, Math.floor(margin * k2 / 100)), c);
+        x.k = k2; eCurve.push(x);
+        if (eBest === null || x.net >= eBest.net) eBest = x;
+      }
+      var opts = [["micro", micro.net], ["sasu_all_salary", all.net], ["sasu_all_dividends", none.net], ["sasu_best_mix", best.net],
+                  ["eurl_all_pay", ePay.net], ["eurl_all_dividends", eDiv.net], ["eurl_best_mix", eBest.net]];
       if (micro.above) opts.shift();
       var win = opts[0];
       opts.forEach(function (x) { if (x[1] > win[1]) win = x; });
-      return { margin: margin, micro: micro, all: all, none: none, best: best, custom: custom, err: err, curve: curve, winner: win[0] };
+      return { margin: margin, micro: micro, all: all, none: none, best: best, custom: custom, err: err, curve: curve,
+               ePay: ePay, eDiv: eDiv, eBest: eBest, eCurve: eCurve, winner: win[0] };
     },
     amt: function (id, dflt) {
       var el = document.getElementById(id);
@@ -866,19 +937,21 @@
     render: function () {
       var S = Sasu, out = $("#result"), ca = S.amt("sa-ca", NaN), ex = S.amt("sa-ex", 0), cc = S.amt("sa-cc", 0), other = S.amt("sa-other", 0);
       var sal = S.amt("sa-salary", null), atRaw = $("#sa-at").value.trim(), at = atRaw === "" ? Employer.AT : num(atRaw);
-      if ([ca, ex, cc, other, sal].some(function (x) { return x !== null && isNaN(x); }) || !(ca > 0)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cap = S.amt("sa-capital", S.CAPITAL);
+      if ([ca, ex, cc, other, sal, cap].some(function (x) { return x !== null && isNaN(x); }) || !(ca > 0)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
       if (atRaw !== "" && !(isFinite(at) && at >= 0)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
       if (atRaw !== "") at = Math.round(at * 1000);
-      if (ca > S.MAX || ex >= ca || ca - ex - cc <= 0 || at > 30000 || other > S.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("sa_err")) + "</p>"; return; }
+      if (ca > S.MAX || ex >= ca || ca - ex - cc <= 0 || at > 30000 || other > S.MAX || cap > S.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("sa_err")) + "</p>"; return; }
       var ch = val("sa-children"); ch = isFinite(ch) && ch > 0 ? Math.min(20, Math.floor(ch)) : 0;
       var o = { ca: ca, ex: ex, cc: cc, salary: sal, act: $("#sa-act").value, couple: $("#sa-sit").value === "couple", children: ch,
-                other: other, at: at, am: $("#sa-am").checked, dt: $("#sa-dt").value, vl: $("#sa-vl").checked, reduced: $("#sa-reduced").checked };
+                other: other, at: at, am: $("#sa-am").checked, dt: $("#sa-dt").value, vl: $("#sa-vl").checked, reduced: $("#sa-reduced").checked, capital: cap };
       var r = S.compute(o);
       if (r === null) { out.innerHTML = "<p class='hint'>" + esc(t("sa_err")) + "</p>"; return; }
       var e = function (c) { return money(c / 100, "EUR"); }, pc = function (bp) { return fmt(bp / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
       var monthly = function (c) { return c >= 0 ? S.div(c, 12) : -S.div(-c, 12); };
-      var label = { micro: t("sa_opt_micro"), sasu_all_salary: t("sa_opt_salary"), sasu_all_dividends: t("sa_opt_div"), sasu_best_mix: t("sa_opt_best") };
-      var sc = { sasu_all_salary: r.all, sasu_all_dividends: r.none, sasu_best_mix: r.best };
+      var label = { micro: t("sa_opt_micro"), sasu_all_salary: t("sa_opt_salary"), sasu_all_dividends: t("sa_opt_div"), sasu_best_mix: t("sa_opt_best"),
+                    eurl_all_pay: t("sa_opt_eurl_pay"), eurl_all_dividends: t("sa_opt_eurl_div"), eurl_best_mix: t("sa_opt_eurl_best") };
+      var sc = { sasu_all_salary: r.all, sasu_all_dividends: r.none, sasu_best_mix: r.best, eurl_all_pay: r.ePay, eurl_all_dividends: r.eDiv, eurl_best_mix: r.eBest };
       var wnet = r.winner === "micro" ? r.micro.net : sc[r.winner].net;
       var h = "<div class='big'><span>" + esc(t("sa_big", { o: label[r.winner] })) + "</span><strong>" + e(wnet) + "</strong></div>";
       h += "<p class='small'>" + esc(t("sa_col_month")) + (CP.lang === "fr" ? " : " : ": ") + e(monthly(wnet)) + "</p>";
@@ -895,10 +968,15 @@
       row("sasu_all_dividends", label.sasu_all_dividends, r.none, r.none.quarters);
       row("sasu_best_mix", label.sasu_best_mix, r.best, r.best.quarters);
       if (r.custom) row("sasu_chosen_salary", t("sa_opt_custom"), r.custom, r.custom.quarters);
+      row("eurl_all_pay", label.eurl_all_pay, r.ePay, r.ePay.quarters);
+      row("eurl_all_dividends", label.eurl_all_dividends, r.eDiv, r.eDiv.quarters);
+      row("eurl_best_mix", label.eurl_best_mix, r.eBest, r.eBest.quarters);
       h += "</tbody></table></div>";
       h += "<p class='small'>" + esc(t("sa_best_desc", { g: e(r.best.g), p: pc(S.div(r.best.cost * 10000, r.margin)) })) + "</p>";
+      h += "<p class='small'>" + esc(t("sa_eurl_best_desc", { p: pc(S.div(r.eBest.pay * 10000, r.margin)), n: e(r.eBest.netPay) })) + "</p>";
       var w = r.winner === "micro" ? null : sc[r.winner];
-      if (w) h += chart([{ l: t("ch_net"), v: w.net }, { l: t("ch_contrib"), v: w.employer + w.employee }, { l: t("sa_ch_is"), v: w.is }, { l: t("ch_tax"), v: w.ps + w.it }]);
+      if (w && w.t) h += chart([{ l: t("ch_net"), v: w.net }, { l: t("ch_contrib"), v: w.contrib }, { l: t("sa_ch_is"), v: w.is }, { l: t("ch_tax"), v: w.ps + w.it }]);
+      else if (w) h += chart([{ l: t("ch_net"), v: w.net }, { l: t("ch_contrib"), v: w.employer + w.employee }, { l: t("sa_ch_is"), v: w.is }, { l: t("ch_tax"), v: w.ps + w.it }]);
       else h += chart([{ l: t("ch_net"), v: r.micro.net }, { l: t("ch_contrib"), v: r.micro.contrib }, { l: t("ch_tax"), v: r.micro.it }]);
       var d = r.custom || r.best, dl = r.custom ? t("sa_opt_custom") : label.sasu_best_mix;
       var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
@@ -913,6 +991,16 @@
       if (d.div > 0) h += kv(t("sa_r_ps"), "− " + e(d.ps));
       h += kv(t("sa_r_it", { m: t(d.div > 0 ? (d.mode === "flat" ? "sa_m_flat" : "sa_m_scale") : "sa_m_none") }), "− " + e(d.it));
       h += kv(t("sa_r_net"), e(d.net), "total");
+      var u = r.eBest;
+      h += "<h3>" + esc(t("sa_detail", { o: label.eurl_best_mix })) + "</h3>";
+      h += kv(t("sa_r_profit"), e(r.margin));
+      h += kv(t("sa_r_pay"), "− " + e(u.pay));
+      h += kv(t("sa_r_tns_gross"), e(u.t.gross)) + kv(t("sa_r_tns_base"), e(u.t.base));
+      h += kv(t("sa_r_tns"), "− " + e(u.contrib)) + kv(t("sa_r_netpay"), e(u.netPay));
+      h += kv(t("sa_r_is_base"), e(u.profit)) + kv(t("sa_r_is"), "− " + e(u.is)) + kv(t("sa_r_div"), e(u.div));
+      if (u.div > 0) h += kv(t("sa_r_div_tns", { t: e(u.thr) }), e(u.dx)) + kv(t("sa_r_ps_small", { t: e(u.thr) }), "− " + e(u.ps));
+      h += kv(t("sa_r_it", { m: t(u.div > 0 ? (u.mode === "flat" ? "sa_m_flat" : "sa_m_scale") : "sa_m_none") }), "− " + e(u.it));
+      h += kv(t("sa_r_net"), e(u.net), "total");
       var mi = r.micro;
       h += "<h3>" + esc(t("sa_detail", { o: label.micro })) + "</h3>";
       h += kv(t("sa_r_ca"), e(o.ca));
@@ -928,7 +1016,15 @@
         h += "<tr><td>" + x.k + (CP.lang === "en" ? "%" : " %") + "</td><td>" + e(x.gross) + "</td><td>" + e(x.net) + "</td><td>" + x.quarters + "</td></tr>";
       });
       h += "</tbody></table></div>";
-      var notes = [t("sa_note_officer"), t("sa_note_div"), t(o.reduced ? "sa_note_is" : "sa_note_is_normal"), t("sa_note_dt_" + o.dt), t("sa_note_ir"), t("sa_note_best"), t("sa_note_costs")];
+      h += "<h3>" + t("sa_split_eurl") + "</h3><div class='table-wrap'><table class='data' id='sa-esplit'><thead><tr><th>" + t("sa_col_share_eurl") + "</th><th>" + t("sa_col_pay") + "</th><th>" + t("sa_col_net") + "</th><th>" + t("sa_col_q") + "</th></tr></thead><tbody>";
+      r.eCurve.forEach(function (x) {
+        if (x.k % 10) return;
+        h += "<tr><td>" + x.k + (CP.lang === "en" ? "%" : " %") + "</td><td>" + e(x.pay) + "</td><td>" + e(x.net) + "</td><td>" + x.quarters + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var t0 = S.tns(0, "commercant");
+      var notes = [t("sa_note_officer"), t("sa_note_div"), t("sa_note_eurl", { lo: e(S.abat(0)), hi: e(S.abat(10 * S.PASS)), m: e(t0.total), c: e(o.capital) }),
+                   t(o.reduced ? "sa_note_is" : "sa_note_is_normal"), t("sa_note_dt_" + o.dt), t("sa_note_ir"), t("sa_note_best"), t("sa_note_costs"), t("sa_note_eurl_scope")];
       notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
       out.innerHTML = h;
     }
@@ -3765,7 +3861,7 @@
     if (page === "sasu") {
       var sap = CP.prefillSasu;
       if (sap) Object.keys(sap).forEach(function (k) { var el = document.getElementById("sa-" + k); if (el) el.value = sap[k]; });
-      bind(["sa-ca", "sa-ex", "sa-cc", "sa-act", "sa-sit", "sa-children", "sa-other", "sa-salary", "sa-at", "sa-dt", "sa-vl", "sa-reduced", "sa-am"], Sasu.render);
+      bind(["sa-ca", "sa-ex", "sa-cc", "sa-act", "sa-sit", "sa-children", "sa-other", "sa-salary", "sa-at", "sa-dt", "sa-vl", "sa-reduced", "sa-am", "sa-capital"], Sasu.render);
       Sasu.render();
     }
     if (page === "rental") {
