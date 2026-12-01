@@ -546,7 +546,10 @@
       for (var i = 0; i < Salary.GRID.length; i++) { if (taxable >= Salary.GRID[i][0]) r = Salary.GRID[i][1]; else break; }
       return r;
     },
-    compute: function (gross, cadre, am, ratioBp, pasMilli) {
+    // empH, eeH (optional, cents a month): employer and employee shares of the mandatory health plan (mutuelle), as in
+    // the salaryfr engine: the employer share enters the CSG base and the taxable pay, the employee share comes off both.
+    compute: function (gross, cadre, am, ratioBp, pasMilli, empH, eeH) {
+      empH = empH || 0; eeH = eeH || 0;
       var R = Salary.R, ceil = Salary.div(Salary.PMSS * ratioBp, 10000);
       var t1 = Math.min(gross, ceil), t2 = Math.max(0, Math.min(gross, 8 * ceil) - ceil), lines = [];
       function add(code, base, r, ded) { lines.push({ code: code, base: base, rate: r, amount: Salary.pct(base, r), ded: ded }); }
@@ -558,21 +561,21 @@
       if (cadre) add("apec", Math.min(gross, 4 * ceil), R.apec, true);
       if (am) add("alsace_moselle_maladie", gross, R.alsace_moselle_maladie, true);
       var cap = 4 * ceil, death = cadre ? Salary.pct(t1, R.death) : 0;
-      var csgBase = Salary.div(Math.min(gross, cap) * 9825, 10000) + Math.max(0, gross - cap) + death;
+      var csgBase = Salary.div(Math.min(gross, cap) * 9825, 10000) + Math.max(0, gross - cap) + death + empH;
       add("csg_deductible", csgBase, R.csg_deductible, true);
       add("csg_non_deductible", csgBase, R.csg_non_deductible, false);
       add("crds", csgBase, R.crds, false);
       var social = 0, ded = 0;
       lines.forEach(function (l) { social += l.amount; if (l.ded) ded += l.amount; });
-      var netBefore = gross - social, taxable = gross - ded;
+      var netBefore = gross - social - eeH, taxable = gross - ded - eeH + empH;
       var kind = pasMilli === null ? "neutral" : "personal";
       var rate = pasMilli === null ? Salary.neutral(taxable) : pasMilli;
       var withheld = taxable > 0 ? Salary.pct(taxable, rate) : 0;
       return { gross: gross, lines: lines, social: social, netBefore: netBefore, taxable: taxable, rate: rate,
                kind: kind, withheld: withheld, netPaid: netBefore - withheld, csgBase: csgBase, ceiling: ceil };
     },
-    grossFor: function (target, after, cadre, am, ratioBp, pasMilli) {
-      function net(g) { var r = Salary.compute(g, cadre, am, ratioBp, pasMilli); return after ? r.netPaid : r.netBefore; }
+    grossFor: function (target, after, cadre, am, ratioBp, pasMilli, empH, eeH) {
+      function net(g) { var r = Salary.compute(g, cadre, am, ratioBp, pasMilli, empH, eeH); return after ? r.netPaid : r.netBefore; }
       var lo = target, hi = target * 3 + 10000;
       if (net(hi) < target) return null;
       while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (net(mid) < target) lo = mid; else hi = mid; }
@@ -618,6 +621,153 @@
       });
       h += "<tr><th>" + t("sal_total") + "</th><td></td><td></td><th>" + e(r.social) + "</th></tr></tbody></table></div>";
       h += "<p class='small'>" + t("sal_rate_total", { rate: fmt(r.social / gross * 100, 2) }) + " " + t("sal_note") + "</p>";
+      out.innerHTML = h;
+    }
+  };
+
+  // ------------------------------------------------------------ French employer cost (coût employeur, 2026)
+  // Same rules as the employercostfr engine of the CalcPronto AI tools: employer contributions line by line (integer
+  // cents, rates in thousandths of a percent, half-up rounding per line), the general reduction (réduction générale
+  // dégressive unique) with x^1.75 = x × √x × √√x like the engine, and the employee side by Salary.compute.
+  var Employer = {
+    PMSS: 400500, SMIC: 2187640, AT: 2080, ATCAP: 490, TMIN: 200, TD: [3781, 3821], TM: [3981, 4021], US: [3380, 3420],
+    R: { maladie: 13000, vieillesse_plafonnee: 8550, vieillesse_deplafonnee: 2110, allocations_familiales: 5250, csa: 300,
+         fnal_under_50: 100, fnal_50: 500, dialogue_social: 16, chomage: 4000, ags: 250, agirc_arrco_t1: 4720, ceg_t1: 1290,
+         agirc_arrco_t2: 12950, ceg_t2: 1620, cet: 210, apec: 36, prevoyance_cadre: 1500, forfait_social: 8000,
+         cfp_under_11: 550, cfp_11: 1000, ta: 590, ta_am: 440, ta_solde: 90, cpf_cdd: 1000, peec: 450 },
+    ELIG: ["maladie", "vieillesse_plafonnee", "vieillesse_deplafonnee", "allocations_familiales", "atmp", "csa", "fnal", "chomage",
+           "agirc_arrco_t1", "ceg_t1"],
+    MAX: 1000000000,
+    div: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    pct: function (base, r) { return Employer.div(base * r, 100000); },
+    // coefficient in ten-thousandths; annual pay in cents, smicX = annual Smic in cents × 10 000 (× ratio in basis points)
+    coef: function (annual, smicX, large) {
+      if (annual <= 0) return 0;
+      var num = 3 * smicX, den = annual * 10000;
+      if (den >= num) return 0;
+      var x = (num / den - 1) / 2, p = x * Math.sqrt(x) * Math.sqrt(Math.sqrt(x));
+      return Math.min(Math.floor(Employer.TMIN + Employer.TD[large ? 1 : 0] * p + 0.5), Employer.TM[large ? 1 : 0]);
+    },
+    // o: {cadre, hc, at, vm, am, ratioBp, cdd, ta, empH} (amounts in cents, rates in thousandths of a percent)
+    employer: function (g, o) {
+      var E = Employer, R = E.R, ceil = E.div(E.PMSS * o.ratioBp, 10000), lines = [];
+      var t1 = Math.min(g, ceil), t2 = Math.max(0, Math.min(g, 8 * ceil) - ceil), cap4 = Math.min(g, 4 * ceil);
+      var small = o.hc < 11, large = o.hc >= 50;
+      function add(code, base, rate, amount) {
+        var a = amount === undefined ? E.pct(base, rate) : amount;
+        lines.push({ code: code, base: base, rate: rate, amount: a });
+        return a;
+      }
+      add("maladie", g, R.maladie); add("vieillesse_plafonnee", t1, R.vieillesse_plafonnee);
+      add("vieillesse_deplafonnee", g, R.vieillesse_deplafonnee); add("allocations_familiales", g, R.allocations_familiales);
+      add("atmp", g, o.at); add("csa", g, R.csa);
+      if (large) add("fnal", g, R.fnal_50); else add("fnal", t1, R.fnal_under_50);
+      add("dialogue_social", g, R.dialogue_social); add("chomage", cap4, R.chomage); add("ags", cap4, R.ags);
+      add("agirc_arrco_t1", t1, R.agirc_arrco_t1); add("ceg_t1", t1, R.ceg_t1);
+      if (t2 > 0) { add("agirc_arrco_t2", t2, R.agirc_arrco_t2); add("ceg_t2", t2, R.ceg_t2); add("cet", t1 + t2, R.cet); }
+      if (o.cadre) add("apec", cap4, R.apec);
+      var prov = o.cadre ? add("prevoyance_cadre", t1, R.prevoyance_cadre) : 0;
+      if (o.empH > 0) add("mutuelle", null, null, o.empH);
+      if (!small && prov + o.empH > 0) add("forfait_social", prov + o.empH, R.forfait_social);
+      add("cfp", g, small ? R.cfp_under_11 : R.cfp_11);
+      if (o.ta) {
+        var tb = E.div(g, 100) * 100;
+        add("taxe_apprentissage", tb, o.am ? R.ta_am : R.ta);
+        if (!o.am) add("taxe_apprentissage_solde", tb, R.ta_solde);
+      }
+      if (o.cdd) add("cpf_cdd", g, R.cpf_cdd);
+      if (!small && o.vm > 0) add("versement_mobilite", g, o.vm);
+      if (large) add("peec", g, R.peec);
+      var total = 0; lines.forEach(function (l) { total += l.amount; });
+      var coef = E.coef(12 * g, E.SMIC * o.ratioBp, large), red = E.div(g * coef, 10000);
+      if (o.at < E.ATCAP) {
+        var elig = 0; lines.forEach(function (l) { if (E.ELIG.indexOf(l.code) >= 0) elig += l.amount; });
+        red = Math.min(red, elig);
+      }
+      var toU = E.div(red * E.US[large ? 1 : 0], E.TM[large ? 1 : 0]);
+      return { lines: lines, total: total, coef: coef, red: red, toU: toU, toI: red - toU, ceil: ceil, large: large, small: small,
+               threshold: E.div(3 * E.SMIC * o.ratioBp, 120000), max: E.TM[large ? 1 : 0] };
+    },
+    cost: function (g, o) { var e = Employer.employer(g, o); return g + e.total - e.red; },
+    grossForCost: function (budget, o) {
+      var E = Employer;
+      if (E.cost(1, o) > budget) return null;
+      var lo = 1, hi = budget;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (E.cost(mid, o) <= budget) lo = mid; else hi = mid; }
+      return E.cost(hi, o) <= budget ? hi : lo;
+    },
+    // o: employer options plus {dir: 'gross'|'net'|'cost', amount (cents a month), after, pasMilli, eeH}
+    compute: function (o) {
+      var E = Employer, g = o.amount;
+      if (o.dir === "net") g = Salary.grossFor(o.amount, o.after, o.cadre, o.am, o.ratioBp, o.pasMilli, o.empH, o.eeH);
+      else if (o.dir === "cost") g = E.grossForCost(o.amount, o);
+      if (g === null) return null;
+      var e = E.employer(g, o), s = Salary.compute(g, o.cadre, o.am, o.ratioBp, o.pasMilli, o.empH, o.eeH);
+      var contrib = e.total - e.red, cost = g + contrib;
+      return { gross: g, e: e, s: s, contrib: contrib, cost: cost, ee: s.social + o.eeH, netBefore: s.netBefore, netPaid: s.netPaid,
+               rate: E.div(contrib * 10000, g), per100: s.netBefore > 0 ? E.div(cost * 10000, s.netBefore) : null };
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? v : NaN;
+    },
+    toggle: function () {
+      var d = $("#ec-dir").value;
+      $("#ec-nt-box").hidden = d !== "net";
+      $("#ec-amount-label").textContent = t("ec_amount_" + d);
+    },
+    render: function () {
+      var E = Employer, out = $("#result"), amount = val("ec-amount");
+      if (!isFinite(amount) || amount <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var at = E.opt("ec-at"), vm = E.opt("ec-vm"), mEr = E.opt("ec-mut-er"), mEe = E.opt("ec-mut-ee");
+      if ([at, vm, mEr, mEe].some(function (x) { return x !== null && isNaN(x); })) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var annual = $("#ec-period").value === "annual", cents = Math.round(amount * 100), monthly = annual ? E.div(cents, 12) : cents;
+      if (monthly > E.MAX || (at !== null && at > 30) || (vm !== null && vm > 5) || (mEr !== null && mEr > 1000) || (mEe !== null && mEe > 1000)) {
+        out.innerHTML = "<p class='hint'>" + esc(t("ec_max")) + "</p>"; return;
+      }
+      var timePct = val("ec-time"); if (!isFinite(timePct) || timePct <= 0 || timePct > 100) timePct = 100;
+      var pasRaw = $("#ec-pas").value.trim(), pas = pasRaw === "" ? null : num(pasRaw);
+      if (pas !== null && (!isFinite(pas) || pas < 0 || pas > 43)) pas = null;
+      var o = { dir: $("#ec-dir").value, amount: monthly, after: $("#ec-nt").value === "after", cadre: $("#ec-status").value === "cadre",
+                hc: +$("#ec-hc").value, at: at === null ? E.AT : Math.round(at * 1000), vm: vm === null ? 0 : Math.round(vm * 1000),
+                am: $("#ec-am").checked, ratioBp: Math.round(timePct * 100), cdd: $("#ec-cdd").checked, ta: $("#ec-ta").checked,
+                empH: mEr === null ? 0 : Math.round(mEr * 100), eeH: mEe === null ? 0 : Math.round(mEe * 100),
+                pasMilli: pas === null ? null : Math.round(pas * 1000) };
+      var r = E.compute(o);
+      if (r === null) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); }, pc = function (bp) { return fmt(bp / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var co = fmt(r.e.coef / 10000, 4), s = r.s;
+      var h = "<div class='big'><span>" + t("ec_big") + "</span><strong>" + e(r.cost) + "</strong></div>";
+      h += kv(t("ec_gross"), e(r.gross));
+      h += kv(t("ec_before"), "+\u00a0" + e(r.e.total));
+      if (r.e.red > 0) h += kv(t("ec_rgdu", { c: co }), "−\u00a0" + e(r.e.red));
+      h += kv(t("ec_contrib"), "+\u00a0" + e(r.contrib));
+      h += kv(t("ec_cost"), e(r.cost), "total");
+      h += kv(t("ec_ee"), "−\u00a0" + e(r.ee));
+      h += kv(t("ec_net"), e(r.netBefore));
+      h += kv(t("sal_withheld", { rate: fmt(s.rate / 1000, s.rate % 1000 ? (s.rate % 100 ? 2 : 1) : 0), kind: t(s.kind === "neutral" ? "sal_kind_neutral" : "sal_kind_personal") }), "−\u00a0" + e(s.withheld));
+      h += kv(t("sal_net_paid"), e(r.netPaid));
+      h += chart([{ l: t("ch_net"), v: r.netBefore }, { l: t("ec_ch_ee"), v: r.ee }, { l: t("ec_ch_er"), v: r.contrib }]);
+      h += "<p class='small'>" + esc(t("ec_ratio", { r: pc(r.rate), x: r.per100 === null ? "—" : e(r.per100) })) + "</p>";
+      h += "<p class='small'>" + esc(t("ec_year", { c: e(12 * r.cost), g: e(12 * r.gross), n: e(12 * r.netBefore) })) + "</p>";
+      h += "<h3>" + t("ec_table") + "</h3><div class='table-wrap'><table class='data'><thead><tr><th>" + t("sal_col_line") + "</th><th>" + t("sal_col_base") + "</th><th>" + t("sal_col_rate") + "</th><th>" + t("sal_col_amount") + "</th></tr></thead><tbody>";
+      r.e.lines.forEach(function (l) {
+        h += "<tr><td>" + esc(t("ec_l_" + l.code)) + "</td><td>" + (l.base === null ? "" : e(l.base)) + "</td><td>" + (l.rate === null ? "" : fmt(l.rate / 1000, l.rate % 10 ? 3 : 2) + "\u00a0%") + "</td><td>" + e(l.amount) + "</td></tr>";
+      });
+      if (r.e.red > 0) h += "<tr><td>" + esc(t("ec_rgdu_row")) + "</td><td>" + e(r.gross) + "</td><td>" + co + "</td><td>−\u00a0" + e(r.e.red) + "</td></tr>";
+      h += "<tr><th>" + t("sal_total") + "</th><td></td><td></td><th>" + e(r.contrib) + "</th></tr></tbody></table></div>";
+      var notes = [];
+      if (r.e.coef > 0) notes.push(t("ec_note_rgdu", { c: co, m: fmt(r.e.max / 10000, 4), t: e(r.e.threshold) }));
+      else notes.push(t("ec_note_rgdu_none", { t: e(r.e.threshold) }));
+      if (at === null) notes.push(t("ec_note_at"));
+      if (o.vm > 0 && o.hc < 11) notes.push(t("ec_note_vm"));
+      if (o.cdd) notes.push(t("ec_note_cdd"));
+      if (!o.empH) notes.push(t("ec_note_mut"));
+      notes.push(t("ec_note_round"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
       out.innerHTML = h;
     }
   };
@@ -3441,6 +3591,15 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "employer") {
+      var ecp = CP.prefillEmployer;
+      if (ecp) { $("#ec-dir").value = ecp.dir; $("#ec-amount").value = ecp.amount; $("#ec-status").value = ecp.status; $("#ec-hc").value = ecp.hc; }
+      $("#ec-dir").addEventListener("change", Employer.toggle);
+      Employer.toggle();
+      bind(["ec-dir", "ec-amount", "ec-nt", "ec-period", "ec-status", "ec-hc", "ec-at", "ec-mut-er", "ec-mut-ee", "ec-vm", "ec-time", "ec-pas",
+            "ec-cdd", "ec-ta", "ec-am"], Employer.render);
+      Employer.render();
+    }
     if (page === "rental") {
       var rtp = CP.prefillRental;
       if (rtp) Object.keys(rtp).forEach(function (k) { var el = document.getElementById("ry-" + k); if (el) el.value = rtp[k]; });
@@ -3519,6 +3678,6 @@
     }
   }
 
-  window.CalcPronto = { Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
