@@ -2128,6 +2128,211 @@
     }
   };
 
+  // ------------------------------------------------------------ French home loan renegotiation and early repayment
+  // Same rules as the prepayfr engine of the CalcPronto AI tools (code de la consommation art. L313-47, L313-48 and
+  // R313-25). Amounts in cents, rates in thousandths of a percent; the payment is computed exactly with BigInt and
+  // rounded half up to the cent, each month's interest rounded half up to the cent, the last payment settling the
+  // balance.
+  var Prepay = {
+    MD: 1200000, MAX_P: 1000000000, MAX_FEES: 100000000, MAX_INS: 1000000, ERR: { error: "repaid" },
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    pay: function (cap, rm, n) {
+      if (rm === 0) return Prepay.rdiv(cap, n);
+      var D = BigInt(Prepay.MD), a = (D + BigInt(rm)) ** BigInt(n), b = D ** BigInt(n);
+      var nu = BigInt(cap) * BigInt(rm) * a, de = D * (a - b);
+      return Number((2n * nu + de) / (2n * de));
+    },
+    // months: number of payments (the last settles the balance), or null: as many as the payment needs
+    amort: function (cap, rm, pay, months) {
+      if (cap <= 0) return { count: 0, interest: 0, last: 0 };
+      var crd = cap, total = 0, k = 0;
+      for (;;) {
+        k++;
+        var it = Prepay.rdiv(crd * rm, Prepay.MD);
+        total += it;
+        if (crd + it <= pay || (months !== null && k >= months)) return { count: k, interest: total, last: crd + it };
+        if (pay <= it || k > 4800) throw Prepay.ERR;   // the payment does not cover the interest (engine: input error)
+        crd -= pay - it;
+      }
+    },
+    state: function (cap, rm, n, made) {
+      var P = Prepay, pay = P.pay(cap, rm, n), crd = cap, paid = 0;
+      for (var k = 1; k <= made; k++) {
+        var it = P.rdiv(crd * rm, P.MD);
+        if (crd + it <= pay || k >= n) return null;
+        paid += it; crd -= pay - it;
+      }
+      var rest = P.amort(crd, rm, pay, n - made);
+      return { payment: pay, outstanding: crd, paid: paid, remaining: rest.count, intRemaining: rest.interest, last: rest.last };
+    },
+    ira: function (amount, crd, rm, rule, cm, exempt) {
+      var P = Prepay, six = P.rdiv(amount * rm, 200000), three = P.rdiv(crd * 3, 100), legal = Math.min(six, three);
+      var r = { six: six, three: three, legal: legal, basis: six <= three ? "six" : "three", contract: null };
+      if (exempt) { r.due = 0; r.applied = "exempt_sale"; }
+      else if (rule === "none") { r.due = 0; r.applied = "none"; }
+      else if (rule === "contract_pct") {
+        r.contract = P.rdiv(amount * cm, 100000); r.due = Math.min(r.contract, legal);
+        r.applied = r.contract <= legal ? "contract_pct" : "contract_pct_capped";
+      } else { r.due = legal; r.applied = "legal_max"; }
+      return r;
+    },
+    // o: {cap, rm, n, made, ins (cents a month), amount (cents or null = the whole balance), mode, rule, cm, exempt}
+    prepay: function (o) {
+      try { return Prepay.prepay1(o); } catch (e) { if (e === Prepay.ERR) return { error: "repaid" }; throw e; }
+    },
+    prepay1: function (o) {
+      var P = Prepay, st = P.state(o.cap, o.rm, o.n, o.made);
+      if (!st) return { error: "repaid" };
+      var crd = st.outstanding, amount = o.amount === null ? crd : o.amount;
+      if (amount > crd) return { error: "amount", crd: crd };
+      var total = amount === crd, ira = P.ira(amount, crd, o.rm, o.rule, o.cm, o.exempt), rest = crd - amount, after, np;
+      if (total) { after = { count: 0, interest: 0, last: 0 }; np = 0; }
+      else if (o.mode === "reduce_term") { np = st.payment; after = P.amort(rest, o.rm, np, null); }
+      else { np = P.pay(rest, o.rm, st.remaining); after = P.amort(rest, o.rm, np, st.remaining); }
+      var saved = st.remaining - after.count, intSaved = st.intRemaining - after.interest, insSaved = o.ins * saved;
+      return { st: st, amount: amount, total: total, rest: rest, ira: ira, newPayment: np, after: after, monthsSaved: saved,
+               intSaved: intSaved, insSaved: insSaved, net: intSaved + insSaved - ira.due, small: !total && amount * 100 <= o.cap * 10 };
+    },
+    gain: function (st, ins, newIns, iraDue, fees, financed, nrm, newN) {
+      var P = Prepay, np = st.outstanding + (financed ? iraDue + fees : 0), a = P.amort(np, nrm, P.pay(np, nrm, newN), newN);
+      return st.intRemaining + ins * st.remaining - (a.interest + newIns * a.count + iraDue + fees);
+    },
+    breakEven: function (st, ins, newIns, iraDue, fees, financed, newN) {
+      var g = function (r100) { return Prepay.gain(st, ins, newIns, iraDue, fees, financed, r100 * 10, newN); };
+      if (g(0) <= 0) return null;
+      var lo = 0, hi = 2000;
+      if (g(hi) > 0) return hi;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (g(mid) > 0) lo = mid; else hi = mid; }
+      return lo;
+    },
+    // o: {cap, rm, n, made, ins, nrm, newN (months or null = the remaining term), rule, cm, fees, financed, newIns (or null)}
+    reneg: function (o) {
+      try { return Prepay.reneg1(o); } catch (e) { if (e === Prepay.ERR) return { error: "repaid" }; throw e; }
+    },
+    reneg1: function (o) {
+      var P = Prepay, st = P.state(o.cap, o.rm, o.n, o.made);
+      if (!st) return { error: "repaid" };
+      var newN = o.newN === null ? st.remaining : o.newN, newIns = o.newIns === null ? o.ins : o.newIns;
+      var crd = st.outstanding, ira = P.ira(crd, crd, o.rm, o.rule, o.cm, false);
+      var np = crd + (o.financed ? ira.due + o.fees : 0), pay = P.pay(np, o.nrm, newN), nl = P.amort(np, o.nrm, pay, newN);
+      var oldIns = o.ins * st.remaining, newInsT = newIns * nl.count, oldCost = st.intRemaining + oldIns;
+      var opCost = nl.interest + newInsT + ira.due + o.fees, oldM = st.payment + o.ins, newM = pay + newIns;
+      var upfront = o.financed ? 0 : ira.due + o.fees, recoup = null;
+      if (upfront === 0) recoup = 0;
+      else if (oldM > newM) { var k = Math.ceil(upfront / (oldM - newM)); recoup = k <= Math.min(st.remaining, nl.count) ? k : null; }
+      return { st: st, ira: ira, newN: newN, newIns: newIns, newPrincipal: np, newPayment: pay, nl: nl, oldIns: oldIns, newInsT: newInsT,
+               oldCost: oldCost, opCost: opCost, gain: oldCost - opCost, oldM: oldM, newM: newM, upfront: upfront, recoup: recoup,
+               be: P.breakEven(st, o.ins, newIns, ira.due, o.fees, o.financed, newN) };
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? v : NaN;
+    },
+    milli: function (x) { var m = Math.round(x * 1000); return Math.abs(x * 1000 - m) < 1e-6 ? m : NaN; },
+    months: function (n) {
+      var y = Math.floor(n / 12), m = n % 12, ms = m === 1 ? t("rp_month1") : t("rp_months", { n: m });
+      var s = n === 1 ? t("rp_month1") : t("rp_months", { n: n });
+      if (n < 12) return s;
+      var ys = y === 1 ? t("rp_dur_y1") : t("rp_dur_y", { y: y });
+      return s + " (" + (m ? t("rp_dur_ym", { y: ys, m: ms }) : ys) + ")";
+    },
+    toggle: function () {
+      var reneg = $("#rp-mode").value === "reneg";
+      $("#rp-reneg-box").hidden = !reneg; $("#rp-reneg-more").hidden = !reneg; $("#rp-prepay-box").hidden = reneg;
+      $("#rp-pct-box").hidden = $("#rp-ira").value !== "contract_pct";
+    },
+    render: function () {
+      var P = Prepay, out = $("#result");
+      P.toggle();
+      var reneg = $("#rp-mode").value === "reneg", rule = $("#rp-ira").value;
+      var amount = val("rp-amount"), rate = val("rp-rate"), years = val("rp-years"), made = 12 * +$("#rp-ey").value + +$("#rp-em").value;
+      var ins = P.opt("rp-ins"), pct = rule === "contract_pct" ? val("rp-pct") : null;
+      var newRate = reneg ? val("rp-newrate") : 0, newYears = reneg ? P.opt("rp-newyears") : null, fees = reneg ? P.opt("rp-fees") : null;
+      var newIns = reneg ? P.opt("rp-newins") : null, pre = reneg ? null : P.opt("rp-prepay");
+      if (!(amount > 0) || !(rate >= 0) || !(years > 0) || !(newRate >= 0) || [ins, newYears, fees, newIns, pre].some(function (x) { return x !== null && isNaN(x); })
+          || (pct !== null && !(pct >= 0)) || pre === 0 || newYears === 0) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      var cap = Math.round(amount * 100), rm = P.milli(rate), n = Math.round(years * 12), cm = pct === null ? null : P.milli(pct);
+      var nrm = P.milli(newRate), newN = newYears === null ? null : Math.round(newYears * 12);
+      var insC = ins === null ? 0 : Math.round(ins * 100), feesC = fees === null ? 0 : Math.round(fees * 100);
+      if (cap > P.MAX_P || !(rm <= 20000) || !(nrm <= 20000) || Math.abs(years * 12 - n) > 1e-9 || n < 12 || n > 480
+          || (newN !== null && (Math.abs(newYears * 12 - newN) > 1e-9 || newN < 12 || newN > 480)) || (cm !== null && !(cm <= 10000))
+          || insC > P.MAX_INS || (newIns !== null && Math.round(newIns * 100) > P.MAX_INS) || feesC > P.MAX_FEES || (pre !== null && Math.round(pre * 100) > P.MAX_P)) {
+        out.innerHTML = "<p class='hint'>" + esc(t("rp_max")) + "</p>"; return;
+      }
+      if (made >= n) { out.innerHTML = "<p class='hint'>" + esc(t("rp_err_elapsed")) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var head = function (k) { return "<p class='small'><b>" + esc(t(k)) + "</b></p>"; };
+      var iraLines = function (ira, amt) {
+        var h = kv(t("rp_ira_six", { a: e(amt), r: fmt(rm / 1000, rm % 1000 ? (rm % 10 ? 3 : 2) : 0) }), e(ira.six));
+        h += kv(t("rp_ira_three"), e(ira.three)) + kv(t("rp_ira_legal"), e(ira.legal));
+        if (ira.contract !== null) h += kv(t("rp_ira_contract", { p: fmt(cm / 1000, cm % 1000 ? (cm % 10 ? 3 : 2) : 0) }), e(ira.contract));
+        return h;
+      };
+      var notes = [], r, h;
+      if (reneg) {
+        r = P.reneg({ cap: cap, rm: rm, n: n, made: made, ins: insC, nrm: nrm, newN: newN, rule: rule, cm: cm, fees: feesC,
+                      financed: $("#rp-financed").checked, newIns: newIns === null ? null : Math.round(newIns * 100) });
+        if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("rp_err_elapsed")) + "</p>"; return; }
+        var g = r.gain;
+        h = "<div class='big'><span>" + t(g >= 0 ? "rp_big_gain" : "rp_big_loss") + "</span><strong>" + e(Math.abs(g)) + "</strong></div>";
+        h += "<p class='small'>" + esc(g > 0 ? t("rp_yes", { g: e(g) }) : g < 0 ? t("rp_no", { g: e(-g) }) : t("rp_even")) + "</p>";
+        h += kv(t("rp_crd", { m: made }), e(r.st.outstanding));
+        h += kv(t("rp_cur_payment"), e(r.st.payment)) + kv(t("rp_new_payment"), e(r.newPayment));
+        h += kv(t("rp_change"), (r.newM > r.oldM ? "+" : "") + e(r.newM - r.oldM));
+        h += kv(t("rp_remaining"), esc(P.months(r.st.remaining))) + kv(t("rp_new_term"), esc(P.months(r.nl.count)));
+        if (r.newPrincipal !== r.st.outstanding) h += kv(t("rp_new_principal"), e(r.newPrincipal));
+        h += head("rp_old_h") + kv(t("rp_int_old"), e(r.st.intRemaining));
+        if (r.oldIns) h += kv(t("rp_ins_old"), e(r.oldIns));
+        h += kv(t("rp_old_cost"), e(r.oldCost), "total");
+        h += head("rp_new_h") + kv(t("rp_int_new"), e(r.nl.interest));
+        if (r.newInsT) h += kv(t("rp_ins_new"), e(r.newInsT));
+        h += kv(t("rp_ira_line"), e(r.ira.due));
+        if (feesC) h += kv(t("rp_fees_line"), e(feesC));
+        h += kv(t("rp_op_cost"), e(r.opCost), "total");
+        h += kv(t("rp_be"), esc(r.be === null ? t("rp_be_none") : t("rp_be_val", { r: fmt(r.be / 100, 2) })));
+        if (r.recoup) h += kv(t("rp_recoup"), esc(P.months(r.recoup)));
+        if (rule !== "none") h += head("rp_ira_line") + iraLines(r.ira, r.st.outstanding);
+        if (rule === "none") notes.push(t("rp_note_none"));
+        if (r.ira.applied === "contract_pct_capped") notes.push(t("rp_note_contract", { p: fmt(cm / 1000, 2), c: e(r.ira.contract), l: e(r.ira.legal) }));
+        if ($("#rp-financed").checked && r.upfront === 0 && r.newPrincipal > r.st.outstanding) notes.push(t("rp_note_fin"));
+        if (r.nl.count > r.st.remaining) notes.push(t("rp_note_longer"));
+        if (r.nl.count < r.st.remaining) notes.push(t("rp_note_shorter"));
+      } else {
+        r = P.prepay({ cap: cap, rm: rm, n: n, made: made, ins: insC, amount: pre === null ? null : Math.round(pre * 100),
+                       mode: $("#rp-effect").value, rule: rule, cm: cm, exempt: $("#rp-exempt").checked });
+        if (r.error === "repaid") { out.innerHTML = "<p class='hint'>" + esc(t("rp_err_elapsed")) + "</p>"; return; }
+        if (r.error === "amount") { out.innerHTML = "<p class='hint'>" + esc(t("rp_err_amount", { c: e(r.crd) })) + "</p>"; return; }
+        h = "<div class='big'><span>" + t(r.net >= 0 ? "rp_big_net" : "rp_big_cost") + "</span><strong>" + e(Math.abs(r.net)) + "</strong></div>";
+        h += kv(t("rp_crd", { m: made }), e(r.st.outstanding)) + kv(t("rp_prepay_line"), e(r.amount));
+        if (r.total) h += "<p class='small'>" + esc(t("rp_total")) + "</p>";
+        else {
+          h += kv(t("rp_after_payment"), e(r.newPayment));
+          h += kv(t("rp_after_n"), esc(t("rp_after_n_val", { a: r.after.count, b: r.st.remaining })));
+          if (r.monthsSaved) h += kv(t("rp_saved_time"), esc(P.months(r.monthsSaved)));
+        }
+        h += kv(t("rp_int_saved"), e(r.intSaved));
+        if (r.insSaved) h += kv(t("rp_ins_saved"), e(r.insSaved));
+        h += kv(t("rp_ira_due"), e(r.ira.due));
+        h += kv(t("rp_net"), e(r.net), "total");
+        if (rule !== "none" && r.ira.applied !== "exempt_sale") h += head("rp_ira_line") + iraLines(r.ira, r.amount);
+        if (r.small) notes.push(t("rp_note_small", { m: money(cap / 1000, "EUR") }));
+        if (r.ira.applied === "exempt_sale") notes.push(t("rp_note_exempt"));
+        if (r.ira.applied === "contract_pct_capped") notes.push(t("rp_note_contract", { p: fmt(cm / 1000, 2), c: e(r.ira.contract), l: e(r.ira.legal) }));
+        if (insC && !r.total && $("#rp-effect").value === "reduce_payment") notes.push(t("rp_note_ins_payment"));
+        notes.push(t("rp_note_date"));
+      }
+      notes.push(t("rp_note_sum"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      h += tips();
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French unemployment benefit (ARE) 2026
   // Same rules as the arefr engine of the CalcPronto AI tools. Exact integer arithmetic: amounts in cents, rates in
   // thousandths of a percent (40,4 % -> 40400), each line rounded half up to the cent.
@@ -3072,6 +3277,11 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "prepay") {
+      bind(["rp-mode", "rp-amount", "rp-rate", "rp-years", "rp-ey", "rp-em", "rp-newrate", "rp-newyears", "rp-fees", "rp-prepay",
+            "rp-effect", "rp-exempt", "rp-ira", "rp-pct", "rp-ins", "rp-newins", "rp-financed"], Prepay.render);
+      Prepay.render();
+    }
     if (page === "pvimmo") {
       var pv = CP.prefillPv;
       if (pv) { $("#pv-sale").value = pv.sale; $("#pv-acq").value = pv.acq; $("#pv-years").value = pv.years; }
@@ -3137,6 +3347,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
