@@ -1124,6 +1124,102 @@
     }
   };
 
+  // ------------------------------------------------------------ French paid leave (congés payés)
+  // Same rules as the congesfr engine of the CalcPronto AI tools (code du travail art. L3141-3 to L3141-24, law of
+  // 22 April 2024). Days in half-days; amounts in cents, the reference pay in fifths of a cent (80 % of a salary),
+  // each indemnity rounded half up to the cent once.
+  var Conges = {
+    MAX_SALARY: 100000000, MAX_REF: 1200000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    halfDays: function (work, sick) { return Math.min(5 * work + Math.min(4 * sick, 48), 60); },
+    days: function (work, sick) { return Math.ceil(Conges.halfDays(work, sick || 0) / 2); },
+    // o: {worked, sick, at (whole months), salary, ref (cents or null), leave (whole days or null = all the days
+    // acquired, counted in jours ouvrables), unit ('ouvres' or 'ouvrables'), md100 (days of the month x 100 or null)}
+    compute: function (o) {
+      var C = Conges, work = o.worked + o.at, counted = work + o.sick;
+      if (counted > 12 || counted < 1) return { error: "months" };
+      var x2 = C.halfDays(work, o.sick), days = Math.ceil(x2 / 2);
+      var r = { x2: x2, days: days, fromWork: 5 * work / 2, fromSick: Math.min(4 * o.sick, 48) / 2, without: C.days(work, 0),
+                gap: 12 - counted, work: work, sick: o.sick, at: o.at };
+      if (o.salary === null && o.ref === null) return r;
+      var r5 = o.ref !== null ? 5 * o.ref : o.salary * (5 * work + 4 * o.sick);
+      var unit = o.leave === null ? "ouvrables" : o.unit, leave = o.leave === null ? days : o.leave;
+      var leave5 = leave * (unit === "ouvres" ? 6 : 5);
+      if (leave5 > 5 * days) return { error: "leave", days: days };
+      r.ref = C.rdiv(r5, 5); r.refEst = o.ref === null; r.unit = unit; r.leave = leave; r.all = o.leave === null;
+      r.tenthFull = C.rdiv(r5, 50); r.tenth = C.rdiv(r5 * leave5, 250 * days);
+      r.avg = o.md100 === null; r.md100 = o.md100; r.maint = null;
+      if (o.salary !== null) {
+        if (r.avg) r.maint = unit === "ouvres" ? C.rdiv(o.salary * leave * 12, 260) : C.rdiv(o.salary * leave * 100, 2600);
+        else r.maint = C.rdiv(o.salary * leave * 100, o.md100);
+      }
+      r.due = r.maint === null ? r.tenth : Math.max(r.tenth, r.maint);
+      r.rule = r.maint === null ? "one_tenth" : (r.tenth === r.maint ? "equal" : (r.tenth > r.maint ? "one_tenth" : "salary_maintenance"));
+      r.perDay = C.rdiv(r.due, leave);
+      return r;
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) && v > 0 ? v : NaN;
+    },
+    weeks: function (d) {
+      var w = Math.floor(d / 6), e = d % 6, ws = w === 1 ? t("cg_w1") : t("cg_w", { w: w });
+      if (!e) return ws;
+      if (!w) return t("cg_d", { e: e });
+      return t(e === 1 ? "cg_wd1" : "cg_wd", { w: ws, e: e });
+    },
+    render: function () {
+      var C = Conges, out = $("#result");
+      var worked = +$("#cg-worked").value, sick = +$("#cg-sick").value, at = +$("#cg-at").value, unit = $("#cg-unit").value;
+      var salary = C.opt("cg-salary"), ref = C.opt("cg-ref"), leave = C.opt("cg-leave"), md = C.opt("cg-month");
+      if ([salary, ref, leave, md].some(function (x) { return x !== null && isNaN(x); }) || (salary === null && ref === null)) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      if ((salary !== null && Math.round(salary * 100) > C.MAX_SALARY) || (ref !== null && Math.round(ref * 100) > C.MAX_REF) ||
+          (leave !== null && (leave !== Math.floor(leave) || leave > 366)) || (md !== null && (md > 31 || Math.abs(md * 100 - Math.round(md * 100)) > 1e-6))) {
+        out.innerHTML = "<p class='hint'>" + esc(t("cg_max")) + "</p>"; return;
+      }
+      var r = C.compute({ worked: worked, sick: sick, at: at, salary: salary === null ? null : Math.round(salary * 100),
+                          ref: ref === null ? null : Math.round(ref * 100), leave: leave, unit: unit, md100: md === null ? null : Math.round(md * 100) });
+      if (r.error === "months") { out.innerHTML = "<p class='hint'>" + esc(t("cg_err_months")) + "</p>"; return; }
+      if (r.error === "leave") { out.innerHTML = "<p class='hint'>" + esc(t("cg_err_leave", { d: r.days, o: fmt(r.days * 5 / 6, 2) })) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var dd = function (x) { return t("cg_days_unit", { x: fmt(x, x % 1 ? 1 : 0) }); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("cg_big") + "</span><strong>" + e(r.due) + "</strong></div>";
+      h += "<p class='small'>" + esc(t(r.maint === null ? "cg_rule_tenth_only" : "cg_rule_" + r.rule)) + "</p>";
+      h += kv(t("cg_days"), esc(t("cg_days_val", { d: r.days }) + (r.days >= 6 ? " (" + C.weeks(r.days) + ")" : "")));
+      if (r.work) h += kv(t("cg_from_work", { m: r.work }), esc(dd(r.fromWork)));
+      if (r.sick) h += kv(t("cg_from_sick", { m: r.sick }), esc(dd(r.fromSick)));
+      if (r.x2 % 2 && r.work && r.sick) h += kv(t("cg_exact"), esc(dd(r.x2 / 2)));
+      h += kv(t("cg_ref_line") + (r.refEst ? " (" + t("cg_ref_est") + ")" : ""), e(r.ref));
+      h += kv(t("cg_leave_line"), esc(r.all ? t("cg_leave_all", { d: r.days }) : t("cg_leave_" + r.unit, { n: r.leave })));
+      h += kv(t("cg_tenth_line"), e(r.tenth));
+      if (r.maint !== null) h += kv(t("cg_maint_line"), e(r.maint));
+      h += kv(t("cg_due"), e(r.due), "total");
+      h += kv(t("cg_per_day"), e(r.perDay));
+      var notes = [];
+      if (r.x2 % 2) notes.push(t("cg_note_round", { x: fmt(r.x2 / 2, 1), d: r.days }));
+      if (r.sick) notes.push(t("cg_note_sick", { d: r.without }));
+      if (r.at) notes.push(t("cg_note_at"));
+      if (r.gap) notes.push(t("cg_note_gap", { n: r.gap }));
+      if (r.maint !== null) {
+        if (r.avg) notes.push(t(r.unit === "ouvres" ? "cg_note_avg_ouvres" : "cg_note_avg_ouvrables"));
+        else {
+          notes.push(t("cg_note_month", { md: fmt(r.md100 / 100, r.md100 % 100 ? 2 : 0) }));
+          if (r.leave * 100 > r.md100) notes.push(t("cg_note_long"));
+        }
+      }
+      if (r.refEst) notes.push(t("cg_note_ref"));
+      notes.push(t("cg_note_end"));
+      notes.push(t("cg_note_units"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French unemployment benefit (ARE) 2026
   // Same rules as the arefr engine of the CalcPronto AI tools. Exact integer arithmetic: amounts in cents, rates in
   // thousandths of a percent (40,4 % -> 40400), each line rounded half up to the cent.
@@ -1438,7 +1534,7 @@
       h += kv(t("per_income_after"), e0(r.incomeAfter));
       h += kv(t("per_tax_before"), e0(b.due)) + kv(t("per_tax_after"), e0(a.due));
       h += kv("<b>" + t("per_cost") + "</b>", e0(r.cost), "total");
-      h += kv(t("per_tmi"), b.marginal === a.marginal ? b.marginal + " %" : b.marginal + " % " + a.marginal + " %");
+      h += kv(t("per_tmi"), b.marginal === a.marginal ? b.marginal + " %" : b.marginal + " % → " + a.marginal + " %");
       var left = 0; r.decl.forEach(function (d) { left += d.left; });
       if (left > 0) h += kv(t("per_left"), e0(left));
       var notes = [];
@@ -1926,6 +2022,12 @@
       bind(["sv-type", "sv-salary", "sv-salary3", "sv-years", "sv-months", "sv-paid", "sv-conv", "sv-prev", "sv-pension"], Severance.render);
       Severance.render();
     }
+    if (page === "conges") {
+      var cg = CP.prefillConges;
+      if (cg) { $("#cg-salary").value = cg.salary; $("#cg-worked").value = cg.worked; $("#cg-sick").value = cg.sick; $("#cg-at").value = cg.at; $("#cg-leave").value = cg.leave; $("#cg-unit").value = cg.unit; }
+      bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
+      Conges.render();
+    }
     if (page === "pvimmo") {
       var pv = CP.prefillPv;
       if (pv) { $("#pv-sale").value = pv.sale; $("#pv-acq").value = pv.acq; $("#pv-years").value = pv.years; }
@@ -1985,6 +2087,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
