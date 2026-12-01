@@ -772,6 +772,168 @@
     }
   };
 
+  // ------------------------------------------------------------ Micro-entreprise or SASU, salary or dividends (2026)
+  // Same rules as the sasufr engine of the CalcPronto AI tools: the président's pay by Employer.employer without the
+  // unemployment, AGS, APEC and social dialogue lines and without the general reduction (assimilé salarié), the
+  // employee side by Salary.compute (cadre, without the APEC line), corporate tax 15 % / 25 % with base and tax rounded
+  // to the euro, 18.6 % of social levies on dividends, 12.8 % flat tax or progressive scale (40 % abatement, 6.8 % of
+  // deductible CSG), the household's income tax by IncomeTax (tax with minus tax without), the micro by Micro.compute.
+  var Sasu = {
+    EXCL: ["chomage", "ags", "apec", "dialogue_social"],
+    IS_CEIL: 42500, PS: 18600, PFU: 12800, CSGD: 6800, ABAT: 40000, QUARTER: 180300, MAX: 1000000000,
+    ACT: { liberal: ["liberal", "liberal"], services: ["services", "commercant"], artisan: ["services", "artisan"], sales: ["sales", "commercant"] },
+    div: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    pct: function (b, r) { return Sasu.div(b * r, 100000); },
+    eo: function (at, am) { return { cadre: true, hc: 1, at: at, vm: 0, am: am, ratioBp: 10000, cdd: false, ta: true, empH: 0 }; },
+    lines: function (g, eo) { return Employer.employer(g, eo).lines.filter(function (l) { return Sasu.EXCL.indexOf(l.code) < 0; }); },
+    cost: function (g, eo) { if (g <= 0) return 0; var c = g; Sasu.lines(g, eo).forEach(function (l) { c += l.amount; }); return c; },
+    month: function (g, eo) {
+      if (g <= 0) return { gross: 0, employer: 0, cost: 0, employee: 0, net: 0, taxable: 0, lines: [] };
+      var L = Sasu.lines(g, eo), er = 0, apec = 0;
+      L.forEach(function (l) { er += l.amount; });
+      var s = Salary.compute(g, true, eo.am, 10000, null);
+      s.lines.forEach(function (l) { if (l.code === "apec") apec = l.amount; });
+      return { gross: g, employer: er, cost: g + er, employee: s.social - apec, net: s.netBefore + apec, taxable: s.taxable + apec, lines: L };
+    },
+    grossFor: function (budget, eo) { // highest monthly gross (cents) whose cost fits the monthly budget
+      if (budget <= 0 || Sasu.cost(1, eo) > budget) return 0;
+      var lo = 1, hi = budget;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (Sasu.cost(mid, eo) <= budget) lo = mid; else hi = mid; }
+      return Sasu.cost(hi, eo) <= budget ? hi : lo;
+    },
+    is: function (profit, reduced) {
+      if (profit <= 0) return 0;
+      var b = Sasu.div(profit, 100), t;
+      if (reduced) { var low = Math.min(b, Sasu.IS_CEIL); t = low * 15000 + (b - low) * 25000; } else t = b * 25000;
+      return Sasu.div(t, 100000) * 100;
+    },
+    tax: function (salTaxable, other, hh) { // household income tax in cents (salary before the 10 % deduction)
+      var sal = Sasu.div(salTaxable, 100), inc = Sasu.div(other, 100);
+      if (sal > 0) inc += IncomeTax.deductions([sal], []).income;
+      return IncomeTax.compute(inc, hh).due * 100;
+    },
+    scenario: function (margin, g, c) {
+      var m = Sasu.month(g, c.eo), cost = 12 * m.cost, profit = margin - cost;
+      if (profit < 0) return null;
+      var is = Sasu.is(profit, c.reduced), dv = profit - is, ps = Sasu.pct(dv, Sasu.PS), ts = 12 * m.taxable;
+      var flat = Sasu.tax(ts, c.other, c.hh) - c.tax0, pfu = Sasu.div(dv * Sasu.PFU, 10000000) * 100;
+      var csgd = Sasu.pct(dv, Sasu.CSGD), dtax = Math.max(0, dv - Sasu.pct(dv, Sasu.ABAT) - csgd);
+      var scale = Sasu.tax(ts, c.other + dtax, c.hh) - c.tax0, ft = flat + pfu, mode;
+      if (dv <= 0) mode = "flat"; else if (c.dt === "best") mode = scale < ft ? "scale" : "flat"; else mode = c.dt;
+      var it = mode === "flat" ? ft : scale, ns = 12 * m.net;
+      return { g: g, gross: 12 * g, employer: 12 * m.employer, employee: 12 * m.employee, cost: cost, netSalary: ns,
+               profit: profit, is: is, div: dv, ps: ps, it: it, itFlat: ft, itScale: scale, mode: mode, net: ns + dv - ps - it,
+               quarters: Math.min(4, Math.floor(12 * g / Sasu.QUARTER)), levies: 12 * m.employer + 12 * m.employee + is + ps + it };
+    },
+    micro: function (ca, ex, c) {
+      var r = Micro.compute(ca, 12, c.act, c.trade, 0, c.vl, true, "mainland"), y = r.annual;
+      var it = c.vl ? y.flat : Sasu.tax(0, c.other + r.taxable, c.hh) - c.tax0;
+      return { contrib: y.total, social: y.social, cfp: y.cfp, chamber: y.chamber, taxable: r.taxable, abat: Micro.AB[r.act],
+               it: it, net: ca - ex - y.total - it, levies: y.total + it, above: r.aboveCeiling, ceil: Micro.CEIL[r.act] * 100,
+               rate: Micro.SOCIAL[r.act] };
+    },
+    // o: {ca, ex, cc, salary (cents a month or null), act, couple, children, other, at, am, dt, vl, reduced} (cents)
+    compute: function (o) {
+      var S = Sasu, margin = o.ca - o.ex - o.cc;
+      if (o.ca <= 0 || margin <= 0 || o.ex >= o.ca) return null;
+      var a = S.ACT[o.act], hh = { couple: o.couple, children: o.children, shared: 0, alone: false, disabled: 0, veteran: false, caseL: false, dchildren: 0, dshared: 0 };
+      var c = { eo: S.eo(o.at, o.am), act: a[0], trade: a[1], vl: o.vl, hh: hh, other: o.other, dt: o.dt, reduced: o.reduced };
+      c.tax0 = S.tax(0, o.other, hh);
+      var micro = S.micro(o.ca, o.ex, c), gAll = S.grossFor(Math.floor(margin / 12), c.eo);
+      var all = S.scenario(margin, gAll, c), none = S.scenario(margin, 0, c), best = null, curve = [];
+      for (var k = 0; k <= 100; k++) {
+        var s = S.scenario(margin, S.grossFor(Math.floor(Math.floor(margin * k / 100) / 12), c.eo), c);
+        s.k = k; curve.push(s);
+        if (best === null || s.net >= best.net) best = s;
+      }
+      var custom = null, err = null;
+      if (o.salary !== null) {
+        if (o.salary > margin || 12 * S.cost(o.salary, c.eo) > margin) err = gAll;
+        else custom = S.scenario(margin, o.salary, c);
+      }
+      var opts = [["micro", micro.net], ["sasu_all_salary", all.net], ["sasu_all_dividends", none.net], ["sasu_best_mix", best.net]];
+      if (micro.above) opts.shift();
+      var win = opts[0];
+      opts.forEach(function (x) { if (x[1] > win[1]) win = x; });
+      return { margin: margin, micro: micro, all: all, none: none, best: best, custom: custom, err: err, curve: curve, winner: win[0] };
+    },
+    amt: function (id, dflt) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return dflt;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    render: function () {
+      var S = Sasu, out = $("#result"), ca = S.amt("sa-ca", NaN), ex = S.amt("sa-ex", 0), cc = S.amt("sa-cc", 0), other = S.amt("sa-other", 0);
+      var sal = S.amt("sa-salary", null), atRaw = $("#sa-at").value.trim(), at = atRaw === "" ? Employer.AT : num(atRaw);
+      if ([ca, ex, cc, other, sal].some(function (x) { return x !== null && isNaN(x); }) || !(ca > 0)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (atRaw !== "" && !(isFinite(at) && at >= 0)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (atRaw !== "") at = Math.round(at * 1000);
+      if (ca > S.MAX || ex >= ca || ca - ex - cc <= 0 || at > 30000 || other > S.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("sa_err")) + "</p>"; return; }
+      var ch = val("sa-children"); ch = isFinite(ch) && ch > 0 ? Math.min(20, Math.floor(ch)) : 0;
+      var o = { ca: ca, ex: ex, cc: cc, salary: sal, act: $("#sa-act").value, couple: $("#sa-sit").value === "couple", children: ch,
+                other: other, at: at, am: $("#sa-am").checked, dt: $("#sa-dt").value, vl: $("#sa-vl").checked, reduced: $("#sa-reduced").checked };
+      var r = S.compute(o);
+      if (r === null) { out.innerHTML = "<p class='hint'>" + esc(t("sa_err")) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); }, pc = function (bp) { return fmt(bp / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var monthly = function (c) { return c >= 0 ? S.div(c, 12) : -S.div(-c, 12); };
+      var label = { micro: t("sa_opt_micro"), sasu_all_salary: t("sa_opt_salary"), sasu_all_dividends: t("sa_opt_div"), sasu_best_mix: t("sa_opt_best") };
+      var sc = { sasu_all_salary: r.all, sasu_all_dividends: r.none, sasu_best_mix: r.best };
+      var wnet = r.winner === "micro" ? r.micro.net : sc[r.winner].net;
+      var h = "<div class='big'><span>" + esc(t("sa_big", { o: label[r.winner] })) + "</span><strong>" + e(wnet) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("sa_col_month")) + (CP.lang === "fr" ? " : " : ": ") + e(monthly(wnet)) + "</p>";
+      if (r.err !== null) h += "<p class='warn'>" + esc(t("sa_err_salary", { g: e(r.err) })) + "</p>";
+      h += "<div class='table-wrap'><table class='data' id='sa-compare'><thead><tr><th>" + t("sa_col_option") + "</th><th>" + t("sa_col_net") + "</th><th>" + t("sa_col_month") + "</th><th>" + t("sa_col_levies") + "</th><th>" + t("sa_col_q") + "</th></tr></thead><tbody>";
+      function row(key, lab, x, q, off) {
+        var strong = key === r.winner;
+        var cell = function (v) { return "<td>" + (strong ? "<b>" + v + "</b>" : v) + "</td>"; };
+        h += "<tr data-k='" + key + "'><th>" + esc(lab) + "</th>" + (off ? "<td colspan='4'>" + esc(t("sa_micro_out", { c: e(r.micro.ceil) })) + "</td>" :
+          cell(e(x.net)) + cell(e(monthly(x.net))) + cell(e(x.levies)) + cell(q === null ? "—" : String(q))) + "</tr>";
+      }
+      row("micro", label.micro, r.micro, null, r.micro.above);
+      row("sasu_all_salary", label.sasu_all_salary, r.all, r.all.quarters);
+      row("sasu_all_dividends", label.sasu_all_dividends, r.none, r.none.quarters);
+      row("sasu_best_mix", label.sasu_best_mix, r.best, r.best.quarters);
+      if (r.custom) row("sasu_chosen_salary", t("sa_opt_custom"), r.custom, r.custom.quarters);
+      h += "</tbody></table></div>";
+      h += "<p class='small'>" + esc(t("sa_best_desc", { g: e(r.best.g), p: pc(S.div(r.best.cost * 10000, r.margin)) })) + "</p>";
+      var w = r.winner === "micro" ? null : sc[r.winner];
+      if (w) h += chart([{ l: t("ch_net"), v: w.net }, { l: t("ch_contrib"), v: w.employer + w.employee }, { l: t("sa_ch_is"), v: w.is }, { l: t("ch_tax"), v: w.ps + w.it }]);
+      else h += chart([{ l: t("ch_net"), v: r.micro.net }, { l: t("ch_contrib"), v: r.micro.contrib }, { l: t("ch_tax"), v: r.micro.it }]);
+      var d = r.custom || r.best, dl = r.custom ? t("sa_opt_custom") : label.sasu_best_mix;
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      h += "<h3>" + esc(t("sa_detail", { o: dl })) + "</h3>";
+      h += kv(t("sa_r_profit"), e(r.margin));
+      if (d.cost > 0) {
+        h += kv(t("sa_r_cost"), "− " + e(d.cost));
+        h += kv(t("sa_r_gross"), e(d.gross)) + kv(t("sa_r_er"), e(d.employer)) + kv(t("sa_r_ee"), "− " + e(d.employee));
+        h += kv(t("sa_r_netsal"), e(d.netSalary));
+      }
+      h += kv(t("sa_r_is_base"), e(d.profit)) + kv(t("sa_r_is"), "− " + e(d.is)) + kv(t("sa_r_div"), e(d.div));
+      if (d.div > 0) h += kv(t("sa_r_ps"), "− " + e(d.ps));
+      h += kv(t("sa_r_it", { m: t(d.div > 0 ? (d.mode === "flat" ? "sa_m_flat" : "sa_m_scale") : "sa_m_none") }), "− " + e(d.it));
+      h += kv(t("sa_r_net"), e(d.net), "total");
+      var mi = r.micro;
+      h += "<h3>" + esc(t("sa_detail", { o: label.micro })) + "</h3>";
+      h += kv(t("sa_r_ca"), e(o.ca));
+      if (o.ex > 0) h += kv(t("sa_r_ex"), "− " + e(o.ex));
+      h += kv(t("sa_r_contrib", { r: pc(mi.rate / 10) }), "− " + e(mi.contrib));
+      if (!o.vl) h += kv(t("sa_r_taxable", { a: mi.abat }), e(mi.taxable));
+      h += kv(o.vl ? t("sa_r_vl") : t("sa_r_it", { m: t("sa_m_none") }), "− " + e(mi.it));
+      h += kv(t("sa_r_net"), e(mi.net), "total");
+      if (mi.above) h += "<p class='small'>" + esc(t("sa_micro_out", { c: e(mi.ceil) })) + "</p>";
+      h += "<h3>" + t("sa_split") + "</h3><div class='table-wrap'><table class='data' id='sa-split'><thead><tr><th>" + t("sa_col_share") + "</th><th>" + t("sa_col_gross") + "</th><th>" + t("sa_col_net") + "</th><th>" + t("sa_col_q") + "</th></tr></thead><tbody>";
+      r.curve.forEach(function (x) {
+        if (x.k % 10) return;
+        h += "<tr><td>" + x.k + (CP.lang === "en" ? "%" : " %") + "</td><td>" + e(x.gross) + "</td><td>" + e(x.net) + "</td><td>" + x.quarters + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [t("sa_note_officer"), t("sa_note_div"), t(o.reduced ? "sa_note_is" : "sa_note_is_normal"), t("sa_note_dt_" + o.dt), t("sa_note_ir"), t("sa_note_best"), t("sa_note_costs")];
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French income tax 2026 (on 2025 income)
   // Same rules as the incometaxfr engine of the CalcPronto AI tools. Exact integer arithmetic: incomes in euros,
   // caps in cents, scale tax in 1/10000 €, parts in quarters. Rounding half up to the euro at the same steps.
@@ -3600,6 +3762,12 @@
             "ec-cdd", "ec-ta", "ec-am"], Employer.render);
       Employer.render();
     }
+    if (page === "sasu") {
+      var sap = CP.prefillSasu;
+      if (sap) Object.keys(sap).forEach(function (k) { var el = document.getElementById("sa-" + k); if (el) el.value = sap[k]; });
+      bind(["sa-ca", "sa-ex", "sa-cc", "sa-act", "sa-sit", "sa-children", "sa-other", "sa-salary", "sa-at", "sa-dt", "sa-vl", "sa-reduced", "sa-am"], Sasu.render);
+      Sasu.render();
+    }
     if (page === "rental") {
       var rtp = CP.prefillRental;
       if (rtp) Object.keys(rtp).forEach(function (k) { var el = document.getElementById("ry-" + k); if (el) el.value = rtp[k]; });
@@ -3678,6 +3846,6 @@
     }
   }
 
-  window.CalcPronto = { Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
