@@ -2333,6 +2333,170 @@
     }
   };
 
+  // ------------------------------------------------------------ French rental yield and rental income tax (rentabilité locative)
+  // Same rules as the rentalfr engine of the CalcPronto AI tools (micro-foncier, régime réel with the split of the
+  // deficit of form 2044, micro-BIC, LMNP réel with depreciation limited to the rent minus the other charges).
+  // Amounts in cents, rates in thousandths of a percent, yields in hundredths of a percent; the income tax by IncomeTax.
+  var Rental = {
+    MICRO_FONCIER: 1500000, FORFAIT: 2000, CAP: 1070000, CAP_MAX: 2140000, LMP: 2300000, MIN_BIC: 30500,
+    BIC: { long_term: [8360000, 50], tourism_classified: [8360000, 50], tourism_unclassified: [1500000, 30] },
+    PS: { unfurnished: 172, furnished: 186 }, MD: 1200000,
+    rdiv: function (n, d) { return n >= 0 ? Math.floor((2 * n + d) / (2 * d)) : -Math.floor((-2 * n + d) / (2 * d)); },
+    bp: function (n, d) { return d > 0 ? Rental.rdiv(n * 10000, d) : null; },
+    loan: function (amount, rm, years, im) {
+      var R = Rental, months = years * 12, pay = Prepay.pay(amount, rm, months), crd = amount, interest = 0, paid = 0;
+      for (var k = 1; k <= Math.min(12, months); k++) {
+        var it = R.rdiv(crd * rm, R.MD);
+        interest += it;
+        if (k === months || crd + it <= pay) { paid += crd + it; crd = 0; break; }
+        paid += pay; crd -= pay - it;
+      }
+      var ins = R.rdiv(amount * im, 100000);
+      return { payment: pay, interest: interest, insurance: ins, principal: amount - crd, payments: paid + ins };
+    },
+    deficit: function (receipts, other, interest, energy) {
+      var result = receipts - other - interest;
+      if (result >= 0) return { result: result, global: 0, carried: 0, limit: null };
+      var limit = Math.min(Rental.CAP + energy, Rental.CAP_MAX), g, c;
+      if (interest > receipts) { g = Math.min(other, limit); c = (other - g) + (interest - receipts); }
+      else { g = Math.min(-result, limit); c = -result - g; }
+      return { result: result, global: g, carried: c, limit: limit };
+    },
+    tax: function (cents, hh) { // income tax due in cents for a net taxable income in cents
+      return IncomeTax.compute(Rental.rdiv(Math.max(0, cents), 100), hh).due * 100;
+    },
+    // o: {rent, price, costs, works, energy, furniture, charges (sum), vac, loan: {amount, rm, years, im} | null,
+    //     other (cents), couple, children, ftype, land, by, wy, fy}
+    compute: function (o) {
+      var R = Rental, receipts = o.rent * (12 - o.vac), gross = o.rent * 12, C = o.charges;
+      var hh = { couple: o.couple, children: o.children, shared: 0, alone: false, disabled: 0, veteran: false, caseL: false, dchildren: 0, dshared: 0 };
+      var ln = o.loan ? R.loan(o.loan.amount, o.loan.rm, o.loan.years, o.loan.im) : null;
+      var interest = ln ? ln.interest : 0, lins = ln ? ln.insurance : 0, payments = ln ? ln.payments : 0;
+      var tax0 = R.tax(o.other, hh), costUnf = o.price + o.costs + o.works, costFur = costUnf + o.furniture;
+      function outcome(kind, taxable, income, psBase, cost, extra) {
+        var withT = R.tax(income, hh), it = withT - tax0, ps = R.rdiv(Math.max(0, psBase) * R.PS[kind], 1000), total = it + ps;
+        var net = receipts - C - total, cash = receipts - C - payments - total;
+        var r = { eligible: true, taxable: taxable, it: it, ps: ps, total: total, net: net, yield: R.bp(net, cost),
+                  cash: cash, cashMonth: R.rdiv(cash, 12), taxWith: withT };
+        for (var k in extra) r[k] = extra[k];
+        return r;
+      }
+      var g = {};
+      if (receipts <= R.MICRO_FONCIER) {
+        var mf = R.rdiv(receipts * 70, 100);
+        g.micro_foncier = outcome("unfurnished", mf, o.other + mf, mf, costUnf, { allowance: receipts - mf });
+      } else g.micro_foncier = { eligible: false };
+      var ded = C + R.FORFAIT + lins + o.works, d = R.deficit(receipts, ded, interest, o.energy), inc, gu = 0, gl = 0;
+      if (d.result >= 0) inc = o.other + d.result;
+      else { gu = Math.min(d.global, o.other); gl = d.global - gu; inc = o.other - gu; }
+      g.reel_foncier = outcome("unfurnished", Math.max(0, d.result), inc, Math.max(0, d.result), costUnf,
+                               { deductible: ded, interest: interest, result: d.result, globalUsed: gu, globalLeft: gl, carried: d.carried, limit: d.limit });
+      var bic = R.BIC[o.ftype];
+      if (receipts <= bic[0]) {
+        var allow = Math.min(receipts, Math.max(R.rdiv(receipts * bic[1], 100), R.MIN_BIC)), mb = receipts - allow;
+        g.micro_bic = outcome("furnished", mb, o.other + mb, mb, costFur, { allowance: allow, rate: bic[1] });
+      } else g.micro_bic = { eligible: false, ceiling: bic[0] };
+      var depB = R.rdiv((o.price + o.costs) * (100 - o.land), 100 * o.by), depW = R.rdiv(o.works, o.wy), depF = R.rdiv(o.furniture, o.fy);
+      var dep = depB + depW + depF, before = receipts - C - interest - lins, used = Math.max(0, Math.min(dep, before));
+      var profit = Math.max(0, before - used);
+      g.lmnp_reel = outcome("furnished", profit, o.other + profit, profit, costFur,
+                            { deductible: C + lins, interest: interest, depB: depB, depW: depW, depF: depF, dep: dep, before: before,
+                              depUsed: used, depCarried: dep - used, lmDeficit: Math.max(0, -before) });
+      function best(names) {
+        var ok = names.filter(function (n) { return g[n].eligible; });
+        ok.sort(function (a, b) { return (g[a].total - g[b].total) || ((a.indexOf("micro") === 0 ? 0 : 1) - (b.indexOf("micro") === 0 ? 0 : 1)); });
+        return ok[0];
+      }
+      return { receipts: receipts, gross: gross, charges: C, loan: ln, tax0: tax0, costUnf: costUnf, costFur: costFur,
+               yGross: R.bp(gross, o.price), yNetUnf: R.bp(receipts - C, costUnf), yNetFur: R.bp(receipts - C, costFur),
+               regimes: g, best: { unfurnished: best(["micro_foncier", "reel_foncier"]), furnished: best(["micro_bic", "lmnp_reel"]) } };
+    },
+    cents: function (id, empty) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return empty;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    whole: function (id, lo, hi) {
+      var v = num(document.getElementById(id).value);
+      return isFinite(v) && v === Math.floor(v) && v >= lo && v <= hi ? v : NaN;
+    },
+    milli: function (id, hi) {
+      var v = num(document.getElementById(id).value);
+      if (!isFinite(v) || v < 0 || v > hi || Math.abs(v * 1000 - Math.round(v * 1000)) > 1e-6) return NaN;
+      return Math.round(v * 1000);
+    },
+    render: function () {
+      var R = Rental, out = $("#result");
+      var price = R.cents("ry-price", NaN), rent = R.cents("ry-rent", NaN);
+      var vals = { costs: R.cents("ry-costs", 0), works: R.cents("ry-works", 0), energy: R.cents("ry-energy", 0), furniture: R.cents("ry-furniture", 0),
+                   tax: R.cents("ry-tax", 0), condo: R.cents("ry-condo", 0), ins: R.cents("ry-ins", 0), mgmt: R.cents("ry-mgmt", 0),
+                   other: R.cents("ry-other", 0), income: R.cents("ry-income", 0), loanAmt: R.cents("ry-loan", 0) };
+      var bad = !(price > 0) || !(rent > 0);
+      for (var k in vals) if (isNaN(vals[k])) bad = true;
+      if (bad) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var land = R.whole("ry-land", 0, 90), by = R.whole("ry-byears", 10, 100), wy = R.whole("ry-wyears", 1, 50), fy = R.whole("ry-fyears", 1, 20);
+      var loan = null;
+      if (vals.loanAmt > 0) loan = { amount: vals.loanAmt, rm: R.milli("ry-rate", 20), years: +$("#ry-years").value, im: R.milli("ry-lins", 5) };
+      if ([land, by, wy, fy].some(isNaN) || (loan && (isNaN(loan.rm) || isNaN(loan.im))) || rent > 10000000 ||
+          [price, vals.costs, vals.works, vals.furniture, vals.loanAmt, vals.income].some(function (x) { return x > 10000000000; })) {
+        out.innerHTML = "<p class='hint'>" + esc(t("ry_max")) + "</p>"; return;
+      }
+      if (vals.energy > vals.works) { out.innerHTML = "<p class='hint'>" + esc(t("ry_err_energy")) + "</p>"; return; }
+      var r = R.compute({ rent: rent, price: price, costs: vals.costs, works: vals.works, energy: vals.energy, furniture: vals.furniture,
+                          charges: vals.tax + vals.condo + vals.ins + vals.mgmt + vals.other, vac: +$("#ry-vacancy").value, loan: loan,
+                          other: vals.income, couple: $("#ry-situation").value === "couple", children: +$("#ry-children").value,
+                          ftype: $("#ry-ftype").value, land: land, by: by, wy: wy, fy: fy });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var sg = function (c) { return c < 0 ? "−" + e(-c) : e(c); };
+      var p = function (b) { return b === null ? "—" : (b < 0 ? "−" : "") + fmt(Math.abs(b) / 100, 2) + (LOCALE.indexOf("en") === 0 ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("ry_big") + "</span><strong>" + p(r.yGross) + "</strong></div>";
+      h += kv(t("ry_collected"), e(r.receipts)) + kv(t("ry_charges_year"), e(r.charges));
+      h += kv(t("ry_net_unf"), p(r.yNetUnf)) + kv(t("ry_net_fur"), p(r.yNetFur));
+      if (r.loan) h += kv(t("ry_payment"), e(r.loan.payment)) + kv(t("ry_interest"), e(r.loan.interest)) + kv(t("ry_lins_year"), e(r.loan.insurance));
+      h += kv(t("ry_tax0"), e(r.tax0));
+      h += "<h3>" + t("ry_table") + "</h3><div class='table-wrap'><table class='data' id='ry-regimes'><thead><tr><th>" + t("ry_col_regime") + "</th><th>" + t("ry_col_taxable") +
+           "</th><th>" + t("ry_col_it") + "</th><th>" + t("ry_col_ps") + "</th><th>" + t("ry_col_total") + "</th><th>" + t("ry_col_yield") + "</th><th>" + t("ry_col_cash") + "</th></tr></thead><tbody>";
+      ["micro_foncier", "reel_foncier", "micro_bic", "lmnp_reel"].forEach(function (n) {
+        var x = r.regimes[n], name = t("ry_r_" + n), best = r.best.unfurnished === n || r.best.furnished === n;
+        if (!x.eligible) {
+          var why = n === "micro_foncier" ? t("ry_na_foncier") : t("ry_na_bic", { x: money(x.ceiling / 100, "EUR").replace(/[.,]00(?=\D|$)/, "") });
+          h += "<tr><th>" + esc(name) + "</th><td colspan='6'>" + esc(why) + "</td></tr>"; return;
+        }
+        var c = function (s) { return "<td>" + (best ? "<b>" + s + "</b>" : s) + "</td>"; };
+        h += "<tr><th>" + esc(name) + "</th>" + c(e(x.taxable)) + c(sg(x.it)) + c(e(x.ps)) + c(sg(x.total)) + c(p(x.yield)) + c(sg(x.cashMonth)) + "</tr>";
+      });
+      h += "</tbody></table></div>";
+      [["unfurnished", "micro_foncier", "reel_foncier", "unf"], ["furnished", "micro_bic", "lmnp_reel", "fur"]].forEach(function (f) {
+        var a = r.regimes[f[1]], b = r.regimes[f[2]], line;
+        if (!a.eligible) line = t("ry_only_" + f[3]);
+        else if (a.total === b.total) line = t("ry_best_same_" + f[3]);
+        else { var w = r.best[f[0]], lo = r.regimes[w], hi = w === f[1] ? b : a; line = t("ry_best_" + f[3], { r: t("ry_n_" + w), d: e(hi.total - lo.total) }); }
+        h += "<p class='small ry-best'>" + esc(line) + "</p>";
+      });
+      var rf = r.regimes.reel_foncier;
+      h += "<h3>" + t("ry_reel_h") + "</h3>" + kv(t("ry_ded"), e(rf.deductible)) + kv(t("ry_int"), e(rf.interest)) + kv(t("ry_result"), sg(rf.result));
+      if (rf.result < 0) {
+        h += kv(t("ry_def_global"), e(rf.globalUsed));
+        if (rf.globalLeft) h += kv(t("ry_def_global_left"), e(rf.globalLeft));
+        h += kv(t("ry_def_carry"), e(rf.carried));
+      }
+      var lm = r.regimes.lmnp_reel;
+      h += "<h3>" + t("ry_lmnp_h") + "</h3>" + kv(t("ry_before"), sg(lm.before));
+      h += kv(t("ry_dep"), e(lm.dep)) + "<p class='small'>" + esc(t("ry_dep_detail", { b: e(lm.depB), w: e(lm.depW), f: e(lm.depF) })) + "</p>";
+      h += kv(t("ry_dep_used"), e(lm.depUsed)) + kv(t("ry_dep_carry"), e(lm.depCarried));
+      if (lm.lmDeficit) h += kv(t("ry_lm_def"), e(lm.lmDeficit));
+      var notes = [t("ry_note_yield"), t("ry_note_tax")];
+      if (rf.globalUsed) notes.push(t("ry_note_def3"));
+      if (r.loan) notes.push(t("ry_note_loan"));
+      if (r.receipts > R.LMP) notes.push(t("ry_note_lmp"));
+      notes.push(t("ry_note_rent"), t("ry_note_dep"), t("ry_note_out"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French unemployment benefit (ARE) 2026
   // Same rules as the arefr engine of the CalcPronto AI tools. Exact integer arithmetic: amounts in cents, rates in
   // thousandths of a percent (40,4 % -> 40400), each line rounded half up to the cent.
@@ -3277,6 +3441,14 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "rental") {
+      var rtp = CP.prefillRental;
+      if (rtp) Object.keys(rtp).forEach(function (k) { var el = document.getElementById("ry-" + k); if (el) el.value = rtp[k]; });
+      bind(["ry-price", "ry-rent", "ry-costs", "ry-vacancy", "ry-tax", "ry-condo", "ry-ins", "ry-mgmt", "ry-other", "ry-income", "ry-situation",
+            "ry-children", "ry-loan", "ry-rate", "ry-years", "ry-lins", "ry-furniture", "ry-ftype", "ry-works", "ry-energy", "ry-land",
+            "ry-byears", "ry-wyears", "ry-fyears"], Rental.render);
+      Rental.render();
+    }
     if (page === "prepay") {
       bind(["rp-mode", "rp-amount", "rp-rate", "rp-years", "rp-ey", "rp-em", "rp-newrate", "rp-newyears", "rp-fees", "rp-prepay",
             "rp-effect", "rp-exempt", "rp-ira", "rp-pct", "rp-ins", "rp-newins", "rp-financed"], Prepay.render);
@@ -3347,6 +3519,6 @@
     }
   }
 
-  window.CalcPronto = { Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
