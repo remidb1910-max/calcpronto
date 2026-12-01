@@ -1916,6 +1916,122 @@
     }
   };
 
+  // ------------------------------------------------------------ UK take-home pay 2026/27
+  // Same rules as the salaryuk engine of the CalcPronto AI tools: Income Tax due for the year (allowance and taxable
+  // income in half-pence, each band rounded down to the penny); National Insurance and student loans on each month's
+  // pay, the year's pay being x pence so that a month is x / 12 (NI rounded to the nearest penny, half a penny down;
+  // loans rounded down to the pound).
+  var SalaryUK = {
+    PA: 1257000, TAPER: 10000000, MAX: 1000000000, MAX_BP: 5000, PT: 104800, UEL: 418900,
+    BANDS: { ruk: [[37700, 20, "basic"], [125140, 40, "higher"], [null, 45, "additional"]],
+             scotland: [[3967, 19, "starter"], [16956, 20, "basic"], [31092, 21, "intermediate"], [62430, 42, "higher"],
+                        [125140, 45, "advanced"], [null, 48, "top"]] },
+    REGIONS: { england: "ruk", wales: "ruk", northern_ireland: "ruk", scotland: "scotland" },
+    // plan: [annual threshold (pounds), monthly threshold (pence), rate %]
+    PLANS: { plan_1: [26900, 224166, 9], plan_2: [29385, 244875, 9], plan_4: [33795, 281625, 9], plan_5: [25000, 208333, 9],
+             postgraduate: [21000, 175000, 6] },
+    ORDER: ["plan_1", "plan_2", "plan_4", "plan_5", "postgraduate"],
+    rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    rhd: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r > d ? q + 1 : q; },
+    tax: function (income, region) {
+      var U = SalaryUK, allowU = Math.max(0, 2 * U.PA - Math.max(0, income - U.TAPER)), taxableU = Math.max(0, 2 * income - allowU);
+      var bands = [], lower = 0, total = 0, list = U.BANDS[U.REGIONS[region]];
+      for (var i = 0; i < list.length; i++) {
+        var upperU = list[i][0] === null ? null : list[i][0] * 200;
+        var part = Math.max(0, (upperU === null ? taxableU : Math.min(taxableU, upperU)) - lower);
+        var tx = Math.floor(part * list[i][1] / 200);
+        bands.push({ band: list[i][2], rate: list[i][1], u: part, tax: tx });
+        total += tx;
+        if (upperU === null || taxableU <= upperU) break;
+        lower = upperU;
+      }
+      return { allowU: allowU, taxableU: taxableU, bands: bands, total: total };
+    },
+    ni: function (x) {
+      var U = SalaryUK, n = Math.max(0, Math.min(x, 12 * U.UEL) - 12 * U.PT) * 8 + Math.max(0, x - 12 * U.UEL) * 2;
+      return U.rhd(n, 1200);
+    },
+    loan: function (x, plan) { var p = SalaryUK.PLANS[plan], over = x - 12 * p[1]; return over <= 0 ? 0 : Math.floor(over * p[2] / 120000) * 100; },
+    // o: {salary (pence a year), region, plans (keys), bp (pension % x 100), method, spa (over State Pension age)}
+    compute: function (o) {
+      var U = SalaryUK;
+      if (!(o.salary > 0) || o.salary > U.MAX) return { error: "max" };
+      if (!(o.bp >= 0 && o.bp <= U.MAX_BP)) return { error: "pension" };
+      var method = o.bp ? o.method : null;
+      var contribution = U.rhu(o.salary * o.bp, 10000);
+      var relief = method === "relief_at_source" ? U.rhu(contribution * 20, 100) : 0;
+      var fromPay = method ? contribution - relief : 0;
+      var taxable = (method === "net_pay" || method === "salary_sacrifice") ? o.salary - contribution : o.salary;
+      var niPay = method === "salary_sacrifice" ? o.salary - contribution : o.salary;
+      var it = U.tax(taxable, o.region), niM = o.spa ? 0 : U.ni(niPay);
+      var plans = U.ORDER.filter(function (k) { return o.plans.indexOf(k) >= 0; });
+      var under = plans.filter(function (k) { return k !== "postgraduate"; }), loans = [];
+      if (under.length) {
+        var low = under.reduce(function (a, b) { return U.PLANS[b][0] < U.PLANS[a][0] ? b : a; });
+        loans.push({ plan: low, plans: under, m: U.loan(niPay, low) });
+      }
+      if (plans.indexOf("postgraduate") >= 0) loans.push({ plan: "postgraduate", plans: ["postgraduate"], m: U.loan(niPay, "postgraduate") });
+      var slM = loans.reduce(function (s, l) { return s + l.m; }, 0);
+      var takeHome = o.salary - it.total - 12 * niM - 12 * slM - fromPay;
+      return { salary: o.salary, region: o.region, allowU: it.allowU, taxableU: it.taxableU, bands: it.bands, tax: it.total,
+               niM: niM, ni: 12 * niM, loans: loans, slM: slM, sl: 12 * slM, contribution: contribution, relief: relief,
+               fromPay: fromPay, method: method, taxable: taxable, niPay: niPay, plans: plans, under: under, spa: !!o.spa,
+               deductions: it.total + 12 * niM + 12 * slM + fromPay, takeHome: takeHome, monthly: U.rhu(takeHome, 12),
+               weekly: U.rhu(takeHome, 52), share10: U.rhu(takeHome * 1000, o.salary) };
+    },
+    render: function () {
+      var U = SalaryUK, out = $("#result");
+      var gross = val("uk-gross"), pRaw = $("#uk-pension").value.trim(), pct = pRaw === "" ? 0 : num(pRaw);
+      if (!isFinite(gross) || gross <= 0 || !isFinite(pct)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var pence = Math.round(gross * 100), bp = Math.round(pct * 100);
+      if (Math.abs(gross * 100 - pence) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("uk_err_max")) + "</p>"; return; }
+      if (pct < 0 || pct > 50 || Math.abs(pct * 100 - bp) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("uk_err_pension")) + "</p>"; return; }
+      var period = $("#uk-period").value, salary = period === "month" ? 12 * pence : pence;
+      var r = U.compute({ salary: salary, region: $("#uk-region").value, bp: bp, method: $("#uk-method").value, spa: $("#uk-spa").checked,
+                          plans: U.ORDER.filter(function (k) { return $("#uk-" + k).checked; }) });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("uk_err_" + r.error)) + "</p>"; return; }
+      var GBP = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "GBP", currencyDisplay: "narrowSymbol" });
+      var g = function (p) { return GBP.format(p / 100); };
+      var ps = CP.lang === "en" ? "%" : " %";
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var monthly = period === "month";
+      var h = "<div class='big'><span>" + t(monthly ? "uk_big_month" : "uk_big_year") + "</span><strong>" + g(monthly ? r.monthly : r.takeHome) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("uk_share", { p: fmt(r.share10 / 10, 1) })) + "</p>";
+      h += "<p class='small'>" + esc(t("uk_line", { m: g(r.monthly), w: g(r.weekly), y: g(r.takeHome) })) + "</p>";
+      h += kv(t("uk_gross_l"), g(r.salary));
+      h += kv(t("uk_tax"), "− " + g(r.tax));
+      h += kv(t("uk_ni"), "− " + g(r.ni));
+      if (r.plans.length) h += kv(t("uk_sl"), "− " + g(r.sl));
+      if (r.method) h += kv(t(r.method === "salary_sacrifice" ? "uk_pen_ss" : (r.method === "net_pay" ? "uk_pen_np" : "uk_pen_ras")), "− " + g(r.fromPay));
+      h += kv(t("uk_total"), "− " + g(r.deductions));
+      h += kv(t("uk_net_l"), g(r.takeHome), "total");
+      var parts = [{ l: t("ch_net"), v: r.takeHome }, { l: t("ch_tax"), v: r.tax }, { l: t("uk_ni"), v: r.ni }];
+      if (r.sl && r.fromPay) parts.push({ l: t("uk_ch_slpen"), v: r.sl + r.fromPay });
+      else parts.push({ l: t(r.sl ? "uk_ch_sl" : "uk_ch_pen"), v: r.sl + r.fromPay });
+      h += chart(parts);
+      h += "<h3>" + esc(t("uk_bands_h")) + "</h3><div class='table-wrap'><table class='data' id='uk-bands'><thead><tr><th>" + esc(t("uk_col_band")) + "</th><th>"
+         + esc(t("uk_col_amount")) + "</th><th>" + esc(t("uk_col_tax")) + "</th></tr></thead><tbody>";
+      h += "<tr><td>" + esc(t("uk_pa")) + " (0" + ps + ")</td><td>" + g(Math.min(r.allowU, 2 * r.taxable) / 2) + "</td><td>" + g(0) + "</td></tr>";
+      r.bands.forEach(function (b) {
+        if (b.u > 0) h += "<tr><td>" + esc(t("uk_b_" + b.band)) + " (" + b.rate + ps + ")</td><td>" + g(b.u / 2) + "</td><td>" + g(b.tax) + "</td></tr>";
+      });
+      h += "<tr><th>" + esc(t("uk_tax")) + "</th><td></td><th>" + g(r.tax) + "</th></tr></tbody></table></div>";
+      var notes = [];
+      if (r.allowU < 2 * U.PA) notes.push(t("uk_note_taper", { a: g(r.allowU / 2) }));
+      if (r.region === "scotland") notes.push(t("uk_note_scot"));
+      if (r.region === "wales") notes.push(t("uk_note_wales"));
+      if (r.spa) notes.push(t("uk_note_spa"));
+      else if (r.niPay > 12 * U.UEL) notes.push(t("uk_note_uel"));
+      if (r.under.length > 1) notes.push(t("uk_note_multi"));
+      if (r.method === "relief_at_source") notes.push(t("uk_note_ras", { c: g(r.contribution) }));
+      if (r.method === "net_pay") notes.push(t("uk_note_np"));
+      if (r.method === "salary_sacrifice") notes.push(t("uk_note_ss", { g: g(r.niPay) }));
+      notes.push(t("uk_note_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French paid leave (congés payés)
   // Same rules as the congesfr engine of the CalcPronto AI tools (code du travail art. L3141-3 to L3141-24, law of
   // 22 April 2024). Days in half-days; amounts in cents, the reference pay in fifths of a cent (80 % of a salary),
@@ -2820,6 +2936,12 @@
       bind(["bn-gross", "bn-period", "bn-class", "bn-state", "bn-children", "bn-church", "bn-age23", "bn-extra", "bn-zkf", "bn-under25"], SalaryDE.render);
       SalaryDE.render();
     }
+    if (page === "salaryuk") {
+      var uk = CP.prefillUk;
+      if (uk) { $("#uk-gross").value = uk.gross; $("#uk-period").value = uk.period; $("#uk-region").value = uk.region; }
+      bind(["uk-gross", "uk-period", "uk-region", "uk-plan_1", "uk-plan_2", "uk-plan_4", "uk-plan_5", "uk-postgraduate", "uk-pension", "uk-method", "uk-spa"], SalaryUK.render);
+      SalaryUK.render();
+    }
     if (page === "conges") {
       var cg = CP.prefillConges;
       if (cg) { $("#cg-salary").value = cg.salary; $("#cg-worked").value = cg.worked; $("#cg-sick").value = cg.sick; $("#cg-at").value = cg.at; $("#cg-leave").value = cg.leave; $("#cg-unit").value = cg.unit; }
@@ -2885,6 +3007,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
