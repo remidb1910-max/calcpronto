@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Method and sources: how CalcPronto checks its calculators</title>
-<meta name="description" content="Dated official rules, reference engines tested on official worked examples, 1,258,565 automatic checks before every release: how each CalcPronto calculator is verified.">
+<meta name="description" content="Dated official rules, reference engines tested on official worked examples, 1,341,400 automatic checks before every release: how each CalcPronto calculator is verified.">
 <link rel="canonical" href="https://calcpronto.com/en/methodology/">
 <link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/methode-et-sources/">
 <link rel="alternate" hreflang="en" href="https://calcpronto.com/en/methodology/">
@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CalcPronto">
 <meta property="og:title" content="Method and sources: how CalcPronto checks its calculators">
-<meta property="og:description" content="Dated official rules, reference engines tested on official worked examples, 1,258,565 automatic checks before every release: how each CalcPronto calculator is verified.">
+<meta property="og:description" content="Dated official rules, reference engines tested on official worked examples, 1,341,400 automatic checks before every release: how each CalcPronto calculator is verified.">
 <meta property="og:url" content="https://calcpronto.com/en/methodology/">
 <meta property="og:locale" content="en_GB">
 <meta property="og:image" content="https://calcpronto.com/img/og-en.jpg">
@@ -25,9 +25,9 @@
 <meta name="theme-color" content="#26302a">
 <link rel="preload" href="/fonts/hk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=b5b8e892">
+<link rel="stylesheet" href="/css/style.css?v=0943cf08">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3625379884205520" crossorigin="anonymous"></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "AboutPage", "name": "Method and sources", "url": "https://calcpronto.com/en/methodology/", "inLanguage": "en", "description": "Dated official rules, reference engines tested on official worked examples, 1,258,565 automatic checks before every release: how each CalcPronto calculator is verified.", "dateModified": "2026-12-01", "publisher": {"@type": "Organization", "name": "CalcPronto", "url": "https://calcpronto.com"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "AboutPage", "name": "Method and sources", "url": "https://calcpronto.com/en/methodology/", "inLanguage": "en", "description": "Dated official rules, reference engines tested on official worked examples, 1,341,400 automatic checks before every release: how each CalcPronto calculator is verified.", "dateModified": "2026-12-01", "publisher": {"@type": "Organization", "name": "CalcPronto", "url": "https://calcpronto.com"}}</script>
 </head>
 <body>
 <header class="site">
@@ -62,7 +62,7 @@
       <details class="dd">
         <summary>Tax and money</summary>
         <div class="dd-panel">
-<a href="/en/french-income-tax-calculator/">French income tax</a><a href="/en/french-per-retirement-plan-tax-calculator/">French PER tax saving</a><a href="/en/french-inheritance-tax-calculator/">French inheritance tax</a><a href="/en/french-car-malus-calculator/">French car malus</a>        </div>
+<a href="/en/french-income-tax-calculator/">French income tax</a><a href="/en/french-per-retirement-plan-tax-calculator/">French PER tax saving</a><a href="/en/french-inheritance-tax-calculator/">French inheritance tax</a><a href="/en/french-car-malus-calculator/">French car malus</a><a href="/en/french-car-registration-cost-calculator/">French car registration</a>        </div>
       </details>
     </nav>
     <div class="lang">
@@ -73,13 +73,13 @@
   <div class="wrap">
 <nav class="crumbs"><a href="/en/">Home</a></nav>
 <h1>Method and sources</h1>
-<p class="lead" id="method-lead">Every CalcPronto calculator applies official, dated rules. Before every release, 925 automated tests check the 20 reference calculation engines, then 1,258,565 checks compare the website with those engines. Last full verification: December 1, 2026.</p>
+<p class="lead" id="method-lead">Every CalcPronto calculator applies official, dated rules. Before every release, 954 automated tests check the 21 reference calculation engines, then 1,341,400 checks compare the website with those engines. Last full verification: December 1, 2026.</p>
 <div class="content">
   <h2>How each calculator is checked</h2>
   <ol><li><b>Rules taken from official texts.</b> Every rate, ceiling and scale comes from a dated official source: Légifrance, BOFiP, impots.gouv.fr, Urssaf, Service-Public.fr, the Official Journal of the European Union… The sources of each calculator are cited at the bottom of its page and listed below. When a rule is uncertain, the calculator leaves it out of scope and says so, rather than guessing.</li><li><b>A reference engine, tested on official examples.</b> Each calculation is first written as a reference engine (in Python), with automated tests that reproduce the worked examples published by the authorities: the French notaries' fee scale, income tax examples, the transfer tax rate of each French département, and so on. The same engines answer AI assistants through the <a href="/en/ai/">CalcPronto connector</a>.</li><li><b>The website compared with the engine, to the cent.</b> The calculators on this site run in your browser. For each one, hundreds to thousands of cases are computed by the reference engine, then computed again by the website in a simulated browser: every amount is compared to the cent, along with the titles, tables, links and pre-filled forms of the pages by amount.</li><li><b>Nothing is published if a check fails.</b> The website and the connector are only released when every test and every check passes. The figures on this page are produced automatically from those tests each time the site is built.</li></ol>
 
   <h2>Checks by calculator</h2>
-  <div class="table-wrap"><table class="data" id="verification" data-engine-tests="925" data-engines="20" data-checks="1258565" data-date="2026-12-01">
+  <div class="table-wrap"><table class="data" id="verification" data-engine-tests="954" data-engines="21" data-checks="1341400" data-date="2026-12-01">
     <thead><tr><th>Calculator</th><th>Engine tests</th><th>Website checks</th><th>Last verified</th></tr></thead>
     <tbody>
 <tr data-calc="loan" data-engine-tests="12" data-checks="48393" data-date="2026-12-01"><th><a href="#loan">Loan</a></th><td>12</td><td>48,393</td><td>December 1, 2026</td></tr>
@@ -91,6 +91,7 @@
 <tr data-calc="per" data-engine-tests="25" data-checks="73983" data-date="2026-12-01"><th><a href="#per">French PER tax saving</a></th><td>25</td><td>73,983</td><td>December 1, 2026</td></tr>
 <tr data-calc="succession" data-engine-tests="63" data-checks="96100" data-date="2026-12-01"><th><a href="#succession">French inheritance tax</a></th><td>63</td><td>96,100</td><td>December 1, 2026</td></tr>
 <tr data-calc="malus" data-engine-tests="30" data-checks="73562" data-date="2026-12-01"><th><a href="#malus">French car malus</a></th><td>30</td><td>73,562</td><td>December 1, 2026</td></tr>
+<tr data-calc="cartegrise" data-engine-tests="29" data-checks="82835" data-date="2026-12-01"><th><a href="#cartegrise">French car registration</a></th><td>29</td><td>82,835</td><td>December 1, 2026</td></tr>
 <tr data-calc="notary" data-engine-tests="70" data-checks="63486" data-date="2026-12-01"><th><a href="#notary">French notary fees</a></th><td>70</td><td>63,486</td><td>December 1, 2026</td></tr>
 <tr data-calc="pvimmo" data-engine-tests="111" data-checks="93089" data-date="2026-12-01"><th><a href="#pvimmo">French property gains tax</a></th><td>111</td><td>93,089</td><td>December 1, 2026</td></tr>
 <tr data-calc="ptz" data-engine-tests="59" data-checks="70756" data-date="2026-12-01"><th><a href="#ptz">French PTZ loan</a></th><td>59</td><td>70,756</td><td>December 1, 2026</td></tr>
@@ -104,7 +105,7 @@
 <tr data-calc="bizdays" data-engine-tests="15" data-checks="14935" data-date="2026-12-01"><th><a href="#bizdays">Business days</a></th><td>15</td><td>14,935</td><td>December 1, 2026</td></tr>
 <tr data-calc="eu261" data-engine-tests="8" data-checks="43351" data-date="2026-12-01"><th><a href="#eu261">Flight delay</a></th><td>8</td><td>43,351</td><td>December 1, 2026</td></tr>
     </tbody>
-    <tfoot><tr><th>Total (20 engines)</th><td>925</td><td>1,258,565</td><td>December 1, 2026</td></tr></tfoot>
+    <tfoot><tr><th>Total (21 engines)</th><td>954</td><td>1,341,400</td><td>December 1, 2026</td></tr></tfoot>
   </table></div>
   <p class="small">Engine tests: automated tests of the reference engine, counted in the code when the site is built (the loan and borrowing capacity calculators share one engine). Website checks: automatic comparisons passed at the last verification (amounts compared with the engine, plus the titles, tables, links and forms of the pages by amount).</p>
 
@@ -136,6 +137,9 @@
   <h3 id="malus"><a href="/en/french-car-malus-calculator/">French car malus calculator 2026 (CO2 and weight)</a></h3>
   <p class="small">30 engine tests, 73,562 website checks, last verified on December 1, 2026.</p>
   <ul><li><a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F35947" rel="noopener" target="_blank">Service-Public.fr — CO2 malus: 2026 grid, horsepower grid, exemptions (verified 21 February 2026, French)</a></li><li><a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F35950" rel="noopener" target="_blank">Service-Public.fr — weight malus: 2026 tariff, hybrids, €80,000 cap (verified 1 March 2026, French)</a></li><li><a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F35951" rel="noopener" target="_blank">Service-Public.fr — large families: malus reduction and refund (verified 24 March 2026, French)</a></li></ul>
+  <h3 id="cartegrise"><a href="/en/french-car-registration-cost-calculator/">French car registration cost calculator 2026 (carte grise)</a></h3>
+  <p class="small">29 engine tests, 82,835 website checks, last verified on December 1, 2026.</p>
+  <ul><li><a href="https://www.service-public.gouv.fr/particuliers/actualites/A18021" rel="noopener" target="_blank">Service-Public.fr — tariff per fiscal horsepower by region in 2026, Île-de-France surcharge, electric vehicles (published 26 February 2026, French)</a></li><li><a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F19211" rel="noopener" target="_blank">Service-Public.fr — cost of the registration certificate: taxes, €11 fixed tax, €2.76 fee (verified 8 September 2026, French)</a></li><li><a href="https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000044595989/LEGISCTA000044599003/" rel="noopener" target="_blank">Légifrance — French tax code on goods and services, art. L421-41 to L421-54-1: regional tax (version in force on 1 December 2026, French)</a></li><li><a href="https://bofip.impots.gouv.fr/bofip/13925-PGP.html/identifiant=BOI-AIS-MOB-10-20-30-20250528" rel="noopener" target="_blank">BOFiP — regional tax and transport vehicle tax (BOI-AIS-MOB-10-20-30, 28 May 2025, French)</a></li><li><a href="https://bofip.impots.gouv.fr/bofip/13914-PGP.html/identifiant=BOI-AIS-MOB-10-20-10-20250528" rel="noopener" target="_blank">BOFiP — common provisions, territories and rounding to the euro (BOI-AIS-MOB-10-20-10, 28 May 2025, French)</a></li></ul>
   <h3 id="notary"><a href="/en/french-notary-fees-calculator/">French notary fees calculator 2026</a></h3>
   <p class="small">70 engine tests, 63,486 website checks, last verified on December 1, 2026.</p>
   <ul><li><a href="https://www.impots.gouv.fr/sites/default/files/media/1_metier/3_partenaire/notaires/dmto/dmto_2026-06.pdf" rel="noopener" target="_blank">DGFiP — 2026 transfer tax rates by département (in French)</a></li><li><a href="https://www.impots.gouv.fr/particulier/questions/jachete-un-bien-immobilier-quaurai-je-payer-comme-frais-au-notaire" rel="noopener" target="_blank">impots.gouv.fr — notary fees on a purchase (in French)</a></li><li><a href="https://bofip.impots.gouv.fr/bofip/3311-PGP" rel="noopener" target="_blank">BOFiP — transfer taxes and first-time buyers, official doctrine (in French)</a></li><li><a href="https://www.justice.fr/fiche/frais-notaire-agit" rel="noopener" target="_blank">Justice.fr — notary fees and VAT (in French)</a></li></ul>
@@ -184,7 +188,7 @@
   <h2>Publisher</h2>
   <p id="publisher">CalcPronto is published by Rémi Dubois, Entrepreneur individuel (EI), nom commercial 3dotAI. Contact: <a href="mailto:remidb@outlook.fr">remidb@outlook.fr</a>. <a href="/en/legal-notice/">Legal notice</a></p>
 </div>
-<script type="application/json" id="verification-records">[{"test": "airline_pages_test.js", "date": "2026-12-01", "checks": {"eu261": 21148}}, {"test": "charts_test.js", "date": "2026-12-01", "checks": {"capacity": 1892, "ptz": 2130, "severance": 2609, "vat": 45}}, {"test": "conges_test.js", "date": "2026-12-01", "checks": {"conges": 97811}}, {"test": "freelance_pages_test.js", "date": "2026-12-01", "checks": {"micro": 3494}}, {"test": "holiday_year_pages_test.js", "date": "2026-12-01", "checks": {"bizdays": 14135}}, {"test": "incometax_test.js", "date": "2026-12-01", "checks": {"incometax": 33877}}, {"test": "loan_pages_test.js", "date": "2026-12-01", "checks": {"capacity": 2808, "loan": 47493}}, {"test": "malus_test.js", "date": "2026-12-01", "checks": {"malus": 73562}}, {"test": "micro_test.js", "date": "2026-12-01", "checks": {"micro": 73986}}, {"test": "mileage_test.js", "date": "2026-12-01", "checks": {"mileage": 61564}}, {"test": "notary_pages_test.js", "date": "2026-12-01", "checks": {"notary": 15480}}, {"test": "notary_test.js", "date": "2026-12-01", "checks": {"notary": 48006}}, {"test": "per_test.js", "date": "2026-12-01", "checks": {"per": 73983}}, {"test": "ptz_test.js", "date": "2026-12-01", "checks": {"ptz": 68626}}, {"test": "pvimmo_test.js", "date": "2026-12-01", "checks": {"pvimmo": 93089}}, {"test": "route_pages_test.js", "date": "2026-12-01", "checks": {"eu261": 20392}}, {"test": "salary_test.js", "date": "2026-12-01", "checks": {"salary": 15502}}, {"test": "salaryde_test.js", "date": "2026-12-01", "checks": {"salaryde": 105776}}, {"test": "salaryuk_test.js", "date": "2026-12-01", "checks": {"salaryuk": 96870}}, {"test": "severance_test.js", "date": "2026-12-01", "checks": {"severance": 79581}}, {"test": "succession_test.js", "date": "2026-12-01", "checks": {"succession": 96100}}, {"test": "test.js", "date": "2026-12-01", "checks": {"bizdays": 800, "capacity": 300, "eu261": 1811, "loan": 900, "schengen": 1261, "vat": 1228}}, {"test": "unemployment_test.js", "date": "2026-12-01", "checks": {"unemployment": 102306}}]</script>
+<script type="application/json" id="verification-records">[{"test": "airline_pages_test.js", "date": "2026-12-01", "checks": {"eu261": 21148}}, {"test": "cartegrise_test.js", "date": "2026-12-01", "checks": {"cartegrise": 82835}}, {"test": "charts_test.js", "date": "2026-12-01", "checks": {"capacity": 1892, "ptz": 2130, "severance": 2609, "vat": 45}}, {"test": "conges_test.js", "date": "2026-12-01", "checks": {"conges": 97811}}, {"test": "freelance_pages_test.js", "date": "2026-12-01", "checks": {"micro": 3494}}, {"test": "holiday_year_pages_test.js", "date": "2026-12-01", "checks": {"bizdays": 14135}}, {"test": "incometax_test.js", "date": "2026-12-01", "checks": {"incometax": 33877}}, {"test": "loan_pages_test.js", "date": "2026-12-01", "checks": {"capacity": 2808, "loan": 47493}}, {"test": "malus_test.js", "date": "2026-12-01", "checks": {"malus": 73562}}, {"test": "micro_test.js", "date": "2026-12-01", "checks": {"micro": 73986}}, {"test": "mileage_test.js", "date": "2026-12-01", "checks": {"mileage": 61564}}, {"test": "notary_pages_test.js", "date": "2026-12-01", "checks": {"notary": 15480}}, {"test": "notary_test.js", "date": "2026-12-01", "checks": {"notary": 48006}}, {"test": "per_test.js", "date": "2026-12-01", "checks": {"per": 73983}}, {"test": "ptz_test.js", "date": "2026-12-01", "checks": {"ptz": 68626}}, {"test": "pvimmo_test.js", "date": "2026-12-01", "checks": {"pvimmo": 93089}}, {"test": "route_pages_test.js", "date": "2026-12-01", "checks": {"eu261": 20392}}, {"test": "salary_test.js", "date": "2026-12-01", "checks": {"salary": 15502}}, {"test": "salaryde_test.js", "date": "2026-12-01", "checks": {"salaryde": 105776}}, {"test": "salaryuk_test.js", "date": "2026-12-01", "checks": {"salaryuk": 96870}}, {"test": "severance_test.js", "date": "2026-12-01", "checks": {"severance": 79581}}, {"test": "succession_test.js", "date": "2026-12-01", "checks": {"succession": 96100}}, {"test": "test.js", "date": "2026-12-01", "checks": {"bizdays": 800, "capacity": 300, "eu261": 1811, "loan": 900, "schengen": 1261, "vat": 1228}}, {"test": "unemployment_test.js", "date": "2026-12-01", "checks": {"unemployment": 102306}}]</script>
   </div>
 </main>
 <footer class="site">

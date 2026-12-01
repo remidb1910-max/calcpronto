@@ -2872,6 +2872,130 @@
     }
   };
 
+  // ------------------------------------------------------------ French registration certificate cost (carte grise, tariffs in force on 1 December 2026)
+  // Same rules as the cartegrisefr engine of the CalcPronto AI tools (CIBS art. L421-38 to L421-56, A421-26, L421-89 and
+  // CGI art. 1724). Integers: the regional tax is counted in half-cents (tariff in cents × CV × 2 for the full tariff,
+  // × 1 for a half tariff), then rounded to the nearest euro, 0.50 counted as 1. The malus of a new car is Malus.compute.
+  var CarteGrise = {
+    // region code: [tariff per CV in cents, Île-de-France Mobilités surcharge included; surcharge in cents; electric and
+    // hydrogen vehicles: "full" (no regional decision), "half" or "zero"; name]
+    R: {
+      "auvergne-rhone-alpes": [4300, 0, "full", "Auvergne-Rhône-Alpes"],
+      "bourgogne-franche-comte": [6000, 0, "full", "Bourgogne-Franche-Comté"],
+      "bretagne": [6000, 0, "full", "Bretagne"],
+      "centre-val-de-loire": [6000, 0, "full", "Centre-Val de Loire"],
+      "corse": [5300, 0, "full", "Corse"],
+      "grand-est": [6000, 0, "full", "Grand Est"],
+      "hauts-de-france": [4300, 0, "half", "Hauts-de-France"],
+      "ile-de-france": [6895, 1400, "full", "Île-de-France"],
+      "normandie": [6000, 0, "full", "Normandie"],
+      "nouvelle-aquitaine": [5800, 0, "full", "Nouvelle-Aquitaine"],
+      "occitanie": [5950, 0, "full", "Occitanie"],
+      "pays-de-la-loire": [5100, 0, "full", "Pays de la Loire"],
+      "provence-alpes-cote-d-azur": [6000, 0, "full", "Provence-Alpes-Côte d'Azur"],
+      "guadeloupe": [4100, 0, "full", "Guadeloupe"],
+      "martinique": [5300, 0, "full", "Martinique"],
+      "guyane": [4250, 0, "full", "Guyane"],
+      "la-reunion": [6000, 0, "full", "La Réunion"],
+      "mayotte": [3000, 0, "full", "Mayotte"]
+    },
+    FIXED: 11, FEE: 276, VAN: 34,
+    // k: 2 = full tariff, 1 = half tariff, 0 = zero tariff (reductions do not add up, CIBS art. L421-45)
+    factor: function (code, vehicle, condition, energy) {
+      if (vehicle === "moped") return { k: 0, why: "moped" };
+      if (vehicle === "motorcycle") return { k: 1, why: "motorcycle" };
+      var ev = CarteGrise.R[code][2];
+      if (energy === "electric" && ev === "zero") return { k: 0, why: "electric_zero" };
+      if (energy === "electric" && ev === "half") return { k: 1, why: "electric_half" };
+      if (condition === "used_10_years_or_more") return { k: 1, why: "ten_years" };
+      return { k: 2, why: null };
+    },
+    // o: {region, cv, vehicle, condition, energy, co2 (g/km or null), mass (kg or null), range}
+    compute: function (o) {
+      var CG = CarteGrise, R = CG.R[o.region], f = CG.factor(o.region, o.vehicle, o.condition, o.energy);
+      var h = R[0] * o.cv * f.k, y1 = Math.floor((h + 100) / 200), y2 = o.vehicle === "van" ? CG.VAN : 0;
+      var malus = null, status = "not_applicable";
+      if (o.vehicle === "car" && o.condition === "new") {
+        if (o.energy === "electric") { malus = { co2: 0, mass: 0, total: 0 }; status = "exempt_electric"; }
+        else if (o.co2 === null) status = "co2_missing";
+        else {
+          var m = Malus.compute({ method: "wltp", value: o.co2, mass: o.mass, energy: o.energy, range: o.range, children: 0, seats: true, disabled: false });
+          malus = { co2: m.co2, mass: m.mass, total: m.total };
+          status = o.mass === null ? "computed_without_mass" : "computed";
+        }
+      }
+      var y3 = malus ? malus.total : 0, taxes = y1 + y2 + y3 + CG.FIXED;
+      return { rateH: R[0] * f.k, fullH: R[0] * 2, surchargeH: R[1] * f.k * o.cv, exactH: h, k: f.k, why: f.why, y1: y1, y2: y2,
+               y3: y3, malus: malus, status: status, taxes: taxes, total: taxes * 100 + CG.FEE };   // total in cents
+    },
+    toggle: function () {
+      var v = $("#cr-vehicle").value, isNew = v === "car" && $("#cr-condition").value === "new";
+      $("#cr-cv-box").hidden = v === "moped";
+      $("#cr-malus-box").hidden = !isNew || $("#cr-energy").value === "electric";
+      $("#cr-range-box").hidden = $("#cr-energy").value !== "plug_in_hybrid";
+    },
+    // an amount counted in half-cents, with 0, 2 or 3 decimals as needed
+    half: function (h) {
+      var d = h % 200 === 0 ? 0 : (h % 2 === 0 ? 2 : 3);
+      return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(h / 200);
+    },
+    render: function () {
+      var CG = CarteGrise, out = $("#result");
+      CG.toggle();
+      var region = $("#cr-region").value, vehicle = $("#cr-vehicle").value, condition = $("#cr-condition").value, energy = $("#cr-energy").value;
+      var cv = vehicle === "moped" ? 1 : Malus.whole("cr-cv", NaN);
+      var isNew = vehicle === "car" && condition === "new" && energy !== "electric";
+      var co2 = isNew ? Malus.whole("cr-co2", null) : null, mass = isNew ? Malus.whole("cr-mass", null) : null;
+      if (isNaN(cv) || (co2 !== null && isNaN(co2)) || (mass !== null && isNaN(mass))) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (cv < 1 || cv > 200 || (co2 !== null && co2 > 1000) || (mass !== null && (mass < 1 || mass > 10000))) {
+        out.innerHTML = "<p class='hint'>" + esc(t("cr_max")) + "</p>"; return;
+      }
+      var o = { region: region, cv: cv, vehicle: vehicle, condition: condition, energy: energy, co2: co2, mass: mass, range: $("#cr-range").checked };
+      var r = CG.compute(o), R = CG.R[region];
+      var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n); };
+      var e2 = function (cents) { return money(cents / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("cr_big") + "</span><strong>" + e2(r.total) + "</strong></div>";
+      h += chart([{ l: t("cr_ch_regional"), v: r.y1 }, { l: t("cr_ch_malus"), v: r.y3 }, { l: t("cr_ch_other"), v: r.y2 + CG.FIXED + CG.FEE / 100 }]);
+      h += kv(esc(t("cr_rate", { r: R[3] })), CG.half(r.fullH));
+      if (R[1]) h += "<p class='small'>" + esc(t("cr_rate_idf", { a: CG.half((R[0] - R[1]) * 2), b: CG.half(R[1] * 2) })) + "</p>";
+      if (r.why) h += kv(esc(t("cr_rate_applied", { why: t("cr_why_" + r.why) })), CG.half(r.rateH));
+      if (r.exactH % 200) {
+        h += kv(esc(t("cr_y1_exact", { cv: fmt(cv, 0), rate: CG.half(r.rateH) })), CG.half(r.exactH));
+        h += kv(t("cr_y1"), e0(r.y1));
+      } else h += kv(esc(t("cr_y1_plain")), e0(r.y1));
+      if (r.y2) h += kv(t("cr_y2"), e0(r.y2));
+      if (r.malus) {
+        h += kv(t("cr_y3"), e0(r.y3));
+        if (r.status === "computed" || r.status === "computed_without_mass") {
+          h += kv(esc(t("cr_y3_co2", { v: fmt(co2, 0) })), e0(r.malus.co2));
+          if (mass !== null) h += kv(t("cr_y3_mass"), e0(r.malus.mass));
+        }
+      }
+      h += kv(t("cr_y4"), e0(CG.FIXED));
+      h += kv(t("cr_y5"), e2(CG.FEE));
+      h += kv("<b>" + t("cr_total") + "</b>", e2(r.total), "total");
+      var notes = [];
+      if (r.exactH % 200) notes.push(t("cr_note_round", { a: CG.half(r.exactH) }));
+      if (R[1]) notes.push(t("cr_note_idf"));
+      if (r.why === "ten_years") notes.push(t("cr_note_ten"));
+      if (r.why === "electric_half") notes.push(t("cr_note_ev_half"));
+      if (r.why === "motorcycle") notes.push(t("cr_note_moto"));
+      if (r.why === "moped") notes.push(t("cr_note_moped"));
+      if (energy === "electric" && (vehicle === "car" || vehicle === "van") && R[2] === "full") notes.push(t("cr_note_ev_full"));
+      if (energy === "hybrid" || energy === "plug_in_hybrid") notes.push(t("cr_note_hybrid"));
+      if (vehicle === "van") notes.push(t("cr_note_van"));
+      if (r.status === "co2_missing") notes.push(t("cr_note_new_nomalus"));
+      if (r.status === "exempt_electric") notes.push(t("cr_note_new_ev"));
+      if (r.status === "computed_without_mass") notes.push(t("cr_note_nomass"));
+      if (r.status === "computed" || r.status === "computed_without_mass") notes.push(t("cr_note_new"));
+      if (vehicle === "car" && condition !== "new") notes.push(t("cr_note_used"));
+      notes.push(t("cr_note_fees"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   function init() {
     var page = CP.page;
     copyButtons();
@@ -2973,6 +3097,12 @@
       bind(["ma-method", "ma-co2", "ma-cv", "ma-mass", "ma-energy", "ma-range", "ma-children", "ma-seats", "ma-disabled"], Malus.render);
       Malus.render();
     }
+    if (page === "cartegrise") {
+      var crp = CP.prefillCarteGrise;
+      if (crp) { $("#cr-region").value = crp.region; $("#cr-cv").value = crp.cv; $("#cr-vehicle").value = crp.vehicle; $("#cr-condition").value = crp.condition; $("#cr-energy").value = crp.energy; }
+      bind(["cr-region", "cr-vehicle", "cr-condition", "cr-cv", "cr-energy", "cr-co2", "cr-mass", "cr-range"], CarteGrise.render);
+      CarteGrise.render();
+    }
     if (page === "mileage") {
       var mi = CP.prefillMileage;
       if (mi) { $("#mi-vehicle").value = mi.vehicle; $("#mi-cv-car").value = mi.cv; $("#mi-km").value = mi.km; $("#mi-electric").checked = !!mi.electric; }
@@ -3007,6 +3137,6 @@
     }
   }
 
-  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
