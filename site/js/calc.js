@@ -3261,6 +3261,117 @@
     }
   };
 
+  // ------------------------------------------------------------ French end of a CDD or a temp mission (prime de précarité)
+  // Same rules as the fincddfr engine of the CalcPronto AI tools (code du travail art. L1243-8 to L1243-10, L1242-16,
+  // L1251-32, L1251-33): precarity indemnity = total gross pay x rate; compensatory paid leave indemnity = (pay +
+  // precarity) / 10, pro rata of the days left when leave was taken. Integer cents, each amount rounded half up once.
+  var FinCdd = {
+    MAX_SALARY: 100000000, MAX_TOTAL: 3600000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    reason: function (type, kind, end) {
+      if (end === "cdi_hired") return "cdi_hired";
+      if (type === "cdd") {
+        if (["seasonal", "usage", "aided", "student_holidays"].indexOf(kind) >= 0) return kind;
+        if (["cdi_refused", "employee_early_termination", "serious_misconduct", "force_majeure"].indexOf(end) >= 0) return end;
+        return null;
+      }
+      if (kind === "seasonal" || kind === "training") return kind;
+      if (["employee_early_termination", "serious_misconduct", "force_majeure"].indexOf(end) >= 0) return end;
+      return null;
+    },
+    // o: {type ('cdd' | 'interim'), kind, end, salary (cents or null), months (whole months or null), total (cents or
+    // null: salary x months), rateBp (hundredths of a percent), taken (whole days), unit ('ouvrables' | 'ouvres')}
+    compute: function (o) {
+      var F = FinCdd, total = o.total !== null ? o.total : o.salary * o.months;
+      if (!(o.type === "cdd" && o.rateBp === 600) && (o.rateBp < 1000 || o.rateBp > 10000)) return { error: "rate" };
+      var acquired = o.months !== null && o.months <= 12 ? Math.ceil(5 * o.months / 2) : null;
+      if (o.taken) {
+        if (o.months === null) return { error: "months" };
+        if (o.months > 12) return { error: "long" };
+      }
+      var taken5 = o.taken * (o.unit === "ouvres" ? 6 : 5);
+      if (acquired !== null && taken5 > 5 * acquired) return { error: "taken", days: acquired };
+      var reason = F.reason(o.type, o.kind, o.end);
+      var prec = reason ? 0 : F.rdiv(total * o.rateBp, 10000);
+      var base = total + prec, tenthFull = F.rdiv(base, 10);
+      var paid = !(o.type === "cdd" && o.end === "cdi_hired"), leave, rem5 = null;
+      if (!paid) leave = 0;
+      else if (o.taken) { rem5 = 5 * acquired - taken5; leave = F.rdiv(base * rem5, 50 * acquired); }
+      else { rem5 = acquired === null ? null : 5 * acquired; leave = tenthFull; }
+      var end = prec + leave;
+      return { total: total, reason: reason, prec: prec, rateBp: o.rateBp, base: base, tenthFull: tenthFull, acquired: acquired,
+               rem5: rem5, paid: paid, leave: leave, end: end, grand: total + end,
+               perMonth: o.months ? F.rdiv(end, o.months) : null, taken: o.taken, months: o.months, type: o.type, end_reason: o.end };
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) && v > 0 ? v : NaN;
+    },
+    sync: function () {
+      var type = $("#fc-type").value, sel = $("#fc-kind");
+      $all("#fc-kind option").forEach(function (op) { var ok = op.getAttribute("data-t").split(" ").indexOf(type) >= 0; op.hidden = !ok; op.disabled = !ok; });
+      var cur = sel.options[sel.selectedIndex];
+      if (!cur || cur.disabled) sel.value = "standard";
+    },
+    pct: function (bp) { return fmt(bp / 100, bp % 100 ? 2 : 0) + (CP.lang === "en" ? "%" : " %"); },
+    render: function () {
+      var F = FinCdd, out = $("#result");
+      F.sync();
+      var type = $("#fc-type").value, kind = $("#fc-kind").value, end = $("#fc-end").value, unit = $("#fc-unit").value;
+      var months = +$("#fc-months").value, salary = F.opt("fc-salary"), total = F.opt("fc-total");
+      var rateEl = $("#fc-rate"), rate = String(rateEl.value).trim() === "" ? 10 : num(rateEl.value);
+      var takenEl = $("#fc-taken"), taken = String(takenEl.value).trim() === "" ? 0 : num(takenEl.value);
+      if ([salary, total].some(function (x) { return x !== null && isNaN(x); }) || (salary === null && total === null) || !isFinite(rate) || !isFinite(taken)) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      if ((salary !== null && Math.round(salary * 100) > F.MAX_SALARY) || (total !== null && Math.round(total * 100) > F.MAX_TOTAL) ||
+          taken < 0 || taken !== Math.floor(taken) || taken > 366) {
+        out.innerHTML = "<p class='hint'>" + esc(t("fc_max")) + "</p>"; return;
+      }
+      var rateBp = Math.round(rate * 100);
+      if (Math.abs(rate * 100 - rateBp) > 1e-6) rateBp = -1;
+      var r = F.compute({ type: type, kind: kind, end: end, salary: salary === null ? null : Math.round(salary * 100), months: months,
+                          total: total === null ? null : Math.round(total * 100), rateBp: rateBp, taken: taken, unit: unit });
+      if (r.error === "rate") { out.innerHTML = "<p class='hint'>" + esc(t(type === "cdd" ? "fc_err_rate" : "fc_err_rate_interim")) + "</p>"; return; }
+      if (r.error === "long") { out.innerHTML = "<p class='hint'>" + esc(t("fc_err_long")) + "</p>"; return; }
+      if (r.error === "taken") { out.innerHTML = "<p class='hint'>" + esc(t("fc_err_taken", { d: r.days, o: fmt(r.days * 5 / 6, 2) })) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var precName = t(type === "cdd" ? "fc_prec_none" : "fc_prec_none_interim");
+      var h = "<div class='big'><span>" + t("fc_big") + "</span><strong>" + e(r.end) + "</strong></div>";
+      h += kv(t("fc_pay"), e(r.total));
+      h += r.reason ? kv(precName, esc(t("fc_not_due"))) : kv(t(type === "cdd" ? "fc_prec" : "fc_prec_interim", { r: F.pct(r.rateBp) }), e(r.prec));
+      h += kv(t("fc_leave"), r.paid ? e(r.leave) : esc(t("fc_leave_none")));
+      if (r.acquired !== null) h += kv(t("fc_days"), esc(t("fc_days_val", { d: r.acquired })));
+      if (r.taken && r.paid) h += kv(t("fc_days_left"), esc(t("fc_days_val", { d: fmt(r.rem5 / 5, r.rem5 % 5 ? 1 : 0) })));
+      h += kv(t("fc_end_total"), e(r.end), "total");
+      if (r.perMonth !== null) h += kv(t("fc_per_month"), e(r.perMonth));
+      h += kv(t("fc_grand"), e(r.grand));
+      h += chart([{ l: t("fc_pay"), v: r.total }, { l: precName, v: r.prec }, { l: t("fc_leave"), v: r.leave }]);
+      var notes = [];
+      if (r.reason) {
+        notes.push(t("fc_nd_" + type + "_" + r.reason));
+        if (["seasonal", "usage", "aided"].indexOf(r.reason) >= 0) notes.push(t("fc_note_conv"));
+      } else {
+        if (r.rateBp === 600) notes.push(t("fc_note_rate6"));
+        else if (r.rateBp > 1000) notes.push(t("fc_note_rate_hi", { r: F.pct(r.rateBp) }));
+        notes.push(t("fc_note_pay"));
+        if (type === "interim" && end === "cdi_refused") notes.push(t("fc_note_refused_interim"));
+      }
+      if (r.paid) {
+        if (r.taken) notes.push(t("fc_note_taken", { n: r.taken, r: fmt(r.rem5 / 5, r.rem5 % 5 ? 1 : 0), d: r.acquired, l: e(r.tenthFull) }));
+        else notes.push(t("fc_note_leave", { t: e(r.total), p: e(r.prec), l: e(r.leave) }));
+        if (months > 12) notes.push(t("fc_note_long"));
+        if (type === "cdd") notes.push(t("fc_note_tenth"));
+      }
+      notes.push(t("fc_note_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French overtime pay (heures supplémentaires)
   // Same rules as the overtimefr engine of the CalcPronto AI tools: pay of the hours in integer cents (hours in
   // hundredths, premiums in hundredths of a percent, products in BigInt), contributions by Salary.compute, reduction
@@ -4925,6 +5036,12 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "fincdd") {
+      var fcp = CP.prefillFinCdd;
+      if (fcp) Object.keys(fcp).forEach(function (k) { var el = document.getElementById("fc-" + k); if (el) el.value = fcp[k]; });
+      bind(["fc-type", "fc-kind", "fc-end", "fc-salary", "fc-months", "fc-rate", "fc-taken", "fc-unit", "fc-total"], FinCdd.render);
+      FinCdd.render();
+    }
     if (page === "overtime") {
       var otp = CP.prefillOvertime;
       if (otp) Object.keys(otp).forEach(function (k) { var el = document.getElementById("ot-" + k); if (el) el.value = otp[k]; });
@@ -5032,6 +5149,6 @@
     }
   }
 
-  window.CalcPronto = { Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
