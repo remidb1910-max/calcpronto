@@ -1,0 +1,102 @@
+origin_iata,destination_iata,origin,destination,distance_km,eu_airline_eur,non_eu_airline_outbound_eur,non_eu_airline_return_eur,non_eu_airline_outbound_uk261_gbp,non_eu_airline_return_uk261_gbp
+BCN,PMI,Barcelona,Palma de Mallorca,202,250,250,250,0,0
+LIS,OPO,Lisbon,Porto,277,250,250,250,0,0
+ATH,HER,Athens,Heraklion,309,250,250,250,0,0
+CDG,LHR,Paris CDG,London Heathrow,348,250,250,0,0,220
+LHR,AMS,London Heathrow,Amsterdam,370,250,0,250,220,0
+CDG,AMS,Paris CDG,Amsterdam,399,250,250,250,0,0
+CDG,GVA,Paris CDG,Geneva,407,250,250,250,0,0
+FCO,PMO,Rome Fiumicino,Palermo,410,250,250,250,0,0
+FRA,HAM,Frankfurt,Hamburg,413,250,250,250,0,0
+FRA,BER,Frankfurt,Berlin,431,250,250,250,0,0
+CDG,FRA,Paris CDG,Frankfurt,448,250,250,250,0,0
+LHR,DUB,London Heathrow,Dublin,449,250,0,250,220,0
+MUC,BER,Munich,Berlin,462,250,250,250,0,0
+FCO,LIN,Rome Fiumicino,Milan Linate,470,250,250,250,0,0
+STN,DUB,London Stansted,Dublin,470,250,0,250,220,0
+CDG,ZRH,Paris CDG,Zurich,476,250,250,250,0,0
+MAD,BCN,Madrid,Barcelona,483,250,250,250,0,0
+ORY,BOD,Paris Orly,Bordeaux,493,250,250,250,0,0
+MAD,LIS,Madrid,Lisbon,513,250,250,250,0,0
+FCO,CTA,Rome Fiumicino,Catania,539,250,250,250,0,0
+ARN,CPH,Stockholm Arlanda,Copenhagen,547,250,250,250,0,0
+MAD,PMI,Madrid,Palma de Mallorca,547,250,250,250,0,0
+ORY,TLS,Paris Orly,Toulouse,572,250,250,250,0,0
+CDG,MXP,Paris CDG,Milan Malpensa,598,250,250,250,0,0
+CDG,TLS,Paris CDG,Toulouse,605,250,250,250,0,0
+ORY,MRS,Paris Orly,Marseille,628,250,250,250,0,0
+LHR,FRA,London Heathrow,Frankfurt,654,250,0,250,220,0
+ORY,NCE,Paris Orly,Nice,676,250,250,250,0,0
+CDG,MUC,Paris CDG,Munich,681,250,250,250,0,0
+CDG,NCE,Paris CDG,Nice,694,250,250,250,0,0
+CDG,DUB,Paris CDG,Dublin,786,250,250,250,0,0
+ORY,BCN,Paris Orly,Barcelona,827,250,250,250,0,0
+BCN,FCO,Barcelona,Rome Fiumicino,848,250,250,250,0,0
+CDG,BER,Paris CDG,Berlin,856,250,250,250,0,0
+CDG,BCN,Paris CDG,Barcelona,858,250,250,250,0,0
+ORY,AJA,Paris Orly,Ajaccio,908,250,250,250,0,0
+FRA,FCO,Frankfurt,Rome Fiumicino,958,250,250,250,0,0
+LIS,FNC,Lisbon,Funchal (Madeira),965,250,250,250,0,0
+ORY,MAD,Paris Orly,Madrid,1028,250,250,250,0,0
+NCE,LHR,Nice,London Heathrow,1041,250,250,0,0,220
+MXP,CTA,Milan Malpensa,Catania,1049,250,250,250,0,0
+CDG,MAD,Paris CDG,Madrid,1062,250,250,250,0,0
+FRA,BCN,Frankfurt,Barcelona,1092,250,250,250,0,0
+CDG,FCO,Paris CDG,Rome Fiumicino,1100,250,250,250,0,0
+LGW,BCN,London Gatwick,Barcelona,1109,250,0,250,220,0
+LHR,BCN,London Heathrow,Barcelona,1148,250,0,250,220,0
+ORY,OPO,Paris Orly,Porto,1200,250,250,250,0,0
+MUC,PMI,Munich,Palma de Mallorca,1216,250,250,250,0,0
+BCN,AMS,Barcelona,Amsterdam,1241,250,250,250,0,0
+LHR,MAD,London Heathrow,Madrid,1244,250,0,250,220,0
+FRA,PMI,Frankfurt,Palma de Mallorca,1251,250,250,250,0,0
+FCO,AMS,Rome Fiumicino,Amsterdam,1297,250,250,250,0,0
+LGW,PMI,London Gatwick,Palma de Mallorca,1309,250,0,250,220,0
+BRU,MAD,Brussels,Madrid,1314,250,250,250,0,0
+MAD,FCO,Madrid,Rome Fiumicino,1331,250,250,250,0,0
+ORY,ALG,Paris Orly,Algiers,1340,250,250,0,0,0
+DUS,PMI,Düsseldorf,Palma de Mallorca,1342,250,250,250,0,0
+FRA,MAD,Frankfurt,Madrid,1420,250,250,250,0,0
+LGW,ALC,London Gatwick,Alicante,1431,250,0,250,220,0
+ORY,LIS,Paris Orly,Lisbon,1438,250,250,250,0,0
+LHR,FCO,London Heathrow,Rome Fiumicino,1444,250,0,250,220,0
+ORY,TUN,Paris Orly,Tunis,1467,250,250,0,0,0
+CDG,LIS,Paris CDG,Lisbon,1470,250,250,250,0,0
+MAN,PMI,Manchester,Palma de Mallorca,1581,400,0,400,350,0
+LGW,AGP,London Gatwick,Málaga,1645,400,0,400,350,0
+LGW,FAO,London Gatwick,Faro,1688,400,0,400,350,0
+MAD,LPA,Madrid,Gran Canaria,1766,400,400,400,0,0
+FRA,IST,Frankfurt,Istanbul,1837,400,400,0,0,0
+CDG,CMN,Paris CDG,Casablanca,1931,400,400,0,0,0
+ORY,RAK,Paris Orly,Marrakesh,2094,400,400,0,0,0
+CDG,ATH,Paris CDG,Athens,2108,400,400,400,0,0
+CDG,IST,Paris CDG,Istanbul,2212,400,400,0,0,0
+FRA,AYT,Frankfurt,Antalya,2298,400,400,0,0,0
+DUS,AYT,Düsseldorf,Antalya,2479,400,400,0,0,0
+LGW,TFS,London Gatwick,Tenerife South,2913,400,0,400,350,0
+FRA,LPA,Frankfurt,Gran Canaria,3184,400,400,400,0,0
+CDG,TLV,Paris CDG,Tel Aviv,3284,400,400,0,0,0
+CDG,DKR,Paris CDG,Dakar,4225,600,600,0,0,0
+FRA,DXB,Frankfurt,Dubai,4844,600,600,0,0,0
+CDG,ABJ,Paris CDG,Abidjan,4903,600,600,0,0,0
+CDG,DOH,Paris CDG,Doha,4969,600,600,0,0,0
+DUB,JFK,Dublin,New York JFK,5103,600,600,0,0,0
+CDG,DXB,Paris CDG,Dubai,5239,600,600,0,0,0
+CDG,YUL,Paris CDG,Montreal,5524,600,600,0,0,0
+MAD,JFK,Madrid,New York JFK,5760,600,600,0,0,0
+CDG,JFK,Paris CDG,New York JFK,5834,600,600,0,0,0
+AMS,JFK,Amsterdam,New York JFK,5848,600,600,0,0,0
+CDG,YYZ,Paris CDG,Toronto,6020,600,600,0,0,0
+FRA,JFK,Frankfurt,New York JFK,6189,600,600,0,0,0
+MXP,JFK,Milan Malpensa,New York JFK,6413,600,600,0,0,0
+ORY,PTP,Paris Orly,Pointe-à-Pitre,6751,400,400,400,0,0
+ORY,FDF,Paris Orly,Fort-de-France,6850,400,400,400,0,0
+FCO,JFK,Rome Fiumicino,New York JFK,6866,600,600,0,0,0
+CDG,MIA,Paris CDG,Miami,7372,600,600,0,0,0
+MAD,MEX,Madrid,Mexico City,9065,600,600,0,0,0
+CDG,LAX,Paris CDG,Los Angeles,9103,600,600,0,0,0
+ORY,RUN,Paris Orly,Réunion,9360,400,400,400,0,0
+CDG,MRU,Paris CDG,Mauritius,9446,600,600,0,0,0
+CDG,BKK,Paris CDG,Bangkok,9448,600,600,0,0,0
+CDG,NRT,Paris CDG,Tokyo Narita,9710,600,600,0,0,0
+MAD,EZE,Madrid,Buenos Aires,10086,600,600,0,0,0
