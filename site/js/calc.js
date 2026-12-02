@@ -3401,6 +3401,60 @@
     }
   };
 
+  // ------------------------------------------------------------ French child support (pension alimentaire)
+  // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
+  // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
+  // and visiting rights), rounded half up to the cent; total = per child x children. Integer cents.
+  var ChildSupport = {
+    MIN: 65200, MAX: 100000000, CUSTODY: ["reduced", "classic", "alternating"],
+    RATES: { reduced: [180, 155, 133, 117, 106, 95], classic: [135, 115, 100, 88, 80, 72], alternating: [90, 78, 67, 59, 53, 48] },
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    per: function (income, custody, n) {
+      var base = income - ChildSupport.MIN;
+      return base <= 0 ? 0 : ChildSupport.rdiv(base * ChildSupport.RATES[custody][n - 1], 1000);
+    },
+    // o: {income (cents), children (1 to 6), custody ('reduced' | 'classic' | 'alternating')}
+    compute: function (o) {
+      var C = ChildSupport, per = C.per(o.income, o.custody, o.children), total = per * o.children, by = {};
+      C.CUSTODY.forEach(function (k) { var p = C.per(o.income, k, o.children); by[k] = { rate: C.RATES[k][o.children - 1], per: p, total: p * o.children }; });
+      return { base: Math.max(o.income - C.MIN, 0), rate: C.RATES[o.custody][o.children - 1], per: per, total: total, year: total * 12,
+               left: o.income - total, share: C.rdiv(total * 10000, o.income), by: by, children: o.children, custody: o.custody, income: o.income };
+    },
+    pct: function (tenths) { return fmt(tenths / 10, 1) + (CP.lang === "en" ? "%" : "\u00a0%"); },
+    render: function () {
+      var C = ChildSupport, out = $("#result");
+      var income = num($("#pa-income").value), n = +$("#pa-children").value, custody = $("#pa-custody").value;
+      if (!isFinite(income) || income <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (Math.round(income * 100) > C.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("pa_max")) + "</p>"; return; }
+      var r = C.compute({ income: Math.round(income * 100), children: n, custody: custody });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("pa_big") + "</span><strong>" + e(r.total) + "</strong></div>";
+      h += kv(t("pa_per_child"), e(r.per));
+      h += kv(t("pa_rate"), C.pct(r.rate));
+      h += kv(t("pa_base", { m: e(C.MIN) }), e(r.base));
+      h += kv(t("pa_year"), e(r.year), "total");
+      h += kv(t("pa_share"), fmt(r.share / 100, 2) + (CP.lang === "en" ? "%" : "\u00a0%"));
+      h += kv(t("pa_left"), e(r.left));
+      h += chart([{ l: t("pa_ch_pension"), v: r.total }, { l: t("pa_ch_left"), v: r.left }]);
+      h += "<p class='small'><b>" + esc(t("pa_by_custody")) + "</b></p><div class='table-wrap'><table class='data' id='pa-by'><thead><tr><th>" + esc(t("pa_col_custody")) +
+           "</th><th>" + esc(t("pa_col_per")) + "</th><th>" + esc(t("pa_col_total")) + "</th></tr></thead><tbody>";
+      C.CUSTODY.forEach(function (k) {
+        var b = r.by[k], cell = function (x) { return k === custody ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("pa_custody_" + k)) + " (" + C.pct(b.rate) + ")</th><td>" + cell(e(b.per)) + "</td><td>" + cell(e(b.total)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.base <= 0) notes.push(t("pa_note_none", { m: e(C.MIN) }));
+      else notes.push(t("pa_note_calc", { i: e(r.income), m: e(C.MIN), r: C.pct(r.rate), p: e(r.per), n: r.children, t: e(r.total) }));
+      notes.push(t("pa_note_min", { m: e(C.MIN) }));
+      notes.push(t("pa_note_paid"));
+      notes.push(t("pa_note_judge"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French end of a CDD or a temp mission (prime de précarité)
   // Same rules as the fincddfr engine of the CalcPronto AI tools (code du travail art. L1243-8 to L1243-10, L1242-16,
   // L1251-32, L1251-33): precarity indemnity = total gross pay x rate; compensatory paid leave indemnity = (pay +
@@ -5182,6 +5236,12 @@
       bind(["ij-type", "ij-salary", "ij-start", "ij-days", "ij-wait", "ij-seniority", "ij-children", "ij-births", "ij-months"], IJ.render);
       IJ.render();
     }
+    if (page === "childsupport") {
+      var pap = CP.prefillChildSupport;
+      if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
+      bind(["pa-income", "pa-children", "pa-custody"], ChildSupport.render);
+      ChildSupport.render();
+    }
     if (page === "fincdd") {
       var fcp = CP.prefillFinCdd;
       if (fcp) Object.keys(fcp).forEach(function (k) { var el = document.getElementById("fc-" + k); if (el) el.value = fcp[k]; });
@@ -5295,6 +5355,6 @@
     }
   }
 
-  window.CalcPronto = { IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
