@@ -2573,6 +2573,164 @@
     }
   };
 
+  // ------------------------------------------------------------ Italian net pay 2026 (stipendio netto)
+  // Same rules as the salaryit engine of the CalcPronto AI tools: INPS 9.19 % (+ 1 % above 56,224 EUR, ceiling 122,295
+  // EUR for an employee first insured after 1995), IRPEF 23 / 33 / 43 %, employment tax credit (TUIR art. 13, ratios
+  // to four decimals), tax-free sum and further credit of legge 207/2024, trattamento integrativo, regional surtax 2026
+  // (MEF list) and municipal surtax. Integers: cents; ten-thousandths of a cent (u) before each rounding, half up.
+  var SalaryIT = {
+    MIN: 100, MAX: 1000000000, RATE: 919, FIRST: 5622400, CEIL: 12229500,
+    SCALE: [[2800000, 23], [5000000, 33], [null, 43]],
+    T1: 1500000, T2: 2800000, T3: 5000000, D_LOW: 195500, D_BASE: 191000, D_EXTRA: 119000, BONUS: 6500,
+    WEDGE: 2000000, WBANDS: [[850000, 71], [1500000, 53], [null, 48]], EXTRA: 100000, TI: 120000,
+    R: {
+      abruzzo: { scale: [[2800000, 167], [5000000, 287], [null, 333]] },
+      basilicata: { flat: 123 },
+      bolzano: { scale: [[5000000, 123], [null, 173]], credits: [[null, 9000000, 43050]], taper: [5000000, 2500000, 12500] },
+      calabria: { flat: 173 },
+      campania: { scale: [[1500000, 173], [2800000, 296], [5000000, 320], [null, 333]] },
+      emilia_romagna: { scale: [[1500000, 133], [2800000, 193], [5000000, 278], [null, 333]] },
+      friuli_venezia_giulia: { flat: 123, below: [1500000, 70] },
+      lazio: { scale: [[1500000, 173], [null, 333]], below: [2800000, 173], credits: [[2800000, 3000000, 6000]] },
+      liguria: { scale: [[2800000, 123], [5000000, 318], [null, 323]] },
+      lombardia: { scale: [[1500000, 123], [2800000, 158], [5000000, 172], [null, 173]] },
+      marche: { scale: [[1500000, 123], [2800000, 153], [5000000, 170], [null, 173]] },
+      molise: { scale: [[1500000, 203], [2800000, 223], [null, 363]] },
+      piemonte: { scale: [[1500000, 162], [2800000, 268], [5000000, 331], [null, 333]] },
+      puglia: { scale: [[1500000, 133], [2800000, 213], [5000000, 323], [null, 333]] },
+      sardegna: { flat: 123 },
+      sicilia: { flat: 123 },
+      toscana: { scale: [[1500000, 142], [2800000, 143], [5000000, 332], [null, 333]] },
+      trento: { scale: [[5000000, 123], [null, 173]], below: [3000000, 0] },
+      umbria: { scale: [[1500000, 173], [2800000, 302], [5000000, 312], [null, 333]], below: [2800000, 123], credits: [[2800000, 5000000, 15000]] },
+      valle_d_aosta: { flat: 123, below: [1500000, 0] },
+      veneto: { flat: 123 }
+    },
+    rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    bands: function (income, S, unit) {   // sum of part x rate, in cents x unit
+      var total = 0, lower = 0;
+      for (var i = 0; i < S.length; i++) {
+        var up = S[i][0], part = (up === null ? income : Math.min(income, up)) - lower;
+        if (part <= 0) break;
+        total += part * S[i][1];
+        if (up === null || income <= up) break;
+        lower = up;
+      }
+      return total;
+    },
+    inps: function (g, after95) {
+      var E = SalaryIT, base = after95 ? Math.min(g, E.CEIL) : g, main = E.rhu(base * E.RATE, 10000);
+      var xb = Math.max(0, base - E.FIRST), extra = E.rhu(xb, 100);
+      return { base: base, main: main, xb: xb, extra: extra, total: main + extra, capped: after95 && g > E.CEIL };
+    },
+    d13: function (rc) {   // ten-thousandths of a cent, then rounded
+      var E = SalaryIT, u;
+      if (rc <= E.T1) u = E.D_LOW * 10000;
+      else if (rc <= E.T2) u = E.D_BASE * 10000 + E.D_EXTRA * Math.floor((E.T2 - rc) * 10000 / (E.T2 - E.T1));
+      else if (rc <= E.T3) u = E.D_BASE * Math.floor((E.T3 - rc) * 10000 / (E.T3 - E.T2));
+      else u = 0;
+      if (rc > 2500000 && rc <= 3500000) u += E.BONUS * 10000;
+      return E.rhu(u, 10000);
+    },
+    extra: function (rc) {
+      var E = SalaryIT;
+      if (rc <= 2000000 || rc > 4000000) return 0;
+      return rc <= 3200000 ? E.EXTRA : E.rhu(E.EXTRA * (4000000 - rc), 800000);
+    },
+    wedge: function (rc) {
+      var E = SalaryIT;
+      if (rc > E.WEDGE || rc <= 0) return { p: 0, a: 0 };
+      var p = rc <= 850000 ? 71 : rc <= 1500000 ? 53 : 48;
+      return { p: p, a: E.rhu(rc * p, 1000) };
+    },
+    ti: function (rc, lorda, d) {
+      if (rc <= 1500000) return lorda > d - 7500 ? SalaryIT.TI : 0;
+      if (rc <= 2800000 && d > lorda) return Math.min(SalaryIT.TI, d - lorda);
+      return 0;
+    },
+    regional: function (inc, region) {
+      var E = SalaryIT, R = E.R[region], gross;
+      if (R.below && inc <= R.below[0]) gross = E.rhu(inc * R.below[1], 10000);
+      else if (R.flat !== undefined) gross = E.rhu(inc * R.flat, 10000);
+      else gross = E.rhu(E.bands(inc, R.scale), 10000);
+      var credit = 0;
+      (R.credits || []).forEach(function (c) { if ((c[0] === null || inc > c[0]) && inc <= c[1]) credit += c[2]; });
+      if (R.taper && inc > R.taper[0]) credit += E.rhu(Math.min(R.taper[2] * R.taper[1], R.taper[2] * (inc - R.taper[0])), R.taper[1]);
+      return { gross: gross, credit: Math.min(credit, gross), amount: Math.max(0, gross - credit) };
+    },
+    // o: {gross (cents a year), region, com (hundredths of a percent), ex (cents), after95 (bool)}
+    compute: function (o) {
+      var E = SalaryIT;
+      if (!(o.gross >= E.MIN)) return { error: "min" };
+      if (o.gross > E.MAX) return { error: "max" };
+      if (!(o.com >= 0 && o.com <= 90)) return { error: "com" };
+      if (!(o.ex >= 0)) return { error: "ex" };
+      var ins = E.inps(o.gross, o.after95), rc = o.gross - ins.total;
+      var lorda = E.rhu(E.bands(rc, E.SCALE), 100), d = E.d13(rc), x = E.extra(rc);
+      var credits = Math.min(lorda, d + x), netta = lorda - credits, w = E.wedge(rc), ti = E.ti(rc, lorda, d);
+      var reg = { gross: 0, credit: 0, amount: 0 }, com = 0;
+      if (netta > 0) { reg = E.regional(rc, o.region); com = rc <= o.ex ? 0 : E.rhu(rc * o.com, 10000); }
+      var net = o.gross - ins.total - netta - reg.amount - com + w.a + ti;
+      return { gross: o.gross, inps: ins, rc: rc, lorda: lorda, d13: d, extra: x, credits: credits, netta: netta, wedge: w, ti: ti,
+               reg: reg, com: com, net: net, m12: E.rhu(net, 12), m13: E.rhu(net, 13), m14: E.rhu(net, 14), share10: E.rhu(net * 1000, o.gross) };
+    },
+    render: function () {
+      var E = SalaryIT, out = $("#result");
+      var gross = val("si-gross"), com = val("si-com"), ex = val("si-exempt");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("si_err_min")) + "</p>"; return; }
+      var bp = Math.round(com * 100);
+      if (!isFinite(com) || Math.abs(com * 100 - bp) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("si_err_com")) + "</p>"; return; }
+      if (!isFinite(ex)) ex = 0;
+      var exc = Math.round(ex * 100);
+      if (Math.abs(ex * 100 - exc) > 1e-6 || exc < 0) { out.innerHTML = "<p class='hint'>" + esc(t("si_err_ex")) + "</p>"; return; }
+      var payments = Number($("#si-payments").value);
+      var r = E.compute({ gross: cents, region: $("#si-region").value, com: bp, ex: exc, after95: $("#si-after95").checked });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("si_err_" + r.error)) + "</p>"; return; }
+      var EUR = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
+      var g = function (c) { return EUR.format(c / 100); };
+      var ps = CP.lang === "en" ? "%" : " %";
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var mp = payments === 12 ? r.m12 : payments === 14 ? r.m14 : r.m13;
+      var h = "<div class='big'><span>" + t("si_big_year") + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("si_share", { p: fmt(r.share10 / 10, 1) })) + "</p>";
+      h += "<p class='small'>" + esc(t("si_line", { m12: g(r.m12), m13: g(r.m13), m14: g(r.m14) })) + "</p>";
+      h += kv(t("si_gross_l"), g(r.gross));
+      h += kv(t("si_inps"), "− " + g(r.inps.total));
+      h += kv(t("si_irpef"), "− " + g(r.netta));
+      h += kv(t("si_reg"), "− " + g(r.reg.amount));
+      h += kv(t("si_com_l", { p: fmt(bp / 100, 2) + ps }), "− " + g(r.com));
+      if (r.wedge.a) h += kv(t("si_wedge"), "+ " + g(r.wedge.a));
+      if (r.ti) h += kv(t("si_ti"), "+ " + g(r.ti));
+      h += kv(t("si_net_l"), g(r.net), "total");
+      h += kv(t("si_month_l", { n: payments }), g(mp));
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("si_ch_tax"), v: r.netta + r.reg.amount + r.com }, { l: t("si_inps"), v: r.inps.total }]);
+      var row = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+      h += "<h3>" + esc(t("si_irpef_h")) + "</h3><div class='table-wrap'><table class='data' id='si-irpef'><tbody>";
+      h += row(t("si_r_rc"), g(r.rc)) + row(t("si_r_lorda"), g(r.lorda)) + row(t("si_r_d13"), "− " + g(r.d13));
+      if (r.extra) h += row(t("si_r_extra"), "− " + g(r.extra));
+      h += "<tr><th>" + esc(t("si_r_netta")) + "</th><th>" + g(r.netta) + "</th></tr></tbody></table></div>";
+      h += "<h3>" + esc(t("si_inps_h")) + "</h3><div class='table-wrap'><table class='data' id='si-inps'><thead><tr><th>" + esc(t("si_col_concept")) + "</th><th>"
+         + esc(t("si_col_base")) + "</th><th>" + esc(t("si_col_amount")) + "</th></tr></thead><tbody>";
+      h += "<tr><td>" + esc(t("si_l_main")) + "</td><td>" + g(r.inps.base) + "</td><td>" + g(r.inps.main) + "</td></tr>";
+      if (r.inps.extra) h += "<tr><td>" + esc(t("si_l_extra")) + "</td><td>" + g(r.inps.xb) + "</td><td>" + g(r.inps.extra) + "</td></tr>";
+      h += "<tr><th>" + esc(t("si_l_total")) + "</th><td></td><th>" + g(r.inps.total) + "</th></tr></tbody></table></div>";
+      var notes = [];
+      if (r.wedge.a) notes.push(t("si_note_wedge", { p: fmt(r.wedge.p / 10, 1) + ps }));
+      if (r.extra) notes.push(t("si_note_extra"));
+      if (r.ti) notes.push(t("si_note_ti"));
+      if (r.netta === 0) notes.push(t("si_note_zero"));
+      if (r.inps.extra) notes.push(t("si_note_extra1"));
+      if (r.inps.capped) notes.push(t("si_note_cap"));
+      notes.push(t("si_note_reg"));
+      notes.push(t("si_note_years"));
+      notes.push(t("si_note_month"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French paid leave (congés payés)
   // Same rules as the congesfr engine of the CalcPronto AI tools (code du travail art. L3141-3 to L3141-24, law of
   // 22 April 2024). Days in half-days; amounts in cents, the reference pay in fifths of a cent (80 % of a salary),
@@ -4130,6 +4288,12 @@
       bind(["sn-gross", "sn-period", "sn-payments", "sn-contract", "sn-situation", "sn-children", "sn-under3", "sn-whole", "sn-age"], SalaryES.render);
       SalaryES.render();
     }
+    if (page === "salaryit") {
+      var si = CP.prefillSi;
+      if (si) { $("#si-gross").value = si.gross; $("#si-payments").value = si.payments; $("#si-region").value = si.region; }
+      bind(["si-gross", "si-payments", "si-region", "si-com", "si-exempt", "si-after95"], SalaryIT.render);
+      SalaryIT.render();
+    }
     if (page === "conges") {
       var cg = CP.prefillConges;
       if (cg) { $("#cg-salary").value = cg.salary; $("#cg-worked").value = cg.worked; $("#cg-sick").value = cg.sick; $("#cg-at").value = cg.at; $("#cg-leave").value = cg.leave; $("#cg-unit").value = cg.unit; }
@@ -4236,6 +4400,6 @@
     }
   }
 
-  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
