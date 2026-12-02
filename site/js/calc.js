@@ -3261,6 +3261,146 @@
     }
   };
 
+  // ------------------------------------------------------------ French daily allowances (indemnités journalières)
+  // Same rules as the ijfr engine of the CalcPronto AI tools (code de la sécurité sociale art. R323-1, R323-4, R331-5,
+  // R331-5-1; code du travail art. D1226-1 to D1226-5): sick leave = last 3 pays (each within 1.4 Smic) / 91.25 x 50 %;
+  // maternity and paternity = last 3 pays (each within the PMSS) / 91.25 x 0.79, at least 11.12 €; supplementary birth
+  // leave = the maternity allowance x 0.7, then x 0.6; CSG + CRDS = 6.7 %. Integer cents, each amount rounded half up once.
+  var IJ = {
+    MAX_SALARY: 100000000, FIRST: "2026-01-01", LAST: "2027-01-31", CSN_FROM: "2026-07-01", MIN: 1112,
+    SMIC: [["2024-11-01", 1188], ["2026-01-01", 1202], ["2026-06-01", 1231], ["2026-12-01", 1251]],
+    PMSS: { 2025: 392500, 2026: 400500 },
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    iso: function (dt) { return dt.toISOString().slice(0, 10); },
+    ref: function (start) { return IJ.iso(new Date(Date.UTC(+start.slice(0, 4), +start.slice(5, 7) - 1, 0))); },
+    smicOn: function (d) { var v = null; IJ.SMIC.forEach(function (x) { if (d >= x[0]) v = x[1]; }); return v; },
+    smicMonthly: function (h) { return IJ.rdiv(h * 1820, 12); },
+    sickCeiling: function (start) { return IJ.rdiv(14 * IJ.smicMonthly(IJ.smicOn(IJ.ref(start))), 10); },
+    pmss: function (start) { return IJ.PMSS[+IJ.ref(start).slice(0, 4)]; },
+    empDays: function (sen) { return sen < 12 ? 0 : Math.min(90, 30 + 10 * Math.floor((sen - 12) / 60)); },
+    weeks: function (children, births) {
+      if (births >= 3) return [24, 22];
+      if (births === 2) return [12, 22];
+      return children >= 2 ? [8, 18] : [6, 10];
+    },
+    contrib: function (g) { return IJ.rdiv(g * 67, 1000); },
+    addMonths: function (start, k) {
+      var y = +start.slice(0, 4), m = +start.slice(5, 7) - 1 + k, d = +start.slice(8, 10);
+      var yy = y + Math.floor(m / 12), mm = m % 12, last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+      return IJ.iso(new Date(Date.UTC(yy, mm, Math.min(d, last))));
+    },
+    days: function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); },
+    birth: function (sal, start, coef, withMin) {
+      var c = IJ.pmss(start), taken = sal.map(function (s) { return Math.min(s, c); });
+      var tot = taken.reduce(function (a, b) { return a + b; }, 0);
+      var g = IJ.rdiv(tot * 4 * 79 * coef, 365 * 100 * 100), floored = withMin && g < IJ.MIN;
+      return { ceiling: c, taken: taken, base: IJ.rdiv(tot * 4, 365), gross: floored ? IJ.MIN : g, floored: floored,
+               max: IJ.rdiv(3 * c * 4 * 79 * coef, 365 * 100 * 100), capped: sal.some(function (s) { return s > c; }) };
+    },
+    // o: {type ('sick' | 'maternity' | 'paternity' | 'birth_supplement'), sal: [3 salaries in cents], start
+    // ('YYYY-MM-DD'), days, wait (bool), sen (seniority in months), children, births, months}
+    compute: function (o) {
+      if (o.start < IJ.FIRST || o.start > IJ.LAST) return { error: "date" };
+      if (o.type === "birth_supplement" && o.start < IJ.CSN_FROM) return { error: "csn" };
+      var r = { type: o.type }, cur = o.sal[2];
+      if (o.type === "sick") {
+        var c = IJ.sickCeiling(o.start), taken = o.sal.map(function (s) { return Math.min(s, c); });
+        var tot = taken.reduce(function (a, b) { return a + b; }, 0), g = IJ.rdiv(tot * 2, 365), k = IJ.contrib(g);
+        var wait = o.wait ? 3 : 0, paid = Math.max(0, o.days - wait);
+        r.ceiling = c; r.taken = taken; r.capped = o.sal.some(function (s) { return s > c; });
+        r.base = IJ.rdiv(tot * 4, 365); r.gross = g; r.contrib = k; r.net = g - k; r.max = IJ.rdiv(3 * c * 2, 365);
+        r.wait = wait; r.paid = paid; r.totGross = g * paid; r.totContrib = k * paid; r.totNet = (g - k) * paid;
+        var d = IJ.empDays(o.sen), g90 = IJ.rdiv(cur * 108, 3650), g66 = IJ.rdiv(cur * 8, 365);
+        var c90 = Math.max(0, g90 - g), c66 = Math.max(0, g66 - g);
+        var d90 = Math.min(Math.max(0, o.days - 7), d), d66 = Math.min(Math.max(0, o.days - 7 - d), d);
+        r.emp = { d: d, g90: g90, g66: g66, c90: c90, c66: c66, d90: d90, d66: d66, total: c90 * d90 + c66 * d66 };
+        r.salaryDays = IJ.rdiv(cur * 12 * o.days, 365);
+        r.received = r.totGross + r.emp.total;
+        r.loss = Math.max(0, r.salaryDays - r.received);
+        return r;
+      }
+      if (o.type === "birth_supplement") {
+        var periods = [], from = o.start, tg = 0, tn = 0;
+        for (var i = 0; i < o.months; i++) {
+          var to = IJ.addMonths(o.start, i + 1), n = IJ.days(from, to), b = IJ.birth(o.sal, o.start, [70, 60][i], false);
+          var kk = IJ.contrib(b.gross);
+          periods.push({ from: from, days: n, gross: b.gross, contrib: kk, net: b.gross - kk, totGross: b.gross * n,
+                         totNet: (b.gross - kk) * n, max: b.max });
+          tg += b.gross * n; tn += (b.gross - kk) * n; from = to;
+        }
+        var b1 = IJ.birth(o.sal, o.start, 70, false);
+        r.ceiling = b1.ceiling; r.taken = b1.taken; r.capped = b1.capped; r.base = b1.base; r.periods = periods;
+        r.gross = periods[0].gross; r.totGross = tg; r.totNet = tn; r.totContrib = tg - tn;
+        r.days = periods.reduce(function (a, p) { return a + p.days; }, 0);
+        return r;
+      }
+      var a = IJ.birth(o.sal, o.start, 100, true), kc = IJ.contrib(a.gross), ndays, w = null;
+      if (o.type === "maternity") { w = IJ.weeks(o.children, o.births); ndays = 7 * (w[0] + w[1]); }
+      else ndays = o.births >= 2 ? 32 : 25;
+      r.ceiling = a.ceiling; r.taken = a.taken; r.capped = a.capped; r.base = a.base; r.gross = a.gross; r.contrib = kc;
+      r.net = a.gross - kc; r.max = a.max; r.floored = a.floored; r.days = ndays; r.weeks = w;
+      r.totGross = a.gross * ndays; r.totContrib = kc * ndays; r.totNet = (a.gross - kc) * ndays;
+      return r;
+    },
+    render: function () {
+      var out = $("#result"), type = $("#ij-type").value;
+      $all(".ij-f").forEach(function (el) { el.hidden = el.getAttribute("data-show").split(" ").indexOf(type) < 0; });
+      var salary = num($("#ij-salary").value), days = num($("#ij-days").value);
+      if (!isFinite(salary) || salary <= 0 || (type === "sick" && !isFinite(days))) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      var cents = Math.round(salary * 100);
+      if (cents > IJ.MAX_SALARY || (type === "sick" && (days < 1 || days > 360 || days !== Math.floor(days)))) {
+        out.innerHTML = "<p class='hint'>" + esc(t("ij_max")) + "</p>"; return;
+      }
+      var start = $("#ij-start").value + "-01";
+      var r = IJ.compute({ type: type, sal: [cents, cents, cents], start: start, days: days, wait: $("#ij-wait").value === "yes",
+                           sen: 12 * +$("#ij-seniority").value, children: +$("#ij-children").value, births: +$("#ij-births").value,
+                           months: +$("#ij-months").value });
+      if (r.error === "csn") { out.innerHTML = "<p class='hint'>" + esc(t("ij_err_csn")) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("ij_big") + "</span><strong>" + e(r.gross) + "</strong></div>", notes = [];
+      if (type === "maternity") h += kv(t("ij_duration"), esc(t("ij_weeks_val", { w: r.weeks[0] + r.weeks[1], d: r.days })));
+      if (type === "paternity") h += kv(t("ij_duration"), esc(t("ij_days_val", { d: r.days })));
+      h += kv(t("ij_taken"), r.capped ? esc(t("ij_capped", { s: e(r.ceiling) })) : e(r.taken[2]));
+      h += kv(t("ij_base"), e(r.base));
+      if (type === "birth_supplement") {
+        r.periods.forEach(function (p, i) { h += kv(t(i ? "ij_month2" : "ij_month1", { d: p.days }), esc(t("ij_per_day", { a: e(p.gross) }))); });
+        h += kv(t("ij_net") + " (1)", e(r.periods[0].net));
+        if (r.periods.length > 1) h += kv(t("ij_net") + " (2)", e(r.periods[1].net));
+      } else {
+        h += kv(t("ij_gross"), e(r.gross)) + kv(t("ij_csg"), e(r.contrib)) + kv(t("ij_net"), e(r.net));
+      }
+      if (type === "sick") h += kv(t("ij_wait_days"), String(r.wait)) + kv(t("ij_paid_days"), String(r.paid));
+      h += kv(t("ij_total_gross"), e(r.totGross)) + kv(t("ij_total_net"), e(r.totNet), "total");
+      if (type === "sick") {
+        if (r.emp.d) {
+          h += kv(t("ij_emp_90", { d: r.emp.d90 }), e(r.emp.c90 * r.emp.d90));
+          if (r.emp.d66) h += kv(t("ij_emp_66", { d: r.emp.d66 }), e(r.emp.c66 * r.emp.d66));
+          h += kv(t("ij_emp_total"), e(r.emp.total)) + kv(t("ij_received"), e(r.received));
+        }
+        h += kv(t("ij_salary_days"), e(r.salaryDays)) + kv(t("ij_loss"), e(r.loss));
+        h += chart([{ l: t("ij_ch_net"), v: r.totNet }, { l: t("ij_ch_csg"), v: r.totContrib }, { l: t("ij_ch_emp"), v: r.emp.total }, { l: t("ij_ch_loss"), v: r.loss }]);
+        notes.push(t(r.wait ? "ij_note_wait" : "ij_note_nowait"));
+        if (r.capped) notes.push(t("ij_note_cap_sick", { c: e(r.ceiling), m: e(r.max) }));
+        if (start < "2027-01-01") { var nc = IJ.sickCeiling("2027-01-01"); notes.push(t("ij_note_next", { c: e(nc), m: e(IJ.rdiv(3 * nc * 2, 365)) })); }
+        notes.push(r.emp.d ? t("ij_note_emp", { d: r.emp.d }) : t("ij_note_emp_none"));
+        notes.push(t("ij_note_cond"));
+      } else {
+        h += chart([{ l: t("ij_ch_net"), v: r.totNet }, { l: t("ij_ch_csg"), v: r.totContrib }]);
+        if (type === "maternity") notes.push(t("ij_note_mat", { pre: r.weeks[0], post: r.weeks[1] }));
+        if (type === "paternity") notes.push(t("ij_note_pat", { d: r.days }));
+        if (type === "birth_supplement") notes.push(t("ij_note_csn"));
+        if (r.capped) notes.push(t("ij_note_cap_birth", { c: e(r.ceiling), m: e(type === "birth_supplement" ? r.periods[0].max : r.max) }));
+        if (r.floored) notes.push(t("ij_note_min", { m: e(IJ.MIN) }));
+      }
+      notes.push(t("ij_note_round"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French end of a CDD or a temp mission (prime de précarité)
   // Same rules as the fincddfr engine of the CalcPronto AI tools (code du travail art. L1243-8 to L1243-10, L1242-16,
   // L1251-32, L1251-33): precarity indemnity = total gross pay x rate; compensatory paid leave indemnity = (pay +
@@ -5036,6 +5176,12 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "ij") {
+      var ijp = CP.prefillIJ;
+      if (ijp) Object.keys(ijp).forEach(function (k) { var el = document.getElementById("ij-" + k); if (el) el.value = ijp[k]; });
+      bind(["ij-type", "ij-salary", "ij-start", "ij-days", "ij-wait", "ij-seniority", "ij-children", "ij-births", "ij-months"], IJ.render);
+      IJ.render();
+    }
     if (page === "fincdd") {
       var fcp = CP.prefillFinCdd;
       if (fcp) Object.keys(fcp).forEach(function (k) { var el = document.getElementById("fc-" + k); if (el) el.value = fcp[k]; });
@@ -5149,6 +5295,6 @@
     }
   }
 
-  window.CalcPronto = { FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
