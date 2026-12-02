@@ -3261,6 +3261,179 @@
     }
   };
 
+  // ------------------------------------------------------------ French overtime pay (heures supplémentaires)
+  // Same rules as the overtimefr engine of the CalcPronto AI tools: pay of the hours in integer cents (hours in
+  // hundredths, premiums in hundredths of a percent, products in BigInt), contributions by Salary.compute, reduction
+  // of 11,31 % of the overtime pay (above the ceiling: average pension rate of the whole pay rounded to 0,01 %, at most
+  // 11,31 %) imputed on the basic old-age contributions, income tax exemption up to 7 500 € over 12 identical months.
+  var Overtime = {
+    H35: 15167, CAP: 750000, RMAX: 1131, PMSS: 400500, SMIC: 1251, MAXM: 5633,
+    OLD: ["vieillesse_plafonnee", "vieillesse_deplafonnee", "agirc_arrco_t1", "ceg_t1", "agirc_arrco_t2", "ceg_t2", "cet"],
+    BASIC: ["vieillesse_plafonnee", "vieillesse_deplafonnee"],
+    rd: function (n, d) { return Number((2n * BigInt(n) + BigInt(d)) / (2n * BigInt(d))); },
+    slip: function (g, cadre, am) {
+      var s = Salary.compute(g, cadre, am, 10000, null, 0, 0), O = Overtime, r = { lines: s.lines, total: s.social, ded: 0, csg: 0, old: 0, basic: 0 };
+      s.lines.forEach(function (l) {
+        if (l.ded && l.code !== "csg_deductible") r.ded += l.amount;
+        if (l.code === "csg_deductible") r.csg += l.amount;
+        if (O.OLD.indexOf(l.code) >= 0) r.old += l.amount;
+        if (O.BASIC.indexOf(l.code) >= 0) r.basic += l.amount;
+      });
+      return r;
+    },
+    wh: function (taxable, pas) {
+      var rate = pas === null ? Salary.neutral(taxable) : pas;
+      return { rate: rate, amount: taxable > 0 ? Salary.pct(taxable, rate) : 0 };
+    },
+    // o: {salary (cents) | hourly (1/10 000 €), includes, weekly (hundredths of an hour) | h1, h2 (hundredths a month),
+    //     m1, m2 (hundredths of a percent), tier (hundredths of an hour), cadre, hc, pas (thousandths of a percent or
+    //     null), am, weeks, quota}
+    compute: function (o) {
+      var O = Overtime, h1, h2, w1 = null, w2 = null, otWeek = null;
+      if (o.weekly !== null) {
+        if (o.weekly <= 3500 || o.weekly > 4800) return { error: "week" };
+        otWeek = o.weekly - 3500; w1 = Math.min(otWeek, o.tier); w2 = otWeek - w1;
+        h1 = O.rd(w1 * 52, 12); h2 = O.rd(w2 * 52, 12);
+      } else {
+        h1 = o.h1 || 0; h2 = o.h2 || 0;
+        if (h1 + h2 <= 0 || h1 + h2 > O.MAXM) return { error: "month" };
+      }
+      var f1 = 10000 + o.m1, f2 = 10000 + o.m2, base, p1, p2, hourly;   // hourly: € an hour (display only)
+      if (o.hourly !== null) {
+        base = O.rd(o.hourly * O.H35, 10000); p1 = O.rd(BigInt(o.hourly) * BigInt(h1 * f1), 100000000); p2 = O.rd(BigInt(o.hourly) * BigInt(h2 * f2), 100000000);
+        hourly = o.hourly / 10000;
+      } else if (o.includes) {
+        var den = O.H35 * 10000 + h1 * f1 + h2 * f2;
+        p1 = O.rd(BigInt(o.salary) * BigInt(h1 * f1), den); p2 = O.rd(BigInt(o.salary) * BigInt(h2 * f2), den);
+        base = o.salary - p1 - p2; hourly = o.salary * 10000 / den;
+      } else {
+        base = o.salary; p1 = O.rd(BigInt(o.salary) * BigInt(h1 * f1), O.H35 * 10000); p2 = O.rd(BigInt(o.salary) * BigInt(h2 * f2), O.H35 * 10000);
+        hourly = o.salary / O.H35;
+      }
+      if (base <= 0) return { error: "low" };
+      var ot = p1 + p2, g = base + ot, tot = O.slip(g, o.cadre, o.am), bas = O.slip(base, o.cadre, o.am);
+      var rate = g <= O.PMSS ? O.RMAX : Math.min(O.RMAX, O.rd(tot.old * 10000, g));
+      var full = O.rd(ot * rate, 10000), red = Math.min(full, tot.basic), contrib = tot.total - red, before = g - contrib;
+      var otNet = ot - Math.max(0, tot.ded - bas.ded - red), csgOt = Math.max(0, tot.csg - bas.csg);
+      if (otNet < 0) otNet = 0;
+      var plainTaxable = g - tot.ded + red - tot.csg, used = 0, months = [];
+      for (var k = 0; k < 12; k++) {
+        var ex = Math.min(otNet, Math.max(0, O.CAP - used)); used += ex;
+        var tx = plainTaxable - ex + (otNet ? O.rd(csgOt * ex, otNet) : 0), w = O.wh(tx, o.pas);
+        months.push({ exempt: ex, taxable: tx, rate: w.rate, withheld: w.amount, paid: before - w.amount });
+      }
+      var m = months[0], capMonth = null;
+      for (k = 0; k < 12; k++) { if (months[k].exempt < otNet) { capMonth = k + 1; break; } }
+      var bBefore = base - bas.total, bTax = base - bas.ded - bas.csg, bw = O.wh(bTax, o.pas);
+      var pBefore = g - tot.total, pTax = g - tot.ded - tot.csg, pw = O.wh(pTax, o.pas);
+      var yearPaid = 0, yearEx = 0;
+      months.forEach(function (x) { yearPaid += x.paid; yearEx += x.exempt; });
+      var hours = h1 + h2, perHour = o.hc < 20 ? 150 : 50, quota = null;
+      if (otWeek !== null) {
+        var yh = otWeek * o.weeks, beyond = Math.max(0, yh - o.quota * 100), rp = o.hc <= 20 ? 50 : 100;
+        quota = { yearHours: yh, beyond: beyond, restPct: rp, rest: O.rd(beyond * rp, 100) };
+      }
+      return {
+        h1: h1, h2: h2, w1: w1, w2: w2, otWeek: otWeek, hours: hours, hourly: hourly, base: base, p1: p1, p2: p2, ot: ot, gross: g,
+        lines: tot.lines, contribBefore: tot.total, pension: tot.old, rate: rate, redFull: full, red: red, carried: full - red,
+        contrib: contrib, before: before, otNet: otNet, exempt: m.exempt, csgReclass: otNet ? O.rd(csgOt * m.exempt, otNet) : 0,
+        taxable: m.taxable, whRate: m.rate, withheld: m.withheld, paid: m.paid,
+        baseContrib: bas.total, baseBefore: bBefore, baseTaxable: bTax, baseRate: bw.rate, baseWithheld: bw.amount, basePaid: bBefore - bw.amount,
+        plainBefore: pBefore, plainTaxable: pTax, plainRate: pw.rate, plainWithheld: pw.amount, plainPaid: pBefore - pw.amount,
+        gainBefore: before - bBefore, gain: m.paid - (bBefore - bw.amount), relief: m.paid - (pBefore - pw.amount),
+        perHourGain: (m.paid < bBefore - bw.amount ? -1 : 1) * O.rd(Math.abs(m.paid - (bBefore - bw.amount)) * 100, hours),
+        yearExempt: yearEx, yearPaid: yearPaid, yearGain: yearPaid - 12 * (bBefore - bw.amount), yearRelief: yearPaid - 12 * (pBefore - pw.amount),
+        capMonth: capMonth, dedPerHour: perHour, deduction: O.rd(hours * perHour, 100), quota: quota
+      };
+    },
+    // form value: null when empty, NaN when invalid, else the number
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) ? v : NaN;
+    },
+    scaled: function (v, places, lo, hi) {   // integer in 10^-places, or NaN when out of range or too many decimals
+      if (v === null || isNaN(v) || v < lo || v > hi) return NaN;
+      var f = Math.pow(10, places), x = Math.round(v * f);
+      return Math.abs(v * f - x) > 1e-6 ? NaN : x;
+    },
+    toggle: function () {
+      var kind = $("#ot-kind").value, week = $("#ot-mode").value === "week";
+      $("#ot-amount-label").textContent = t(kind === "hourly" ? "ot_amount_hourly" : (kind === "includes" ? "ot_amount_includes" : "ot_amount_monthly"));
+      $("#ot-week-box").hidden = !week; $("#ot-month-box").hidden = week;
+    },
+    render: function () {
+      var O = Overtime, out = $("#result");
+      O.toggle();
+      var kind = $("#ot-kind").value, week = $("#ot-mode").value === "week", S = O.scaled;
+      var amount = O.opt("ot-amount"), hc = O.opt("ot-hc");
+      var o = { salary: null, hourly: null, includes: kind === "includes", weekly: null, h1: null, h2: null,
+                cadre: $("#ot-status").value === "cadre", am: $("#ot-am").checked };
+      if (amount === null || isNaN(amount)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (kind === "hourly") o.hourly = S(amount, 4, 1, 1000); else o.salary = S(amount, 2, 100, 100000);
+      var r1 = O.opt("ot-r1"), r2 = O.opt("ot-r2"), tier = O.opt("ot-tier"), pas = O.opt("ot-pas"), weeks = O.opt("ot-weeks"), quota = O.opt("ot-quota");
+      o.m1 = S(r1 === null ? 25 : r1, 2, 10, 100); o.m2 = S(r2 === null ? 50 : r2, 2, 10, 200);
+      o.tier = S(tier === null ? 8 : tier, 2, 0, 13); o.pas = pas === null ? null : S(pas, 3, 0, 43);
+      o.hc = hc === null ? 10 : hc; o.weeks = weeks === null ? 47 : weeks; o.quota = quota === null ? 220 : quota;
+      var bad = [o.salary, o.hourly, o.m1, o.m2, o.tier, o.pas].some(function (x) { return x !== null && isNaN(x); })
+                || !(o.hc >= 1 && o.hc <= 1000000 && o.hc === Math.floor(o.hc)) || !(o.weeks >= 1 && o.weeks <= 52 && o.weeks === Math.floor(o.weeks))
+                || !(o.quota >= 0 && o.quota <= 2000 && o.quota === Math.floor(o.quota));
+      if (bad) { out.innerHTML = "<p class='hint'>" + esc(t("ot_err_range")) + "</p>"; return; }
+      if (week) {
+        var wk = O.opt("ot-weekly");
+        if (wk === null || isNaN(wk)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+        o.weekly = S(wk, 2, 35.01, 48);
+        if (isNaN(o.weekly)) { out.innerHTML = "<p class='hint'>" + esc(t("ot_err_week")) + "</p>"; return; }
+      } else {
+        var a = O.opt("ot-h1"), b = O.opt("ot-h2");
+        o.h1 = a === null ? 0 : S(a, 2, 0, 56.33); o.h2 = b === null ? 0 : S(b, 2, 0, 56.33);
+        if (isNaN(o.h1) || isNaN(o.h2)) { out.innerHTML = "<p class='hint'>" + esc(t("ot_err_month")) + "</p>"; return; }
+      }
+      var r = O.compute(o);
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("ot_err_" + r.error)) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); }, hh = function (x) { return t("ot_h", { h: fmt(x / 100, x % 100 ? 2 : 0) }); };
+      var pc = function (x) { return fmt(x / 100, x % 100 ? 2 : 0) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("ot_big") + "</span><strong>" + (r.gain < 0 ? "−\u00a0" + e(-r.gain) : "+\u00a0" + e(r.gain)) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ot_big_sub", { b: e(r.gainBefore), hp: e(r.perHourGain) })) + "</p>";
+      var split = (r.h1 ? hh(r.h1) + " × " + pc(o.m1) : "") + (r.h1 && r.h2 ? " + " : "") + (r.h2 ? hh(r.h2) + " × " + pc(o.m2) : "");
+      h += kv(t("ot_hours"), esc(r.h1 && r.h2 ? hh(r.hours) + " (" + split + ")" : split));
+      h += kv(t("ot_rate"), esc(money(r.hourly, "EUR")));
+      h += kv(t("ot_pay"), e(r.ot));
+      h += kv(t("ot_gross"), e(r.gross));
+      h += kv(t("ot_contrib"), "−\u00a0" + e(r.contribBefore));
+      h += kv(t("ot_reduction", { r: pc(r.rate) }), "+\u00a0" + e(r.red));
+      h += kv(t("ot_before"), e(r.before), "total");
+      h += kv(t("ot_exempt"), e(r.exempt));
+      h += kv(t("ot_taxable"), e(r.taxable));
+      h += kv(t("ot_withheld", { rate: fmt(r.whRate / 1000, r.whRate % 1000 ? (r.whRate % 100 ? 2 : 1) : 0), kind: t(o.pas === null ? "sal_kind_neutral" : "sal_kind_personal") }), "−\u00a0" + e(r.withheld));
+      h += kv(t("ot_paid"), e(r.paid), "total");
+      h += kv(t("ot_paid_without"), e(r.basePaid));
+      h += kv(t("ot_relief"), e(r.relief));
+      h += chart([{ l: t("ot_ch_gain"), v: r.gain }, { l: t("ch_contrib"), v: r.contrib - r.baseContrib }, { l: t("ch_tax"), v: r.withheld - r.baseWithheld }]);
+      h += "<h3>" + esc(t("ot_year_h")) + "</h3>";
+      h += kv(t("ot_year_gain"), e(r.yearGain));
+      h += kv(t("ot_year_exempt"), e(r.yearExempt) + (r.capMonth ? " " + esc(t("ot_cap_month", { m: r.capMonth })) : ""));
+      h += kv(t("ot_year_relief"), e(r.yearRelief));
+      if (r.quota) h += kv(t("ot_quota_line", { q: o.quota }), esc(hh(r.quota.yearHours) + (r.quota.beyond ? " · " + t("ot_rest", { h: hh(r.quota.rest) }) : "")));
+      h += kv(t("ot_deduction", { d: e(r.dedPerHour) }), e(r.deduction));
+      var notes = [];
+      if (r.otWeek !== null) notes.push(t("ot_note_week", { w: hh(r.otWeek), m: hh(r.hours) }));
+      if (r.otWeek !== null && o.weekly > 4400) notes.push(t("ot_note_44"));
+      if (o.m1 < 2500 || o.m2 < 5000 || (r.otWeek !== null && o.tier !== 800)) notes.push(t("ot_note_agreement"));
+      if (Math.round(r.hourly * 100) < O.SMIC) notes.push(t("ot_note_smic"));
+      if (r.gross > O.PMSS) notes.push(t("ot_note_ceiling"));
+      if (r.carried) notes.push(t("ot_note_carried", { a: e(r.carried) }));
+      if (r.capMonth) notes.push(t("ot_note_cap", { m: r.capMonth }));
+      if (o.includes) notes.push(t("ot_note_includes"));
+      notes.push(t("ot_note_csg"));
+      notes.push(t("ot_note_rfr"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Compound interest and French savings tax
   // Same rules as the savingsfr engine of the CalcPronto AI tools. Payments on the 1st of each month; interest of
   // rate/12 a month capitalised yearly ("annual") or monthly, or the fortnight rule of the regulated livrets (R221-4);
@@ -4752,6 +4925,13 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "overtime") {
+      var otp = CP.prefillOvertime;
+      if (otp) Object.keys(otp).forEach(function (k) { var el = document.getElementById("ot-" + k); if (el) el.value = otp[k]; });
+      bind(["ot-kind", "ot-amount", "ot-mode", "ot-weekly", "ot-h1", "ot-h2", "ot-status", "ot-hc", "ot-r1", "ot-r2", "ot-tier",
+            "ot-pas", "ot-am", "ot-weeks", "ot-quota"], Overtime.render);
+      Overtime.render();
+    }
     if (page === "savings") {
       var epf = CP.prefillSavings;
       if (epf) { $("#ep-initial").value = epf.initial; $("#ep-monthly").value = epf.monthly; $("#ep-rate").value = epf.rate; $("#ep-years").value = epf.years; $("#ep-env").value = epf.env; }
@@ -4852,6 +5032,6 @@
     }
   }
 
-  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
