@@ -2440,6 +2440,139 @@
     }
   };
 
+  // ------------------------------------------------------------ Spanish net pay 2026 (sueldo bruto a neto)
+  // Same rules as the salaryes engine of the CalcPronto AI tools: the employee's Social Security on annual gross / 12
+  // (rounded to the cent, at most 5,101.20 EUR; each line rounded half up to the cent; solidarity above the cap) and the
+  // IRPF withholding of the AEAT general procedure 2026, in integers: cents, and hundredths of a cent (u) for the scale,
+  // the quota and the 43 % limit; the rate in hundredths of a percent, truncated (TRUNCAR).
+  var SalaryES = {
+    MIN: 1709280, MAX: 1000000000, BASE_MAX: 510120, BASE_MIN: 142440,
+    CC: 470, UNEMP: { indefinido: 155, temporal: 160 }, FP: 10, MEI: 15,
+    SOL: [[561132, 19], [765180, 21], [null, 24]],
+    OTHER: 200000, RED_MAX: 730200, T1: 1485200, T2: 1767352, T3: 1974750, RED_MID: 236434,
+    HIJOS: 60000, MINP: 555000, M65: 115000, M75: 140000, MCHILD: [240000, 270000, 400000, 450000], M3: 280000,
+    SCALE: [[1245000, 19], [2020000, 24], [3520000, 30], [6000000, 37], [30000000, 45], [null, 47]],
+    THR: { 1: [null, 1764400, 1869400], 2: [1719700, 1813000, 1926200], 3: [1587600, 1634200, 1686700] },
+    LIM: 3520000,
+    rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    scale: function (base) {   // cents -> hundredths of a cent
+      var S = SalaryES.SCALE, total = 0, lower = 0;
+      for (var i = 0; i < S.length; i++) {
+        var up = S[i][0], part = (up === null ? base : Math.min(base, up)) - lower;
+        if (part <= 0) break;
+        total += part * S[i][1];
+        if (up === null || base <= up) break;
+        lower = up;
+      }
+      return total;
+    },
+    red20: function (rnt) {
+      var E = SalaryES;
+      if (rnt <= E.T1) return E.RED_MAX;
+      if (rnt <= E.T2) return E.rhu(E.RED_MAX * 100 - 175 * (rnt - E.T1), 100);
+      if (rnt < E.T3) return E.rhu(E.RED_MID * 100 - 114 * (rnt - E.T2), 100);
+      return 0;
+    },
+    minimum: function (age, children, under3, whole) {
+      var E = SalaryES, personal = E.MINP + (age >= 65 ? E.M65 : 0) + (age >= 75 ? E.M75 : 0), sum = 0, d = whole ? 1 : 2;
+      for (var i = 0; i < children; i++) sum += E.MCHILD[Math.min(i, 3)];
+      var gen = E.rhu(sum, d), u3 = E.rhu(E.M3 * under3, d);
+      return { personal: personal, desc: gen + u3, total: personal + gen + u3 };
+    },
+    ss: function (gross, contract) {
+      var E = SalaryES, pay = E.rhu(gross, 12), base = Math.min(Math.max(pay, E.BASE_MIN), E.BASE_MAX);
+      var lines = [["contingencias_comunes", E.CC], ["desempleo", E.UNEMP[contract]], ["formacion_profesional", E.FP], ["mei", E.MEI]]
+        .map(function (l) { return { k: l[0], bp: l[1], base: base, m: E.rhu(base * l[1], 10000) }; });
+      var lower = E.BASE_MAX;
+      for (var i = 0; i < E.SOL.length; i++) {
+        var up = E.SOL[i][0], part = Math.max(0, (up === null ? pay : Math.min(pay, up)) - lower);
+        if (part > 0) lines.push({ k: "solidaridad", bp: E.SOL[i][1], base: part, m: E.rhu(part * E.SOL[i][1], 10000) });
+        if (up === null || pay <= up) break;
+        lower = up;
+      }
+      var m = lines.reduce(function (s, l) { return s + l.m; }, 0);
+      return { pay: pay, base: base, lines: lines, m: m, y: 12 * m };
+    },
+    // o: {gross (cents a year), contract, situation (1 to 3), children, under3, whole (bool), age}
+    compute: function (o) {
+      var E = SalaryES;
+      if (!(o.gross >= E.MIN)) return { error: "min" };
+      if (o.gross > E.MAX) return { error: "max" };
+      if (o.situation === 1 && o.children < 1) return { error: "s1" };
+      if (o.under3 > o.children) return { error: "u3" };
+      var ss = E.ss(o.gross, o.contract), whole = o.situation === 1 || !!o.whole;
+      var thr = E.THR[o.situation][Math.min(o.children, 2)];
+      var rnt = Math.max(0, o.gross - ss.y), other = Math.min(E.OTHER, rnt), red = E.red20(rnt);
+      var rntredu = Math.max(0, rnt - other - red), redu = o.children > 2 ? E.HIJOS : 0;
+      var base = rntredu > redu ? rntredu - redu : 0;
+      var mn = E.minimum(o.age, o.children, o.under3, whole);
+      var c1 = E.scale(base), c2 = E.scale(mn.total), cuota = c1 > c2 ? c1 - c2 : 0;
+      var exempt = o.gross <= thr, limit = null, limited = false, tipo = 0, importe = 0;
+      if (exempt) cuota = 0;
+      else {
+        if (o.gross <= E.LIM) { limit = (o.gross - thr) * 43; if (cuota > limit) { cuota = limit; limited = true; } }
+        tipo = Math.floor(cuota * 100 / o.gross);
+        importe = E.rhu(o.gross * tipo, 10000);
+      }
+      var net = o.gross - ss.y - importe;
+      return { gross: o.gross, contract: o.contract, children: o.children, ss: ss, whole: whole, thr: thr, rnt: rnt, other: other,
+               red20: red, redu: redu, base: base, min: mn, c1: c1, c2: c2, cuota: cuota, exempt: exempt, limit: limit,
+               limited: limited, tipo: tipo, importe: importe, net: net, m12: E.rhu(net, 12),
+               m14: E.rhu(o.gross - importe - 14 * ss.m, 14), x14: E.rhu(o.gross - importe, 14), share10: E.rhu(net * 1000, o.gross) };
+    },
+    render: function () {
+      var E = SalaryES, out = $("#result");
+      var gross = val("sn-gross");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("sn_err_min")) + "</p>"; return; }
+      var period = $("#sn-period").value, payments = Number($("#sn-payments").value);
+      var r = E.compute({ gross: period === "month" ? cents * payments : cents, contract: $("#sn-contract").value,
+                          situation: Number($("#sn-situation").value), children: Number($("#sn-children").value),
+                          under3: Number($("#sn-under3").value), whole: $("#sn-whole").checked, age: Number($("#sn-age").value) });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("sn_err_" + r.error)) + "</p>"; return; }
+      var EUR = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
+      var g = function (c) { return EUR.format(c / 100); };
+      var ps = CP.lang === "en" ? "%" : " %";
+      var pc = function (h) { return fmt(h / 100, 2) + ps; };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var monthly = period === "month";
+      var h = "<div class='big'><span>" + t(monthly ? "sn_big_month" : "sn_big_year") + "</span><strong>" + g(monthly ? (payments === 12 ? r.m12 : r.m14) : r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("sn_share", { p: fmt(r.share10 / 10, 1) })) + "</p>";
+      h += "<p class='small'>" + esc(t("sn_line", { m12: g(r.m12), m14: g(r.m14), x: g(r.x14) })) + "</p>";
+      h += kv(t("sn_gross_l"), g(r.gross));
+      h += kv(t("sn_ss"), "− " + g(r.ss.y));
+      h += kv(t("sn_irpf", { r: pc(r.tipo) }), "− " + g(r.importe));
+      h += kv(t("sn_total"), "− " + g(r.ss.y + r.importe));
+      h += kv(t("sn_net_l"), g(r.net), "total");
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("sn_ch_irpf"), v: r.importe }, { l: t("sn_ss"), v: r.ss.y }]);
+      h += "<h3>" + esc(t("sn_ss_h")) + "</h3><div class='table-wrap'><table class='data' id='sn-ss'><thead><tr><th>" + esc(t("sn_col_concept")) + "</th><th>"
+         + esc(t("sn_col_rate")) + "</th><th>" + esc(t("sn_col_month")) + "</th><th>" + esc(t("sn_col_year")) + "</th></tr></thead><tbody>";
+      r.ss.lines.forEach(function (l) { h += "<tr><td>" + esc(t("sn_l_" + l.k)) + "</td><td>" + pc(l.bp) + "</td><td>" + g(l.m) + "</td><td>" + g(12 * l.m) + "</td></tr>"; });
+      h += "<tr><th>" + esc(t("sn_l_total")) + "</th><td></td><th>" + g(r.ss.m) + "</th><th>" + g(r.ss.y) + "</th></tr></tbody></table></div>";
+      var row = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+      h += "<h3>" + esc(t("sn_irpf_h")) + "</h3><div class='table-wrap'><table class='data' id='sn-irpf'><tbody>";
+      h += row(t("sn_r_retrib"), g(r.gross)) + row(t("sn_r_cot"), "− " + g(r.ss.y)) + row(t("sn_r_other"), "− " + g(r.other)) + row(t("sn_r_red20"), "− " + g(r.red20));
+      if (r.redu) h += row(t("sn_r_hijos"), "− " + g(r.redu));
+      h += row(t("sn_r_base"), g(r.base)) + row(t("sn_r_min"), g(r.min.total));
+      h += row(t("sn_r_c1"), g(E.rhu(r.c1, 100))) + row(t("sn_r_c2"), "− " + g(E.rhu(r.c2, 100)));
+      if (r.limited) h += row(t("sn_r_limit"), g(E.rhu(r.limit, 100)));
+      h += row(t("sn_r_cuota"), g(E.rhu(r.cuota, 100))) + row(t("sn_r_tipo"), pc(r.tipo));
+      h += "<tr><th>" + esc(t("sn_r_importe")) + "</th><th>" + g(r.importe) + "</th></tr></tbody></table></div>";
+      var notes = [];
+      if (r.exempt) notes.push(t("sn_note_exempt", { t: g(r.thr) }));
+      else if (r.limited) notes.push(t("sn_note_limit", { t: g(r.thr) }));
+      if (r.ss.pay > E.BASE_MAX) notes.push(t("sn_note_max"));
+      if (r.contract === "temporal") notes.push(t("sn_note_temp"));
+      if (r.children && !r.whole) notes.push(t("sn_note_half"));
+      if (r.redu) notes.push(t("sn_note_hijos"));
+      if (payments === 14) notes.push(t("sn_note_14"));
+      notes.push(t("sn_note_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French paid leave (congés payés)
   // Same rules as the congesfr engine of the CalcPronto AI tools (code du travail art. L3141-3 to L3141-24, law of
   // 22 April 2024). Days in half-days; amounts in cents, the reference pay in fifths of a cent (80 % of a salary),
@@ -3991,6 +4124,12 @@
       bind(["uk-gross", "uk-period", "uk-region", "uk-plan_1", "uk-plan_2", "uk-plan_4", "uk-plan_5", "uk-postgraduate", "uk-pension", "uk-method", "uk-spa"], SalaryUK.render);
       SalaryUK.render();
     }
+    if (page === "salaryes") {
+      var sn = CP.prefillSn;
+      if (sn) { $("#sn-gross").value = sn.gross; $("#sn-period").value = sn.period; $("#sn-payments").value = sn.payments; }
+      bind(["sn-gross", "sn-period", "sn-payments", "sn-contract", "sn-situation", "sn-children", "sn-under3", "sn-whole", "sn-age"], SalaryES.render);
+      SalaryES.render();
+    }
     if (page === "conges") {
       var cg = CP.prefillConges;
       if (cg) { $("#cg-salary").value = cg.salary; $("#cg-worked").value = cg.worked; $("#cg-sick").value = cg.sick; $("#cg-at").value = cg.at; $("#cg-leave").value = cg.leave; $("#cg-unit").value = cg.unit; }
@@ -4097,6 +4236,6 @@
     }
   }
 
-  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
