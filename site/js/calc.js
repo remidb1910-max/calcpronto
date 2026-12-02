@@ -2731,6 +2731,144 @@
     }
   };
 
+  // ------------------------------------------------------------ Belgian net pay (rules in force on 1 December 2026)
+  // Same rules as the salarybe engine of the CalcPronto AI tools: ONSS 13.07 % (108 % for a blue-collar worker),
+  // employment bonus from 1 September 2026 (volets A and B, cut to the contribution on B first), withholding tax by the
+  // key formula of annex III of the AR/CIR 92 for pay from 1 November 2026 (every amount rounded to the cent at each
+  // step), fiscal employment bonus (33.14 % of A, 63 % of B), special social security contribution. Integers: cents.
+  var SalaryBE = {
+    MIN: 100, MAX: 100000000, RATE: 1307,
+    BONUS: { employee: { A: [12754, 293793, 340362, 2739], B: [17199, 230062, 293793, 2699] },
+             blue_collar: { A: [13774, 293793, 340362, 2958], B: [18575, 230062, 293793, 2915] } },
+    FA: 3314, FB: 6300,
+    SCALE: [[1671000, 2675], [2950000, 4280], [5105000, 4815], [null, 5350]], FIXED: [0, 446993, 994405, 2032038],
+    EXP_MAX: 607000, EXEMPT_TAX: 308963, COUPLE_TAX: 617926, IMP_MAX: 1178000,
+    CHILD: [0, 68400, 164400, 434400, 748800, 1088400, 1429200, 1771200, 2149200], CHILD_EXTRA: 378000, PARENT: 63600,
+    rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    volet: function (s, p) {
+      if (s <= p[1]) return p[0];
+      if (s > p[2]) return 0;
+      return Math.max(0, SalaryBE.rhu(p[0] * 10000 - p[3] * (s - p[1]), 10000));
+    },
+    base: function (g, w) { return w === "blue_collar" ? SalaryBE.rhu(g * 108, 100) : g; },
+    bonus: function (g, w) {
+      var E = SalaryBE, contrib = E.rhu(E.base(g, w) * E.RATE, 10000), a = E.volet(g, E.BONUS[w].A), b = E.volet(g, E.BONUS[w].B);
+      var bu = Math.min(b, contrib), au = Math.min(a, contrib - bu);
+      return { contrib: contrib, a: a, b: b, au: au, bu: bu, total: au + bu };
+    },
+    scale: function (x) {
+      var E = SalaryBE, lower = 0;
+      for (var i = 0; i < E.SCALE.length; i++) {
+        var up = E.SCALE[i][0];
+        if (up === null || x <= up) return E.FIXED[i] + E.rhu((x - lower) * E.SCALE[i][1], 10000);
+        lower = up;
+      }
+      return NaN;
+    },
+    children: function (n) {
+      var E = SalaryBE, last = E.CHILD.length - 1;
+      return n <= last ? E.CHILD[n] : E.CHILD[last] + (n - last) * E.CHILD_EXTRA;
+    },
+    wt: function (taxable, sit, kids, parent, ba, bb) {
+      var E = SalaryBE, annual = taxable * 12, exp = Math.min(E.rhu(annual * 30, 100), E.EXP_MAX), net = annual - exp, imp = 0, sc, ex;
+      if (sit === "couple_one_income") { imp = Math.min(E.rhu(net * 30, 100), E.IMP_MAX); sc = E.scale(imp) + E.scale(net - imp); ex = E.COUPLE_TAX; }
+      else { sc = E.scale(net); ex = E.EXEMPT_TAX; }
+      var basic = Math.max(0, sc - ex), cr = E.children(kids), pr = parent ? E.PARENT : 0, red = Math.min(basic, cr + pr), yearly = basic - red;
+      var monthly = E.rhu(yearly, 12), fa = E.rhu(ba * E.FA, 10000), fb = E.rhu(bb * E.FB, 10000), fiscal = Math.min(monthly, fa + fb);
+      return { annual: annual, exp: exp, net: net, imp: imp, scale: sc, exempt: ex, basic: basic, cr: cr, pr: pr, red: red, yearly: yearly,
+               monthly: monthly, fiscal: fiscal, tax: monthly - fiscal };
+    },
+    css: function (b, sit) {
+      var E = SalaryBE, p = function (rate, over) { return E.rhu((b - over) * rate, 10000); };
+      if (sit === "single") {
+        if (b <= 194538) return 0;
+        if (b <= 219018) return p(422, 194538);
+        if (b <= 373700) return 1033 + p(110, 219018);
+        if (b <= 410000) return 2735 + p(338, 373700);
+        if (b <= 603882) return 3961 + p(110, 410000);
+        return 6094;
+      }
+      if (sit === "couple_two_incomes") {
+        if (b < 109510) return 0;
+        if (b <= 194538) return 515;
+        if (b <= 219018) return Math.max(515, p(590, 194538));
+        return Math.min(5164, 1444 + p(110, 219018));
+      }
+      if (b <= 194538) return 0;
+      if (b <= 219018) return p(590, 194538);
+      return Math.min(6094, 1444 + p(110, 219018));
+    },
+    // o: {gross (cents a month), worker, sit, kids, disabled, parent (bool)}
+    compute: function (o) {
+      var E = SalaryBE;
+      if (!(o.gross >= E.MIN)) return { error: "min" };
+      if (o.gross > E.MAX) return { error: "max" };
+      if (!(o.kids >= 0 && o.kids <= 15 && o.kids === Math.floor(o.kids))) return { error: "children" };
+      if (!(o.disabled >= 0 && o.disabled <= o.kids && o.disabled === Math.floor(o.disabled))) return { error: "disabled" };
+      var base = E.base(o.gross, o.worker), b = E.bonus(o.gross, o.worker), contributions = b.contrib - b.total, taxable = o.gross - contributions;
+      var parent = !!o.parent && o.sit === "single" && o.kids > 0;
+      var w = E.wt(taxable, o.sit, o.kids + o.disabled, parent, b.au, b.bu), css = E.css(base, o.sit);
+      var net = o.gross - contributions - w.tax - css;
+      return { gross: o.gross, base: base, bonus: b, contributions: contributions, taxable: taxable, wt: w, css: css, net: net,
+               year: net * 12, share10: E.rhu(net * 1000, o.gross) };
+    },
+    render: function () {
+      var E = SalaryBE, out = $("#result");
+      var gross = val("be-gross");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("be_err_min")) + "</p>"; return; }
+      var kids = $("#be-children").value.trim() === "" ? 0 : val("be-children");
+      var dis = $("#be-disabled").value.trim() === "" ? 0 : val("be-disabled");
+      var sit = $("#be-situation").value, worker = $("#be-worker").value;
+      var r = E.compute({ gross: cents, worker: worker, sit: sit, kids: kids, disabled: dis, parent: $("#be-parent").checked });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("be_err_" + r.error)) + "</p>"; return; }
+      var EUR = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
+      var g = function (c) { return EUR.format(c / 100); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var b = r.bonus, w = r.wt;
+      var h = "<div class='big'><span>" + t("be_big") + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("be_share", { p: fmt(r.share10 / 10, 1) })) + "</p>";
+      h += "<p class='small'>" + esc(t("be_year", { y: g(r.year) })) + "</p>";
+      h += kv(t("be_gross_l"), g(r.gross));
+      h += kv(t("be_contrib"), "− " + g(b.contrib));
+      if (b.total) h += kv(t("be_bonus"), "+ " + g(b.total));
+      h += kv(t("be_pp"), "− " + g(w.tax));
+      h += kv(t("be_css"), "− " + g(r.css));
+      h += kv(t("be_net_l"), g(r.net), "total");
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("be_ch_tax"), v: w.tax + r.css }, { l: t("be_ch_onss"), v: r.contributions }]);
+      var row = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+      h += "<h3>" + esc(t("be_wt_h")) + "</h3><div class='table-wrap'><table class='data' id='be-wt'><tbody>";
+      h += row(t("be_r_taxable"), g(r.taxable)) + row(t("be_r_annual"), g(w.annual)) + row(t("be_r_exp"), "− " + g(w.exp)) + row(t("be_r_net"), g(w.net));
+      if (sit === "couple_one_income") h += row(t("be_r_imputed"), g(w.imp));
+      h += row(t("be_r_scale"), g(w.scale)) + row(t("be_r_exempt"), "− " + g(w.exempt)) + row(t("be_r_basic"), g(w.basic));
+      if (w.cr) h += row(t("be_r_children"), "− " + g(w.cr));
+      if (w.pr) h += row(t("be_r_parent"), "− " + g(w.pr));
+      h += row(t("be_r_yearly"), g(w.yearly)) + row(t("be_r_monthly"), g(w.monthly));
+      if (w.fiscal) h += row(t("be_r_fiscal"), "− " + g(w.fiscal));
+      h += "<tr><th>" + esc(t("be_r_final")) + "</th><th>" + g(w.tax) + "</th></tr></tbody></table></div>";
+      h += "<h3>" + esc(t("be_onss_h")) + "</h3><div class='table-wrap'><table class='data' id='be-onss'><thead><tr><th>" + esc(t("be_col_concept")) + "</th><th>"
+         + esc(t("be_col_base")) + "</th><th>" + esc(t("be_col_amount")) + "</th></tr></thead><tbody>";
+      h += "<tr><td>" + esc(t("be_l_contrib")) + "</td><td>" + g(r.base) + "</td><td>" + g(b.contrib) + "</td></tr>";
+      if (b.au) h += "<tr><td>" + esc(t("be_l_a")) + "</td><td></td><td>− " + g(b.au) + "</td></tr>";
+      if (b.bu) h += "<tr><td>" + esc(t("be_l_b")) + "</td><td></td><td>− " + g(b.bu) + "</td></tr>";
+      h += "<tr><th>" + esc(t("be_l_total")) + "</th><td></td><th>" + g(r.contributions) + "</th></tr></tbody></table></div>";
+      var notes = [];
+      if (b.total) notes.push(t("be_note_bonus"));
+      if (b.total < b.a + b.b) notes.push(t("be_note_cap"));
+      if (worker === "blue_collar") notes.push(t("be_note_blue"));
+      if (sit === "couple_one_income") notes.push(t("be_note_quotient"));
+      if (w.pr) notes.push(t("be_note_parent"));
+      if (dis > 0) notes.push(t("be_note_disabled"));
+      if (w.red < w.cr + w.pr) notes.push(t("be_note_redcap"));
+      if (w.tax === 0) notes.push(t("be_note_zero"));
+      notes.push(t("be_note_rules"));
+      notes.push(t("be_note_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French paid leave (congés payés)
   // Same rules as the congesfr engine of the CalcPronto AI tools (code du travail art. L3141-3 to L3141-24, law of
   // 22 April 2024). Days in half-days; amounts in cents, the reference pay in fifths of a cent (80 % of a salary),
@@ -4288,6 +4426,12 @@
       bind(["sn-gross", "sn-period", "sn-payments", "sn-contract", "sn-situation", "sn-children", "sn-under3", "sn-whole", "sn-age"], SalaryES.render);
       SalaryES.render();
     }
+    if (page === "salarybe") {
+      var sb = CP.prefillBe;
+      if (sb) { $("#be-gross").value = sb.gross; $("#be-worker").value = sb.worker; $("#be-situation").value = sb.situation; $("#be-children").value = sb.children; }
+      bind(["be-gross", "be-worker", "be-situation", "be-children", "be-disabled", "be-parent"], SalaryBE.render);
+      SalaryBE.render();
+    }
     if (page === "salaryit") {
       var si = CP.prefillSi;
       if (si) { $("#si-gross").value = si.gross; $("#si-payments").value = si.payments; $("#si-region").value = si.region; }
@@ -4400,6 +4544,6 @@
     }
   }
 
-  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
