@@ -2536,6 +2536,154 @@
     }
   };
 
+  // ------------------------------------------------------------ Compound interest and French savings tax
+  // Same rules as the savingsfr engine of the CalcPronto AI tools. Payments on the 1st of each month; interest of
+  // rate/12 a month capitalised yearly ("annual") or monthly, or the fortnight rule of the regulated livrets (R221-4);
+  // amounts in cents, rates in thousandths of a percent, products in BigInt, every rounding half up to the cent.
+  var Savings = {
+    REG: { livret_a: [2295000, 1700], ldds: [1200000, 1700], lep: [1000000, 2500], livret_jeune: [160000, 1700] },
+    PEA_CEIL: 15000000, LIFE_LIMIT: 15000000, ABAT: [460000, 920000],
+    MAX_INITIAL: 1000000000, MAX_MONTHLY: 10000000, MAX_RATE: 20000, MAX_YEARS: 60,
+    rd: function (n, d) { return Number((2n * n + d) / (2n * d)); },
+    pct: function (c, perMille) { return Savings.rd(BigInt(c) * BigInt(perMille), 1000n); },
+    life: function (prod, prem, years, couple) {
+      var S = Savings;
+      if (prod <= 0) return { rule: "no_gain", abat: 0, t75: 0, t128: 0, tax: 0 };
+      if (years < 8) return { rule: "before_8_years", abat: 0, t75: 0, t128: prod, tax: S.pct(prod, 128) };
+      var p75 = prem <= S.LIFE_LIMIT ? prod : S.rd(BigInt(prod) * BigInt(S.LIFE_LIMIT), BigInt(prem));
+      var left = S.ABAT[couple ? 1 : 0], u75 = Math.min(left, p75), p128 = prod - p75;
+      left -= u75;
+      var u128 = Math.min(left, p128), b75 = p75 - u75, b128 = p128 - u128;
+      return { rule: "after_8_years", abat: u75 + u128, t75: b75, t128: b128, tax: S.pct(b75, 75) + S.pct(b128, 128) };
+    },
+    real: function (c, infl, years) {
+      if (!infl) return c;
+      return Savings.rd(BigInt(c) * 100000n ** BigInt(years), (100000n + BigInt(infl)) ** BigInt(years));
+    },
+    // o: {initial, monthly (cents), rate (thousandths of %), years, comp ('annual' | 'monthly'), env, couple, infl}
+    compute: function (o) {
+      var S = Savings, reg = S.REG[o.env] || null;
+      if (!o.initial && !o.monthly) return { error: "zero" };
+      if (reg && o.initial > reg[0]) return { error: "ceiling", ceiling: reg[0] };
+      var ceil = reg ? reg[0] : null, peaRoom = o.env === "pea" ? S.PEA_CEIL : null;
+      var comp = reg ? "fortnightly" : o.comp;
+      var psY = o.env === "livret_bancaire" ? 186 : (o.env === "assurance_vie_euros" ? 172 : 0), irY = o.env === "livret_bancaire";
+      var bal = 0, paid = 0, capped = 0, tInt = 0, tPs = 0, tIr = 0, rows = [], R = BigInt(o.rate);
+      var deposit = function (a) {
+        var al = a;
+        if (ceil !== null) al = Math.min(al, Math.max(0, ceil - bal));
+        if (peaRoom !== null) { al = Math.min(al, peaRoom); peaRoom -= al; }
+        capped += a - al; bal += al; paid += al;
+      };
+      var credit = function (i) {
+        var ps = psY ? S.pct(i, psY) : 0, ir = irY ? S.pct(i, 128) : 0;
+        bal += i - ps - ir; tInt += i; tPs += ps; tIr += ir;
+        return [ps, ir];
+      };
+      for (var y = 1; y <= o.years; y++) {
+        var p0 = paid, yi = 0, yps = 0, yir = 0, acc = 0n;
+        for (var m = 1; m <= 12; m++) {
+          var before = bal;
+          if (y === 1 && m === 1 && o.initial) deposit(o.initial);
+          if (o.monthly) deposit(o.monthly);
+          if (comp === "annual") acc += BigInt(bal) * R;
+          else if (comp === "fortnightly") acc += BigInt(before + bal) * R;
+          else { var im = S.rd(BigInt(bal) * R, 1200000n), tm = credit(im); yi += im; yps += tm[0]; yir += tm[1]; }
+        }
+        if (comp !== "monthly") {
+          var iy = S.rd(acc, comp === "annual" ? 1200000n : 2400000n), ty = credit(iy);
+          yi = iy; yps = ty[0]; yir = ty[1];
+        }
+        rows.push({ year: y, payments: paid - p0, total: paid, interest: yi, ps: yps, ir: yir, balance: bal });
+      }
+      var gain = bal - paid, exIr = 0, exPs = 0, life = null;
+      if (o.env === "cto" && gain > 0) { exIr = S.pct(gain, 128); exPs = S.pct(gain, 186); }
+      if (o.env === "pea" && gain > 0) { exIr = o.years < 5 ? S.pct(gain, 128) : 0; exPs = S.pct(gain, 186); }
+      if (o.env === "assurance_vie_euros" || o.env === "assurance_vie_uc") {
+        life = S.life(gain, paid, o.years, o.couple);
+        exIr = life.tax;
+        if (o.env === "assurance_vie_uc" && gain > 0) exPs = S.pct(gain, 172);
+      }
+      var net = bal - exIr - exPs;
+      return { comp: comp, paid: paid, capped: capped, interest: tInt, psY: tPs, irY: tIr, before: bal, exIr: exIr, exPs: exPs,
+               life: life, net: net, gain: net - paid, taxes: tPs + tIr + exIr + exPs, realNet: S.real(net, o.infl || 0, o.years), rows: rows };
+    },
+    // a percentage typed with at most 3 decimals -> thousandths (NaN otherwise); empty -> null
+    milli: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      if (!isFinite(v) || v < 0) return NaN;
+      var m = Math.round(v * 1000);
+      return Math.abs(v * 1000 - m) > 1e-6 ? NaN : m;
+    },
+    cents: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return 0;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    onEnv: function () {
+      var opt = $("#ep-env").selectedOptions ? $("#ep-env").selectedOptions[0] : null;
+      if (opt && opt.getAttribute("data-rate")) $("#ep-rate").value = opt.getAttribute("data-rate");
+    },
+    render: function () {
+      var S = Savings, out = $("#result");
+      var initial = S.cents("ep-initial"), monthly = S.cents("ep-monthly"), rate = S.milli("ep-rate"), infl = S.milli("ep-infl");
+      var yearsTxt = String($("#ep-years").value).trim(), years = num(yearsTxt), env = $("#ep-env").value;
+      if ([initial, monthly, rate, infl, years].some(function (x) { return x !== null && isNaN(x); }) || rate === null) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      if (initial > S.MAX_INITIAL || monthly > S.MAX_MONTHLY || rate > S.MAX_RATE || (infl !== null && infl > S.MAX_RATE) ||
+          years !== Math.floor(years) || years < 1 || years > S.MAX_YEARS) {
+        out.innerHTML = "<p class='hint'>" + esc(t("ep_err_max")) + "</p>"; return;
+      }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var r = S.compute({ initial: initial, monthly: monthly, rate: rate, years: years, comp: $("#ep-comp").value, env: env,
+                          couple: $("#ep-couple").checked, infl: infl || 0 });
+      if (r.error === "zero") { out.innerHTML = "<p class='hint'>" + esc(t("ep_err_zero")) + "</p>"; return; }
+      if (r.error === "ceiling") { out.innerHTML = "<p class='hint'>" + esc(t("ep_err_ceiling", { l: t("ep_env_" + env).replace(/ \(.*\)$/, ""), c: e(r.ceiling) })) + "</p>"; return; }
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(years === 1 ? t("ep_big1") : t("ep_big", { n: years })) + "</span><strong>" + e(r.net) + "</strong></div>";
+      h += chart([{ l: t("ep_ch_paid"), v: r.paid }, { l: t("ep_ch_gain"), v: r.gain }, { l: t("ep_ch_tax"), v: r.taxes }]);
+      h += kv(t("ep_paid"), e(r.paid));
+      if (r.capped) h += kv(t("ep_refused"), e(r.capped));
+      h += kv(t("ep_interest"), e(r.interest));
+      if (r.psY) h += kv(t("ep_ps_y"), "−\u00a0" + e(r.psY));
+      if (r.irY) h += kv(t("ep_ir_y"), "−\u00a0" + e(r.irY));
+      if (r.exIr || r.exPs || r.life) {
+        h += kv(t("ep_before"), e(r.before));
+        if (r.life && r.life.abat) h += kv(t("ep_abat"), e(r.life.abat));
+        if (r.exIr || r.life) h += kv(t("ep_ir_exit"), "−\u00a0" + e(r.exIr));
+        if (r.exPs || env === "cto" || env === "pea" || env === "assurance_vie_uc") h += kv(t("ep_ps_exit"), "−\u00a0" + e(r.exPs));
+      }
+      if (r.taxes) h += kv(t("ep_taxes"), e(r.taxes));
+      h += kv(t("ep_gain"), e(r.gain), "total");
+      if (infl) h += kv(t("ep_real", { i: fmt(infl / 1000, infl % 1000 ? (infl % 10 ? 3 : (infl % 100 ? 2 : 1)) : 0) }), e(r.realNet));
+      var step = years <= 15 ? 1 : 5, rows = r.rows.filter(function (x) { return x.year % step === 0 || x.year === years || x.year === 1; });
+      h += "<h3>" + esc(t("ep_table")) + "</h3><div class='table-wrap'><table class='data' id='ep-years-table'><thead><tr><th>" + esc(t("ep_col_year")) + "</th><th>" +
+           esc(t("ep_col_paid")) + "</th><th>" + esc(t("ep_col_int")) + "</th>" + (r.psY || r.irY ? "<th>" + esc(t("ep_col_tax")) + "</th>" : "") + "<th>" + esc(t("ep_col_bal")) + "</th></tr></thead><tbody>";
+      rows.forEach(function (x) {
+        h += "<tr><th>" + x.year + "</th><td>" + e(x.total) + "</td><td>" + e(x.interest) + "</td>" + (r.psY || r.irY ? "<td>" + e(x.ps + x.ir) + "</td>" : "") + "<td>" + e(x.balance) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [t("ep_n_payments"), t("ep_n_" + r.comp)], reg = S.REG[env];
+      if (reg) notes.push(t("ep_n_reg", { l: t("ep_env_" + env).replace(/ \(.*\)$/, ""), c: e(reg[0]) }));
+      if (env === "livret_bancaire") notes.push(t("ep_n_bank"));
+      if (env === "cto") notes.push(t("ep_n_cto"));
+      if (env === "pea") notes.push(t(years >= 5 ? "ep_n_pea5" : "ep_n_pea"));
+      if (r.life) {
+        notes.push(years >= 8 ? t("ep_n_av8", { a: e(S.ABAT[$("#ep-couple").checked ? 1 : 0]) }) : t("ep_n_av"));
+        notes.push(t(env === "assurance_vie_euros" ? "ep_n_aveur" : "ep_n_avuc"));
+        notes.push(t("ep_n_avscope"));
+      }
+      if (r.capped) notes.push(t("ep_n_capped", { x: e(r.capped) }));
+      notes.push(t("ep_n_const"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French home loan renegotiation and early repayment
   // Same rules as the prepayfr engine of the CalcPronto AI tools (code de la consommation art. L313-47, L313-48 and
   // R313-25). Amounts in cents, rates in thousandths of a percent; the payment is computed exactly with BigInt and
@@ -3849,6 +3997,13 @@
       bind(["cg-salary", "cg-worked", "cg-sick", "cg-at", "cg-leave", "cg-unit", "cg-month", "cg-ref"], Conges.render);
       Conges.render();
     }
+    if (page === "savings") {
+      var epf = CP.prefillSavings;
+      if (epf) { $("#ep-initial").value = epf.initial; $("#ep-monthly").value = epf.monthly; $("#ep-rate").value = epf.rate; $("#ep-years").value = epf.years; $("#ep-env").value = epf.env; }
+      $("#ep-env").addEventListener("change", Savings.onEnv);
+      bind(["ep-initial", "ep-monthly", "ep-rate", "ep-years", "ep-env", "ep-comp", "ep-couple", "ep-infl"], Savings.render);
+      Savings.render();
+    }
     if (page === "employer") {
       var ecp = CP.prefillEmployer;
       if (ecp) { $("#ec-dir").value = ecp.dir; $("#ec-amount").value = ecp.amount; $("#ec-status").value = ecp.status; $("#ec-hc").value = ecp.hc; }
@@ -3942,6 +4097,6 @@
     }
   }
 
-  window.CalcPronto = { Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
