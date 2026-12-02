@@ -3063,6 +3063,108 @@
     }
   };
 
+  // ------------------------------------------------------------ Swiss net pay (rules of 2026)
+  // Same rules as the salarych engine of the CalcPronto AI tools: employee's AHV/IV/EO 5.3 % of the whole salary
+  // (retirees: on the part above 16,800 CHF a year), unemployment insurance 1.1 % up to 148,200 CHF a year (not from the
+  // reference age), non-occupational accident insurance at the insurer's rate up to 148,200 CHF, occupational pension:
+  // the contribution given (12 a year) or half the age credit of the LPP minimum on the coordinated salary. The year's
+  // contributions are spread over the 12 or 13 payments, each rounded to 5 centimes (half up). Integers: centimes,
+  // rates in thousandths of a percent.
+  var SalaryCH = {
+    DEN: 100000, AHV: 5300, ALV: 1100, ALV_CAP: 14820000, UVG_CAP: 14820000, FRANCHISE: 1680000,
+    LPP_MIN: 2268000, LPP_COORD: 2646000, LPP_UP: 9072000, LPP_MINC: 378000,
+    CREDITS: [[25, 34, 7000], [35, 44, 10000], [45, 54, 15000], [55, 65, 18000]],
+    NBU_DEF: 1000, NBU_MAX: 5000, MIN_Y: 300000, MAX_Y: 1000000000,
+    // age groups of the form: [LPP age used, reference age reached]
+    GROUPS: { "18-24": [20, false], "25-34": [30, false], "35-44": [40, false], "45-54": [50, false], "55-65": [60, false], retired: [66, true] },
+    rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    r05: function (n, d) { return 5 * SalaryCH.rhu(n, d * 5); },
+    credit: function (age, retired) {
+      if (retired) return 0;
+      for (var i = 0; i < SalaryCH.CREDITS.length; i++) { var c = SalaryCH.CREDITS[i]; if (age >= c[0] && age <= c[1]) return c[2]; }
+      return 0;
+    },
+    coord: function (annual) {
+      var E = SalaryCH;
+      if (annual <= E.LPP_MIN) return 0;
+      return Math.max(Math.min(annual, E.LPP_UP) - E.LPP_COORD, E.LPP_MINC);
+    },
+    // o: {annual (centimes a year), payments (12 or 13), age, retired, nbu (thousandths of a percent), bvg (centimes a month or null)}
+    compute: function (o) {
+      var E = SalaryCH, n = o.payments;
+      if (!(o.annual >= E.MIN_Y)) return { error: "min" };
+      if (o.annual > E.MAX_Y) return { error: "max" };
+      if (!(o.nbu >= 0 && o.nbu <= E.NBU_MAX && o.nbu === Math.floor(o.nbu))) return { error: "nbu" };
+      if (o.bvg !== null && !(o.bvg >= 0 && 12 * o.bvg <= o.annual && o.bvg === Math.floor(o.bvg))) return { error: "bvg" };
+      var ahvBase = o.retired ? Math.max(0, o.annual - E.FRANCHISE) : o.annual;
+      var alvBase = o.retired ? 0 : Math.min(o.annual, E.ALV_CAP), nbuBase = Math.min(o.annual, E.UVG_CAP);
+      var coord = o.retired ? 0 : E.coord(o.annual), credit = coord ? E.credit(o.age, o.retired) : 0, rate = Math.floor(credit / 2);
+      var lines = { ahv: E.r05(ahvBase * E.AHV, E.DEN * n), alv: E.r05(alvBase * E.ALV, E.DEN * n), nbu: E.r05(nbuBase * o.nbu, E.DEN * n),
+                    bvg: o.bvg === null ? E.r05(coord * rate, E.DEN * n) : E.rhu(12 * o.bvg, n) };
+      var total = lines.ahv + lines.alv + lines.nbu + lines.bvg, annualTotal = total * n, annualNet = o.annual - annualTotal;
+      return { annual: o.annual, payments: n, gross: E.rhu(o.annual, n), ahvBase: ahvBase, alvBase: alvBase, nbuBase: nbuBase,
+               coord: coord, credit: credit, rate: rate, given: o.bvg !== null, mandatory: o.annual > E.LPP_MIN && !o.retired,
+               lines: lines, total: total, net: E.rhu(annualNet, n), annualTotal: annualTotal, annualNet: annualNet,
+               ded10: E.rhu(annualTotal * 1000, o.annual), net10: E.rhu(annualNet * 1000, o.annual) };
+    },
+    render: function () {
+      var E = SalaryCH, out = $("#result");
+      var gross = val("sw-gross");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("sw_err_min")) + "</p>"; return; }
+      var nv = $("#sw-nbu").value.trim() === "" ? 0 : val("sw-nbu"), nm = Math.round(nv * 1000);
+      if (!isFinite(nv) || Math.abs(nv * 1000 - nm) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("sw_err_nbu")) + "</p>"; return; }
+      var bs = $("#sw-bvg").value.trim(), bv = bs === "" ? null : val("sw-bvg"), bc = bv === null ? null : Math.round(bv * 100);
+      if (bv !== null && (!isFinite(bv) || Math.abs(bv * 100 - bc) > 1e-6)) { out.innerHTML = "<p class='hint'>" + esc(t("sw_err_bvg")) + "</p>"; return; }
+      var period = $("#sw-period").value, n = Number($("#sw-payments").value), grp = E.GROUPS[$("#sw-age").value] || E.GROUPS["35-44"];
+      var r = E.compute({ annual: period === "year" ? cents : cents * n, payments: n, age: grp[0], retired: grp[1], nbu: nm, bvg: bc });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("sw_err_" + r.error)) + "</p>"; return; }
+      var CHF = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CHF" });
+      var g = function (c) { return CHF.format(c / 100); };
+      var pm = function (m) { return fmt(m / 1000, m % 1000 === 0 ? 0 : (m % 100 === 0 ? 1 : (m % 10 === 0 ? 2 : 3))) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var L = r.lines, h = "<div class='big'><span>" + t(n === 13 ? "sw_big13" : "sw_big") + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("sw_year", { y: g(r.annualNet), p: fmt(r.net10 / 10, 1) })) + "</p>";
+      h += kv(t("sw_gross_l"), g(r.gross));
+      h += kv(t("sw_ahv_l"), "−\u00a0" + g(L.ahv));
+      h += kv(t("sw_alv_l"), "−\u00a0" + g(L.alv));
+      h += kv(t("sw_nbu_l", { r: pm(nm) }), "−\u00a0" + g(L.nbu));
+      h += kv(t(r.given ? "sw_bvg_given_l" : "sw_bvg_l"), "−\u00a0" + g(L.bvg));
+      h += kv(t("sw_net_l"), g(r.net), "total");
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("sw_ch_social"), v: L.ahv + L.alv + L.nbu }, { l: t("sw_ch_bvg"), v: L.bvg }]);
+      var row = function (cells, th) { var tag = th ? "th" : "td"; return "<tr>" + cells.map(function (c) { return "<" + tag + ">" + c + "</" + tag + ">"; }).join("") + "</tr>"; };
+      h += "<h3>" + esc(t("sw_tab_h")) + "</h3><div class='table-wrap'><table class='data' id='sw-tab'><thead>" + row([esc(t("sw_c_item")), esc(t("sw_c_base")), esc(t(n === 13 ? "sw_c_pp13" : "sw_c_pp")), esc(t("sw_c_year"))], true) + "</thead><tbody>";
+      h += row([esc(t("sw_r_ahv")), g(r.ahvBase), g(L.ahv), g(L.ahv * n)]);
+      h += row([esc(t("sw_r_alv")), g(r.alvBase), g(L.alv), g(L.alv * n)]);
+      h += row([esc(t("sw_r_nbu", { r: pm(nm) })), g(r.nbuBase), g(L.nbu), g(L.nbu * n)]);
+      h += row([esc(t(r.given ? "sw_r_bvg_given" : "sw_r_bvg", { r: pm(r.rate) })), r.given ? "—" : g(r.coord), g(L.bvg), g(L.bvg * n)]);
+      h += row([esc(t("sw_r_total")), "", g(r.total), g(r.annualTotal)], true);
+      h += row([esc(t("sw_r_net")), "", g(r.net), g(r.annualNet)], true);
+      h += "</tbody></table></div>";
+      if (!r.given && r.coord) {
+        h += "<h3>" + esc(t("sw_lpp_h")) + "</h3><div class='table-wrap'><table class='data' id='sw-lpp'><tbody>";
+        var r2 = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+        h += r2(t("sw_l_salary"), g(Math.min(r.annual, E.LPP_UP))) + r2(t("sw_l_coord"), "−\u00a0" + g(E.LPP_COORD)) + r2(t("sw_l_coordsal"), g(r.coord));
+        h += r2(t("sw_l_credit"), pm(r.credit)) + r2(t("sw_l_share"), pm(r.rate));
+        h += "<tr><th>" + esc(t("sw_l_year")) + "</th><th>" + g(L.bvg * n) + "</th></tr></tbody></table></div>";
+      }
+      var notes = [];
+      if (n === 13) notes.push(t("sw_note_13"));
+      if (grp[1]) notes.push(t("sw_note_retired"));
+      else if (r.annual > E.ALV_CAP) notes.push(t("sw_note_cap"));
+      if (r.given) notes.push(t("sw_note_given"));
+      else if (!grp[1] && !r.mandatory) notes.push(t("sw_note_nolpp"));
+      else if (!grp[1] && r.credit === 0) notes.push(t("sw_note_young"));
+      else if (!grp[1]) notes.push(t("sw_note_lpp"));
+      notes.push(t(nm === E.NBU_DEF ? "sw_note_nbu_def" : "sw_note_nbu"));
+      notes.push(t("sw_note_tax"));
+      notes.push(t("sw_note_round"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French paid leave (congés payés)
   // Same rules as the congesfr engine of the CalcPronto AI tools (code du travail art. L3141-3 to L3141-24, law of
   // 22 April 2024). Days in half-days; amounts in cents, the reference pay in fifths of a cent (80 % of a salary),
@@ -4620,6 +4722,12 @@
       bind(["sn-gross", "sn-period", "sn-payments", "sn-contract", "sn-situation", "sn-children", "sn-under3", "sn-whole", "sn-age"], SalaryES.render);
       SalaryES.render();
     }
+    if (page === "salarych") {
+      var sw = CP.prefillCh;
+      if (sw) { $("#sw-gross").value = sw.gross; $("#sw-period").value = sw.period; $("#sw-payments").value = sw.payments; $("#sw-age").value = sw.age; $("#sw-nbu").value = sw.nbu; $("#sw-bvg").value = sw.bvg; }
+      bind(["sw-gross", "sw-period", "sw-payments", "sw-age", "sw-nbu", "sw-bvg"], SalaryCH.render);
+      SalaryCH.render();
+    }
     if (page === "salarynl") {
       var sl = CP.prefillNl;
       if (sl) { $("#nl-gross").value = sl.gross; $("#nl-holiday").value = sl.holiday; $("#nl-pension").value = sl.pension; $("#nl-expat").value = sl.expat; $("#nl-age").value = sl.age; }
@@ -4744,6 +4852,6 @@
     }
   }
 
-  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
