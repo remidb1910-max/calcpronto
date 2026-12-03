@@ -4190,6 +4190,97 @@
     }
   };
 
+  // ------------------------------------------------------------ French electric car aid (coup de pouce VPE, ex-bonus écologique)
+  // Same rules as the evbonusfr engine of the CalcPronto AI tools (operations engaged from 1 September 2026): income decile
+  // = RFR / parts <= ceiling (arrêté du 16 juillet 2026: 1 970 ... 35 880 € per part, compared exactly in integers: RFR
+  // in cents <= ceiling x parts in hundredths), précarité = deciles 1-3, modestes = 4-5, gros rouleur = 6-8 with more than
+  // 12 000 km a year for work and an order before 1 January 2027; coefficient applied to the 49 100 kWh cumac of the fiche
+  // TRA-EQ-117: 9 / 15 / 15 / 9, or 12 / 20 / 20 / 12 for a car and battery made in the EEA, 1 if the car does not meet
+  // the conditions (environmental score, 47 000 € TTC, < 2 400 kg). Value of the certificates = kWh cumac x € per MWh cumac
+  // (reference 8,00 € classique, 12,90 € précarité), to the euro; indicative aid to the nearest 100 €. Integers only.
+  var BonusVE = {
+    FORFAIT: 49100,
+    CEIL: [1970, 7640, 11250, 14130, 16880, 19600, 22770, 27310, 35880],
+    COEF: { false: { precarite: 9, modeste: 15, gros_rouleur: 15, autre: 9 }, true: { precarite: 12, modeste: 20, gros_rouleur: 20, autre: 12 } },
+    REF: { classique: 800, precarite: 1290 },              // cents per MWh cumac
+    TABLE: [600, 700, 800, 900, 1000, 1100, 1200, 1300],
+    MAXPRICE: 4700000, MASSBELOW: 240000,                  // cents; hundredths of a kg
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    decile: function (rfr, parts) {
+      for (var i = 0; i < 9; i++) if (rfr <= BonusVE.CEIL[i] * parts) return i + 1;
+      return 10;
+    },
+    category: function (d, hm, before) {
+      if (d <= 3) return "precarite";
+      if (d <= 5) return "modeste";
+      if (d <= 8 && hm && before) return "gros_rouleur";
+      return "autre";
+    },
+    // rfr: cents; parts: hundredths; value: cents per MWh cumac or null
+    core: function (rfr, parts, eea, hm, before, ecoOk, priceOk, massOk, period, value) {
+      var X = BonusVE, d = X.decile(rfr, parts), cat = X.category(d, hm, before), kind = d <= 3 ? "precarite" : "classique";
+      var bon = ecoOk && priceOk && massOk && period, coef = bon ? X.COEF[eea][cat] : 1, vol = X.FORFAIT * coef;
+      var v = value === null ? X.REF[kind] : value, coefO = bon ? X.COEF[!eea][cat] : 1, volO = X.FORFAIT * coefO;
+      return { decile: d, category: cat, kind: kind, bonified: bon, coefficient: coef, volume: vol, valueCents: v,
+               valueEur: X.rdiv(vol * v, 100000), indicative: X.rdiv(vol * v, 10000000) * 100,
+               coefOther: coefO, volumeOther: volO, valueEurOther: X.rdiv(volO * v, 100000),
+               table: X.TABLE.map(function (x) { return X.rdiv(vol * x, 100000); }),
+               perPart: X.rdiv(rfr, parts), rfrMax: X.CEIL.map(function (c) { return Math.floor(c * parts / 100); }) };
+    },
+    eur0: function (x) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(x); },
+    eur2: function (c) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100); },
+    parts: function (h) { return fmt(h / 100, h % 100 === 0 ? 0 : (h % 10 === 0 ? 1 : 2)); },
+    render: function () {
+      var X = BonusVE, out = $("#result"), dec = Trajet.dec;
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var rfr = dec($("#bv-rfr").value, 2);
+      if (isNaN(rfr)) return fill();
+      if (rfr < 0 || rfr > 1000000000) return bad("bv_err_rfr");
+      var parts = dec($("#bv-parts").value, 2);
+      if (isNaN(parts)) return fill();
+      if (parts < 100 || parts > 3000 || parts % 25 !== 0) return bad("bv_err_parts");
+      var ps = String($("#bv-price").value || "").trim(), price = null;
+      if (ps !== "") { price = dec(ps, 2); if (isNaN(price)) return fill(); if (price <= 0 || price > 100000000) return bad("bv_err_price"); }
+      var ms = String($("#bv-mass").value || "").trim(), mass = null;
+      if (ms !== "") { mass = dec(ms, 2); if (isNaN(mass)) return fill(); if (mass < 30000 || mass > 1000000) return bad("bv_err_mass"); }
+      var vs = String($("#bv-value").value || "").trim(), value = null;
+      if (vs !== "") { value = dec(vs, 2); if (isNaN(value)) return fill(); if (value <= 0 || value > 10000) return bad("bv_err_value"); }
+      var eco = $("#bv-eco").value === "yes", eea = $("#bv-eea").value === "yes", hm = $("#bv-km").value === "yes";
+      var before = $("#bv-date").value === "2026";
+      var priceOk = price === null || price <= X.MAXPRICE, massOk = mass === null || mass < X.MASSBELOW;
+      var r = X.core(rfr, parts, eea, hm, before, eco, priceOk, massOk, true, value);
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("bv_big")) + "</span><strong>" + X.eur0(r.indicative) + "</strong></div>";
+      h += kv(t("bv_r_pp"), X.eur0(r.perPart));
+      h += kv(t("bv_r_dec"), r.decile + " (" + esc(t("bv_cat_" + r.category)) + ")");
+      if (r.decile <= 9) h += kv(t("bv_r_ceil", { d: String(r.decile), p: X.parts(parts) }), X.eur0(r.rfrMax[r.decile - 1]));
+      if (r.bonified) h += kv(t("bv_r_coef"), "×" + r.coefficient + " (" + esc(t(eea ? "bv_coef_eea" : "bv_coef_out")) + ")");
+      else {
+        var why = [];
+        if (!eco) why.push(t("bv_reason_eco"));
+        if (!priceOk) why.push(t("bv_reason_price"));
+        if (!massOk) why.push(t("bv_reason_mass"));
+        h += kv(t("bv_r_coef"), "×1") + "<p class='small'>" + esc(t("bv_r_nobonif", { r: why.join(", ") })) + "</p>";
+      }
+      h += kv(t("bv_r_vol"), esc(t("bv_kwhc", { v: fmt(r.volume, 0) })) + " (" + esc(t(r.kind === "precarite" ? "bv_type_prec" : "bv_type_cl")) + ")");
+      h += kv(t("bv_r_value"), esc(t(value === null ? "bv_val_ref" : "bv_val_ent", { v: X.eur2(r.valueCents) })));
+      h += kv(t("bv_r_worth"), X.eur0(r.valueEur), "total");
+      if (r.bonified) h += kv(t(eea ? "bv_r_other_out" : "bv_r_other_eea", { c: String(r.coefOther) }), X.eur0(r.valueEurOther));
+      h += "<h3>" + esc(t("bv_tab")) + "</h3><div class='table-wrap'><table class='data' id='bv-table'><tbody>";
+      X.TABLE.forEach(function (x, i) { h += "<tr><th>" + esc(t("bv_tab_v", { v: X.eur2(x) })) + "</th><td>" + X.eur0(r.table[i]) + "</td></tr>"; });
+      h += "</tbody></table></div>";
+      var notes = [t("bv_note_round")];
+      if (r.category === "gros_rouleur") notes.push(t("bv_note_gr"));
+      else if (hm && !before && r.decile >= 6 && r.decile <= 8) notes.push(t("bv_note_gr_end"));
+      else if (hm && (r.decile < 6 || r.decile > 8)) notes.push(t("bv_note_gr_dec"));
+      if (!r.bonified) notes.push(t("bv_note_nobonif"));
+      notes.push(t("bv_note_cond"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -6374,6 +6465,13 @@
       bind(["tc-energy", "tc-dist", "tc-rt", "tc-cons", "tc-price", "tc-tolls", "tc-parking", "tc-occ", "tc-cv", "tc-asked"], Trajet.render);
       Trajet.render();
     }
+    if (page === "bonusve") {
+      var bvp = CP.prefillBonusVE;
+      if (bvp) Object.keys(bvp).forEach(function (k) { var el = document.getElementById("bv-" + k); if (el) el.value = bvp[k]; });
+      else if (new Date() >= new Date(2027, 0, 1)) $("#bv-date").value = "2027";
+      bind(["bv-rfr", "bv-parts", "bv-price", "bv-mass", "bv-eco", "bv-eea", "bv-km", "bv-date", "bv-value"], BonusVE.render);
+      BonusVE.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -6505,6 +6603,6 @@
     }
   }
 
-  window.CalcPronto = { Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
