@@ -1911,6 +1911,56 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/vat-calculator/"/>
   </url>
   <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/handelsspanne-aufschlag-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-margen-beneficio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-margine-ricarico/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/en/margin-markup-calculator/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/handelsspanne-aufschlag-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-margen-beneficio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-margine-ricarico/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/de/handelsspanne-aufschlag-rechner/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/handelsspanne-aufschlag-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-margen-beneficio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-margine-ricarico/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/es/calculadora-margen-beneficio/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/handelsspanne-aufschlag-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-margen-beneficio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-margine-ricarico/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/it/calcolo-margine-ricarico/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/handelsspanne-aufschlag-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-margen-beneficio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-margine-ricarico/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/margin-markup-calculator/"/>
+  </url>
+  <url>
     <loc>https://calcpronto.com/fr/calcul-penalites-de-retard/</loc>
     <lastmod>2026-11-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-penalites-de-retard/"/>
@@ -13365,6 +13415,126 @@
     <lastmod>2026-11-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-penalites-de-retard/taux-1er-semestre-2023/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-penalites-de-retard/taux-1er-semestre-2023/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-10-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-10-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-10-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-15-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-15-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-15-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-20-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-20-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-20-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-25-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-25-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-25-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-30-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-30-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-30-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-40-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-40-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-40-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-50-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-50-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-50-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-60-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-60-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-60-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-80-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-80-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-80-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marge-100-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-100-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marge-100-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-10-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-10-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-10-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-15-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-15-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-15-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-20-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-20-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-20-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-25-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-25-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-25-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-30-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-30-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-30-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-35-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-35-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-35-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-40-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-40-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-40-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-50-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-50-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-50-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-60-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-60-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-60-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-marge/taux-de-marque-70-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-70-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-70-pourcent/"/>
   </url>
   <url>
     <loc>https://calcpronto.com/fr/calcul-pension-alimentaire/pension-alimentaire-1000-euros/</loc>

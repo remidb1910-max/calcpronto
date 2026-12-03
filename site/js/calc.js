@@ -3722,6 +3722,164 @@
     }
   };
 
+  // ------------------------------------------------------------ Margin, markup and selling price (calcul de marge)
+  // Same rules as the marginfr engine of the CalcPronto AI tools: margin = selling price HT - cost of purchase HT
+  // (Insee), markup (taux de marge) = margin / cost, margin rate (taux de marque) = margin / selling price HT
+  // (Bpifrance Création), coefficient = selling price HT or TTC / cost. Amounts in integer cents, rates in hundredths of
+  // a percent, coefficients in ten-thousandths; a selling price computed from the cost is rounded half up to the cent
+  // and the rates are recomputed from it; the largest cost from a selling price is rounded down to the cent; VAT = HT x
+  // rate rounded to the cent, or HT = TTC / (1 + rate) rounded when the TTC price is known. Integers stay below 2^53
+  // (amounts <= 10 000 000 €, markup <= 10 000 %, coefficient <= 100, quantity <= 1 000 000).
+  var Marge = {
+    MAX: 1000000000, QMAX: 1000000, MMAX: 1000000, KMAX: 1000000,
+    // n / d rounded half up (away from zero for n < 0), d > 0, exact for |n| < 2^53
+    rdiv: function (n, d) {
+      if (n < 0) return -Marge.rdiv(-n, d);
+      var q = Math.floor(n / d), r = n - q * d;
+      if (r < 0) { q -= 1; r += d; }
+      if (r >= d) { q += 1; r -= d; }
+      return 2 * r >= d ? q + 1 : q;
+    },
+    // floor(n / d), n >= 0, d > 0
+    fdiv: function (n, d) {
+      var q = Math.floor(n / d), r = n - q * d;
+      if (r < 0) q -= 1; else if (r >= d) q += 1;
+      return q;
+    },
+    vatOf: function (ht, v) { return Marge.rdiv(ht * v, 10000); },
+    htOf: function (ttc, v) { return Marge.rdiv(ttc * 10000, 10000 + v); },
+    // o: {cost (cents, purchase costs included) or null, price (cents) or null, basis ('ht' | 'ttc'), mode ('markup',
+    // 'margin_rate', 'coefficient_ht', 'coefficient_ttc', 'margin_amount' or null), value, vat (hundredths of a percent),
+    // extra (cents), qty, food}
+    compute: function (o) {
+      var M = Marge, ht, ttc, cost = o.cost, dir, p, b;
+      var fromPrice = function () {
+        if (o.basis === "ttc") { ttc = o.price; ht = M.htOf(ttc, o.vat); } else { ht = o.price; ttc = ht + M.vatOf(ht, o.vat); }
+      };
+      if (o.cost !== null && o.price !== null) {
+        dir = "cost_and_price"; fromPrice();
+      } else if (o.cost !== null) {
+        dir = "price_from_cost"; b = "ht";
+        if (o.mode === "markup") p = M.rdiv(cost * (10000 + o.value), 10000);
+        else if (o.mode === "margin_rate") p = M.rdiv(cost * 10000, 10000 - o.value);
+        else if (o.mode === "coefficient_ht") p = M.rdiv(cost * o.value, 10000);
+        else if (o.mode === "coefficient_ttc") { p = M.rdiv(cost * o.value, 10000); b = "ttc"; }
+        else p = cost + o.value;
+        if (b === "ttc") { ttc = p; ht = M.htOf(p, o.vat); } else { ht = p; ttc = ht + M.vatOf(ht, o.vat); }
+      } else {
+        dir = "cost_from_price"; fromPrice();
+        if (o.mode === "markup") cost = M.fdiv(ht * 10000, 10000 + o.value);
+        else if (o.mode === "margin_rate") cost = M.fdiv(ht * (10000 - o.value), 10000);
+        else if (o.mode === "coefficient_ht") cost = M.fdiv(ht * 10000, o.value);
+        else if (o.mode === "coefficient_ttc") cost = M.fdiv(ttc * 10000, o.value);
+        else cost = ht - o.value;
+      }
+      var m = ht - cost;
+      var r = { dir: dir, cost: cost, extra: o.extra, purchase: cost - o.extra, ht: ht, vat: ttc - ht, ttc: ttc, margin: m,
+                markup: cost > 0 ? M.rdiv(m * 10000, cost) : null, mrate: ht > 0 ? M.rdiv(m * 10000, ht) : null,
+                kht: cost > 0 ? M.rdiv(ht * 10000, cost) : null, kttc: cost > 0 ? M.rdiv(ttc * 10000, cost) : null,
+                qty: o.qty, belowCost: ht < cost, foodThreshold: null, belowFood: null };
+      if (o.food) { r.foodThreshold = M.rdiv(cost * 11, 10); r.belowFood = ht * 10 < cost * 11; }
+      return r;
+    },
+    coefText: function (k) {
+      if (k === null) return "—";
+      var d = 4;
+      while (d > 2 && k % Math.pow(10, 4 - d + 1) === 0) d--;
+      return fmt(k / 10000, d);
+    },
+    pctText: function (h) { return h === null ? "—" : fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); },
+    vatText: function (v) { return fmt(v / 100, v % 100 === 0 ? 0 : (v % 10 === 0 ? 1 : 2)) + (CP.lang === "en" ? "%" : " %"); },
+    cents: function (s) { var x = num(s); return isFinite(x) ? Math.round(x * 100) : NaN; },
+    // a rate typed by the user, as an integer number of 1/scale, or null if it has more decimals than allowed
+    scaled: function (s, scale) {
+      var x = num(String(s || "").replace("%", ""));
+      if (!isFinite(x)) return NaN;
+      var n = Math.round(x * scale);
+      return Math.abs(x * scale - n) > 1e-6 ? null : n;
+    },
+    render: function () {
+      var M = Marge, out = $("#result"), mode = $("#mg-mode").value;
+      var fromCost = mode.indexOf("cost_") === 0, kind = mode.split("_")[1];
+      var show = function (id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; };
+      show("mg-cost-box", fromCost); show("mg-price-box", !fromCost || kind === "price");
+      show("mg-markup-box", kind === "markup"); show("mg-mrate-box", kind === "rate"); show("mg-coef-box", kind === "coef");
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var extraS = String($("#mg-costs").value || "").trim(), extra = extraS === "" ? 0 : M.cents(extraS);
+      var qtyS = String($("#mg-qty").value || "").trim(), qty = qtyS === "" ? 1 : num(qtyS);
+      var vat = parseInt($("#mg-vat").value, 10), food = $("#mg-food").checked;
+      if (!isFinite(extra) || extra < 0 || !isFinite(qty)) return fill();
+      if (extra > M.MAX || qty < 1 || qty > M.QMAX || qty !== Math.floor(qty)) return bad("mg_err_max");
+      var cost = null, price = null, md = null, value = null, x;
+      if (fromCost) {
+        x = M.cents($("#mg-cost").value);
+        if (!isFinite(x) || x < 0) return fill();
+        if (x > M.MAX) return bad("mg_err_max");
+        cost = x + extra;
+        if (cost <= 0) return fill();
+        if (cost > M.MAX) return bad("mg_err_max");
+      }
+      if (!fromCost || kind === "price") {
+        x = M.cents($("#mg-price").value);
+        if (!isFinite(x) || x <= 0) return fill();
+        if (x > M.MAX) return bad("mg_err_max");
+        price = x;
+      }
+      if (kind === "markup") {
+        x = M.scaled($("#mg-markup").value, 100);
+        if (x !== null && !isFinite(x)) return fill();
+        if (x === null || x < 0 || x > M.MMAX) return bad("mg_err_markup");
+        md = "markup"; value = x;
+      } else if (kind === "rate") {
+        x = M.scaled($("#mg-mrate").value, 100);
+        if (x !== null && !isFinite(x)) return fill();
+        if (x === null || x < 0 || x >= 10000) return bad("mg_err_mrate");
+        md = "margin_rate"; value = x;
+      } else if (kind === "coef") {
+        x = M.scaled($("#mg-coef").value, 10000);
+        if (x !== null && !isFinite(x)) return fill();
+        if (x === null || x <= 0 || x > M.KMAX) return bad("mg_err_coef");
+        md = $("#mg-coefbasis").value === "ht" ? "coefficient_ht" : "coefficient_ttc"; value = x;
+      }
+      var r = M.compute({ cost: cost, price: price, basis: $("#mg-basis").value, mode: md, value: value, vat: vat, extra: extra, qty: qty, food: food });
+      if (r.dir === "cost_from_price" && (r.cost <= 0 || r.purchase < 0)) return bad("mg_err_zero");
+      if (Math.max(r.ht, r.ttc) > M.MAX) return bad("mg_err_max");
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h;
+      if (r.dir === "cost_from_price") h = "<div class='big'><span>" + t("mg_big_cost") + "</span><strong>" + e(r.cost) + "</strong></div>";
+      else if (r.dir === "price_from_cost") h = "<div class='big'><span>" + t("mg_big_ttc") + "</span><strong>" + e(r.ttc) + "</strong></div>";
+      else h = "<div class='big'><span>" + t("mg_r_margin") + "</span><strong>" + e(r.margin) + "</strong></div>";
+      if (r.extra > 0) h += kv(t("mg_r_purchase"), e(r.purchase)) + kv(t("mg_r_costs"), e(r.extra));
+      h += kv(t("mg_r_cost"), e(r.cost));
+      h += kv(t("mg_r_ht"), e(r.ht));
+      h += kv(t("mg_r_vat", { r: M.vatText(vat) }), e(r.vat));
+      h += kv(t("mg_r_ttc"), e(r.ttc), "total");
+      h += kv(t("mg_r_margin"), e(r.margin));
+      h += kv(t("mg_r_markup"), M.pctText(r.markup));
+      h += kv(t("mg_r_mrate"), M.pctText(r.mrate));
+      h += kv(t("mg_r_kht"), M.coefText(r.kht));
+      h += kv(t("mg_r_kttc"), M.coefText(r.kttc));
+      if (r.margin >= 0) h += chart([{ l: t("mg_ch_cost"), v: r.cost }, { l: t("mg_ch_margin"), v: r.margin }, { l: t("mg_ch_vat"), v: r.vat }]);
+      if (r.qty > 1) {
+        h += "<p class='small'><b>" + esc(t("mg_totals", { q: fmt(r.qty, 0) })) + "</b></p><div class='table-wrap'><table class='data' id='mg-totals'><thead><tr><th>" +
+             esc(t("mg_col_item")) + "</th><th>" + esc(t("mg_col_total")) + "</th></tr></thead><tbody>";
+        [["mg_t_cost", r.cost], ["mg_t_ht", r.ht], ["mg_t_vat", r.vat], ["mg_t_ttc", r.ttc], ["mg_t_margin", r.margin]].forEach(function (c) {
+          h += "<tr><th>" + esc(t(c[0])) + "</th><td>" + e(c[1] * r.qty) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+      }
+      var notes = [r.dir === "cost_from_price" ? t("mg_note_max") : t("mg_note_round")];
+      if (r.extra > 0) notes.push(t("mg_note_costs"));
+      if (vat === 0) notes.push(t("mg_note_vat0"));
+      if (r.belowCost) notes.push(t("mg_note_loss"));
+      else if (food && r.belowFood) notes.push(t("mg_note_food", { s: e(r.foodThreshold) }));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -5888,6 +6046,12 @@
       bind(["lp-amount", "lp-due", "lp-paid", "lp-debtor", "lp-rate"], LatePay.render);
       LatePay.render();
     }
+    if (page === "marge") {
+      var mgp = CP.prefillMarge;
+      if (mgp) Object.keys(mgp).forEach(function (k) { var el = document.getElementById("mg-" + k); if (el) { if (el.type === "checkbox") el.checked = !!mgp[k]; else el.value = mgp[k]; } });
+      bind(["mg-mode", "mg-cost", "mg-price", "mg-basis", "mg-markup", "mg-mrate", "mg-coef", "mg-coefbasis", "mg-costs", "mg-vat", "mg-qty", "mg-food"], Marge.render);
+      Marge.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -6019,6 +6183,6 @@
     }
   }
 
-  window.CalcPronto = { LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
