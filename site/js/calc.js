@@ -3820,6 +3820,150 @@
     }
   };
 
+  // ------------------------------------------------------------ French borrower insurance (assurance emprunteur)
+  // Same rules as the loaninsfr engine of the CalcPronto AI tools: premium of each insured person = base x rate x
+  // share / 12 rounded half up to the cent (base: capital borrowed, or capital still due before each payment), cost per
+  // month, over the next 8 years and until the end (code de la consommation L313-8), saving of a switch after k payments
+  // (loi Lemoine), health questionnaire rule (code des assurances L113-2-1: 200 000 € per person, end before 60).
+  // Integers only: amounts in cents, rates in thousandths of a percent, shares in %.
+  var LoanIns = {
+    PD: 120000000, CAP_Q: 20000000, AGE: 60, H8: 96, MAX_CAP: 1000000000, MAX_PREM: 1000000, MAX_FEES: 10000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    schedule: function (cap, rm, n) {
+      var P = Prepay, pay = P.pay(cap, rm, n), crd = cap, before = [];
+      for (var m = 1; m <= n; m++) {
+        before.push(crd);
+        if (crd === 0) continue;
+        var it = P.rdiv(crd * rm, P.MD);
+        if (m === n || crd + it <= pay) crd = 0; else crd -= pay - it;
+      }
+      return { pay: pay, before: before };
+    },
+    prem: function (base, rm, q) { return LoanIns.rdiv(base * rm * q, LoanIns.PD); },
+    premiums: function (basis, fixed, persons, key, cap, before) {
+      return before.map(function (crd) {
+        if (basis === "premium") return fixed;
+        var base = basis === "initial" ? cap : crd, s = 0;
+        persons.forEach(function (p) { s += LoanIns.prem(base, p[key], p.q); });
+        return s;
+      });
+    },
+    sum: function (a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s; },
+    stats: function (a) {
+      var lo = Math.min.apply(null, a), hi = Math.max.apply(null, a);
+      return { first: a[0], low: lo, high: hi, avg: LoanIns.rdiv(LoanIns.sum(a), a.length), constant: lo === hi };
+    },
+    age: function (age, rest) {
+      var sure = (LoanIns.AGE - 1 - age) * 12, no = (LoanIns.AGE - age) * 12;
+      return age >= LoanIns.AGE || rest >= no ? "no" : (rest <= sure ? "yes" : "depends");
+    },
+    // o: {cap, rm, n, k, persons: [{q, c, nw (thousandths of a %), age (or null)}], cb, nb ('initial' | 'remaining' |
+    // 'premium'), cp, np (cents a month, for 'premium'), fees (cents)}
+    compute: function (o) {
+      var L = LoanIns, sch = L.schedule(o.cap, o.rm, o.n), before = sch.before, k = o.k, rest = o.n - k;
+      var cur = L.premiums(o.cb, o.cp, o.persons, "c", o.cap, before), nw = L.premiums(o.nb, o.np, o.persons, "nw", o.cap, before);
+      var h = Math.min(L.H8, rest), crd = before[k];
+      var side = function (a) {
+        var st = L.stats(a.slice(k)), wh = L.stats(a);
+        return { first: st.first, low: st.low, high: st.high, avg: st.avg, constant: st.constant, c8: L.sum(a.slice(k, k + h)),
+                 end: L.sum(a.slice(k)), whole: L.sum(a), whole8: L.sum(a.slice(0, L.H8)), wfirst: wh.first, wavg: wh.avg, wconst: wh.constant };
+      };
+      var c = side(cur), w = side(nw), paid = L.sum(cur.slice(0, k));
+      var saving = c.end - w.end - o.fees, s8 = c.c8 - w.c8 - o.fees, be = null;
+      if (o.fees > 0) {
+        var acc = 0;
+        for (var j = k; j < o.n; j++) { acc += cur[j] - nw[j]; if (acc >= o.fees) { be = j - k + 1; break; } }
+      }
+      var q = o.persons.map(function (p) {
+        var ins = L.rdiv(crd * p.q, 100), amountOk = ins <= L.CAP_Q, st = p.age === null ? "unknown" : L.age(p.age, rest), waived;
+        if (!amountOk || st === "no") waived = false; else if (st === "yes") waived = true; else waived = null;
+        return { ins: ins, amountOk: amountOk, age: st, waived: waived, endMin: p.age === null ? null : p.age + Math.floor(rest / 12) };
+      });
+      var share = o.persons.reduce(function (a, p) { return a + p.q; }, 0);
+      return { pay: sch.pay, crd: crd, rest: rest, k: k, cur: c, nw: w, paid: paid, saving: saving, s8: s8, m1: cur[k] - nw[k],
+               perYear: saving >= 0 ? L.rdiv(saving * 12, rest) : -L.rdiv(-saving * 12, rest), be: be, fees: o.fees,
+               withSwitch: paid + w.end + o.fees, without: paid + c.end, q: q, share: share };
+    },
+    read: function () {
+      var v = function (id) { var x = num($("#" + id).value); return isFinite(x) ? x : 0; };
+      var two = $("#li-persons").value === "2", cb = $("#li-cb").value, nb = $("#li-nb").value;
+      $("#li-p2-box").hidden = !two;
+      $("#li-cp-box").hidden = cb !== "premium"; $("#li-np-box").hidden = nb !== "premium";
+      $all(".li-cur-rate").forEach(function (el) { el.hidden = cb === "premium"; });
+      $all(".li-new-rate").forEach(function (el) { el.hidden = nb === "premium"; });
+      var cap = num($("#li-amount").value), rate = num($("#li-rate").value), years = num($("#li-years").value), el = v("li-elapsed");
+      if (!(cap > 0) || !(rate >= 0 && rate <= 20)) return { hint: "fill_fields" };
+      if (Math.round(cap * 100) > LoanIns.MAX_CAP) return { hint: "li_max" };
+      if (!(years > 0 && years <= 40 && Math.round(years * 12) === years * 12)) return { hint: "li_err_term" };
+      var n = Math.round(years * 12), k = Math.round(el * 12);
+      if (!(el >= 0 && k === el * 12 && k < n)) return { hint: "li_err_term" };
+      var persons = [];
+      for (var i = 1; i <= (two ? 2 : 1); i++) {
+        var q = num($("#li-q" + i).value), c = num($("#li-c" + i).value), w = num($("#li-n" + i).value), a = $("#li-a" + i).value.trim();
+        if (!(q >= 1 && q <= 100 && q === Math.floor(q))) return { hint: "li_err_rate" };
+        if (cb !== "premium" && !(c > 0 && c <= 5 && Math.round(c * 1000) > 0)) return { hint: "li_err_rate" };
+        if (nb !== "premium" && !(w > 0 && w <= 5 && Math.round(w * 1000) > 0)) return { hint: "li_err_rate" };
+        var age = null;
+        if (a !== "") { age = num(a); if (!(age >= 18 && age <= 100 && age === Math.floor(age))) return { hint: "li_err_age" }; }
+        persons.push({ q: q, c: cb === "premium" ? 0 : Math.round(c * 1000), nw: nb === "premium" ? 0 : Math.round(w * 1000), age: age });
+      }
+      var o = { cap: Math.round(cap * 100), rm: Math.round(rate * 1000), n: n, k: k, persons: persons, cb: cb, nb: nb,
+                cp: Math.round(v("li-cp") * 100), np: Math.round(v("li-np") * 100), fees: Math.round(v("li-fees") * 100) };
+      if ((cb === "premium" && !(o.cp > 0)) || (nb === "premium" && !(o.np > 0)) || o.fees < 0) return { hint: "fill_fields" };
+      if (o.cp > LoanIns.MAX_PREM || o.np > LoanIns.MAX_PREM || o.fees > LoanIns.MAX_FEES) return { hint: "li_max" };
+      return { o: o };
+    },
+    render: function () {
+      var L = LoanIns, out = $("#result"), rd = L.read();
+      if (rd.hint) { out.innerHTML = "<p class='hint'>" + esc(t(rd.hint)) + "</p>"; return; }
+      var o = rd.o, r = L.compute(o), e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var month = function (s) { return s.constant ? e(s.first) : esc(t("li_first_avg", { f: e(s.first), a: e(s.avg) })); };
+      var h = "<div class='big'><span>" + t(r.saving >= 0 ? "li_big" : "li_big_loss") + "</span><strong>" + e(Math.abs(r.saving)) + "</strong></div>";
+      h += "<p class='" + (r.saving > 0 ? "small" : "warn") + "' id='li-verdict'><b>" + esc(t(r.saving > 0 ? "li_ok" : "li_ko")) + "</b></p>";
+      h += kv(t("li_cur_month"), month(r.cur));
+      h += kv(t("li_new_month"), month(r.nw));
+      h += kv(t(r.m1 >= 0 ? "li_save_month" : "li_more_month"), e(Math.abs(r.m1)));
+      h += kv(t("li_save_year"), (r.perYear < 0 ? "−" : "") + e(Math.abs(r.perYear)));
+      h += kv(t("li_save_8", { y: fmt(Math.min(r.rest, L.H8) / 12, Math.min(r.rest, L.H8) % 12 ? 1 : 0) }), (r.s8 < 0 ? "−" : "") + e(Math.abs(r.s8)), "total");
+      if (r.fees) {
+        h += kv(t("li_fees_kv"), e(r.fees));
+        h += kv(t("li_breakeven"), r.be === null ? "—" : esc(t("li_months", { m: r.be })));
+      }
+      h += kv(t("li_crd", { m: r.k }), e(r.crd));
+      h += kv(t("li_payment"), e(r.pay));
+      h += kv(t("li_total_with"), e(r.withSwitch));
+      h += kv(t("li_total_without"), e(r.without));
+      if (r.saving > 0) h += chart([{ l: t("li_ch_new"), v: r.nw.end + r.fees }, { l: t("li_ch_save"), v: r.saving }]);
+      var row = function (lab, a, b) { return "<tr><th>" + esc(lab) + "</th><td>" + a + "</td><td>" + b + "</td></tr>"; };
+      h += "<p class='small'><b>" + esc(t("li_table")) + "</b></p><div class='table-wrap'><table class='data' id='li-costs'><thead><tr><th></th><th>" +
+           esc(t("li_col_cur")) + "</th><th>" + esc(t("li_col_new")) + "</th></tr></thead><tbody>";
+      h += row(t("li_row_month"), e(r.cur.first), e(r.nw.first));
+      if (!r.cur.constant || !r.nw.constant) {
+        h += row(t("li_row_low"), e(r.cur.low), e(r.nw.low));
+        h += row(t("li_row_high"), e(r.cur.high), e(r.nw.high));
+        h += row(t("li_row_avg"), e(r.cur.avg), e(r.nw.avg));
+      }
+      h += row(t("li_row_8", { y: fmt(Math.min(r.rest, L.H8) / 12, Math.min(r.rest, L.H8) % 12 ? 1 : 0) }), e(r.cur.c8), e(r.nw.c8));
+      h += row(t("li_row_end", { m: r.rest }), e(r.cur.end), e(r.nw.end));
+      h += row(t("li_row_whole8"), e(r.cur.whole8), e(r.nw.whole8));
+      h += row(t("li_row_whole", { m: o.n }), e(r.cur.whole), e(r.nw.whole));
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("li_q_title")) + "</b></p>";
+      r.q.forEach(function (x, i) {
+        var key = x.waived === true ? "li_q_yes" : (!x.amountOk ? "li_q_amount" : (x.age === "no" ? "li_q_age" : (x.age === "depends" ? "li_q_depends" : "li_q_noage")));
+        h += "<p class='small li-q'>" + esc(t(key, { n: i + 1, x: e(x.ins), a: x.endMin })) + "</p>";
+      });
+      var notes = [t("li_note_calc", { c: e(r.cur.end), n: e(r.nw.end), f: r.fees ? t("li_note_fees", { f: e(r.fees) }) : "", s: (r.saving < 0 ? "−" : "") + e(Math.abs(r.saving)), m: r.rest })];
+      if (o.cb === "remaining" || o.nb === "remaining") notes.push(t("li_note_rem"));
+      if (r.share < 100) notes.push(t("li_note_share"));
+      notes.push(t("li_note_rule"));
+      notes.push(t("li_note_l313"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French end of a CDD or a temp mission (prime de précarité)
   // Same rules as the fincddfr engine of the CalcPronto AI tools (code du travail art. L1243-8 to L1243-10, L1242-16,
   // L1251-32, L1251-33): precarity indemnity = total gross pay x rate; compensatory paid leave indemnity = (pay +
@@ -5629,6 +5773,12 @@
       bind(["dr-income", "dr-p1", "dr-m1", "dr-p2", "dr-m2", "dr-mode", "dr-amount", "dr-rate", "dr-ins", "dr-pay", "dr-years", "dr-rent", "dr-retained", "dr-deduct", "dr-def", "dr-tol"], DebtRatio.render);
       DebtRatio.render();
     }
+    if (page === "loanins") {
+      var lip = CP.prefillLoanIns;
+      if (lip) Object.keys(lip).forEach(function (k) { var el = document.getElementById("li-" + k); if (el) el.value = lip[k]; });
+      bind(["li-amount", "li-rate", "li-years", "li-elapsed", "li-persons", "li-q1", "li-c1", "li-n1", "li-a1", "li-q2", "li-c2", "li-n2", "li-a2", "li-cb", "li-nb", "li-cp", "li-np", "li-fees"], LoanIns.render);
+      LoanIns.render();
+    }
     if (page === "fincdd") {
       var fcp = CP.prefillFinCdd;
       if (fcp) Object.keys(fcp).forEach(function (k) { var el = document.getElementById("fc-" + k); if (el) el.value = fcp[k]; });
@@ -5742,6 +5892,6 @@
     }
   }
 
-  window.CalcPronto = { DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
