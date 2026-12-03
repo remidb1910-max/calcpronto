@@ -3511,6 +3511,96 @@
     }
   };
 
+  // ------------------------------------------------------------ French rent revision (révision du loyer, IRL)
+  // Same rules as the rentrevisionfr engine of the CalcPronto AI tools (loi du 6 juillet 1989 art. 17-1, 25-9, 25-16;
+  // service-public.gouv.fr F1311): new rent = rent x IRL of the period / IRL of the same quarter a year earlier, rounded
+  // half up to the cent. The indices (hundredths, Insee) come from the engine through CP.irl (build.py): no copy here.
+  var Irl = {
+    MAX: 10000000, REGIONS: ["metropole", "corse", "outre_mer"],
+    rdiv: function (n, d) { return n < 0 ? -Irl.rdiv(-n, d) : Math.floor((2 * n + d) / (2 * d)); },
+    T: function () { return (CP.irl && CP.irl.t) || { metropole: {}, corse: {}, outre_mer: {} }; },
+    prev: function (p) { var y = +p.slice(0, 4), q = p.slice(5); return (y - 1) + "-" + q; },
+    pair: function (region, p) {
+      var t = Irl.T()[region], n = t[p], o = t[Irl.prev(p)];
+      return (n && o) ? [n, o] : null;
+    },
+    rev: function (rent, n, o) { return Irl.rdiv(rent * n, o); },
+    bp: function (n, o) { return Irl.rdiv((n - o) * 10000, o); },
+    latest: function (q) {
+      var best = null;
+      Object.keys(Irl.T().metropole).forEach(function (p) { if (+p.slice(6) === q && (!best || p > best)) best = p; });
+      return best;
+    },
+    // o: {rent (cents), period ('2026-Q3'), region, lease ('unfurnished' | 'furnished' | 'mobility'), dpe ('' or A-G), since (bool)}
+    compute: function (o) {
+      var I = Irl, pr = I.pair(o.region, o.period);
+      if (!pr) return null;
+      var y = +o.period.slice(0, 4), q = +o.period.slice(6), formula = I.rev(o.rent, pr[0], pr[1]);
+      var blocked = [];
+      if (o.lease === "mobility") blocked.push("mobility");
+      if ((o.dpe === "F" || o.dpe === "G") && o.since) blocked.push("dpe");
+      var allowed = !blocked.length, rent = allowed ? formula : o.rent;
+      var byQuarter = [1, 2, 3, 4].map(function (k) {
+        var p = I.latest(k), x = I.pair(o.region, p);
+        return { q: k, y: +p.slice(0, 4), period: p, n: x[0], o: x[1], bp: I.bp(x[0], x[1]), rent: I.rev(o.rent, x[0], x[1]) };
+      });
+      var steps = [], cur = o.rent;
+      for (var k = y - 4; k <= y; k++) {
+        var x = I.pair(o.region, k + "-Q" + q);
+        if (!x) { steps = []; break; }
+        cur = I.rev(cur, x[0], x[1]);
+        steps.push({ y: k, rent: cur });
+      }
+      var each = steps.length ? { start: y - 5, steps: steps, rent: cur, bp: I.rdiv((cur - o.rent) * 10000, o.rent) } : null;
+      return { allowed: allowed, blocked: blocked, n: pr[0], o: pr[1], bp: I.bp(pr[0], pr[1]), formula: formula, rent: rent,
+               inc: rent - o.rent, incYear: 12 * (rent - o.rent), byQuarter: byQuarter, each: each, y: y, q: q };
+    },
+    qlabel: function (q, y) { return q === 1 ? t("rv_q1", { y: y }) : t("rv_qn", { q: q, y: y }); },
+    pct: function (bp) { return (bp > 0 ? "+" : "") + fmt(bp / 100, 2) + (CP.lang === "en" ? "%" : " %"); },
+    render: function () {
+      var I = Irl, out = $("#result");
+      var rent = num($("#rv-rent").value);
+      if (!isFinite(rent) || rent <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (Math.round(rent * 100) > I.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("rv_max")) + "</p>"; return; }
+      var o = { rent: Math.round(rent * 100), period: $("#rv-period").value, region: $("#rv-region").value, lease: $("#rv-lease").value,
+                dpe: $("#rv-dpe").value, since: $("#rv-since").checked };
+      var r = I.compute(o);
+      if (!r) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); }, ix = function (h) { return fmt(h / 100, 2); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var lab = I.qlabel(r.q, r.y), labPrev = I.qlabel(r.q, r.y - 1);
+      var h = "<div class='big'><span>" + t("rv_big") + "</span><strong>" + e(r.rent) + "</strong></div>";
+      h += kv(t("rv_inc_month"), e(r.inc));
+      h += kv(t("rv_inc_year"), e(r.incYear), "total");
+      h += kv(t("rv_var"), I.pct(r.bp));
+      h += kv(t("rv_idx", { p: lab }), ix(r.n));
+      h += kv(t("rv_idx", { p: labPrev }), ix(r.o));
+      h += "<p class='small'><b>" + esc(t("rv_by_quarter")) + "</b></p><div class='table-wrap'><table class='data' id='rv-by'><thead><tr><th>" + esc(t("rv_col_quarter")) +
+           "</th><th>" + esc(t("rv_col_index")) + "</th><th>" + esc(t("rv_col_var")) + "</th><th>" + esc(t("rv_col_rent")) + "</th></tr></thead><tbody>";
+      r.byQuarter.forEach(function (b) {
+        var cell = function (x) { return b.period === o.period ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(I.qlabel(b.q, b.y)) + "</th><td>" + cell(ix(b.n) + " / " + ix(b.o)) + "</td><td>" + cell(I.pct(b.bp)) + "</td><td>" + cell(e(b.rent)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      if (r.each) {
+        h += "<p class='small'><b>" + esc(t("rv_each", { y: r.each.start })) + "</b></p><div class='table-wrap'><table class='data' id='rv-each'><thead><tr><th>" + esc(t("rv_col_year")) +
+             "</th><th>" + esc(t("rv_col_after")) + "</th></tr></thead><tbody>";
+        r.each.steps.forEach(function (s) { h += "<tr><th>" + s.y + "</th><td>" + e(s.rent) + "</td></tr>"; });
+        h += "</tbody></table></div>";
+      }
+      var notes = [];
+      if (r.allowed) notes.push(t("rv_note_calc", { r: e(o.rent), n: ix(r.n), o: ix(r.o), x: e(r.formula), p: lab, pp: labPrev }));
+      if (r.blocked.indexOf("mobility") >= 0) notes.push(t("rv_note_mobility", { r: e(o.rent), x: e(r.formula) }));
+      if (r.blocked.indexOf("dpe") >= 0) notes.push(t("rv_note_dpe", { c: o.dpe, d: t(o.region === "outre_mer" ? "rv_freeze_dom" : "rv_freeze_metro"), r: e(o.rent), x: e(r.formula) }));
+      if (r.n < r.o) notes.push(t("rv_note_fall"));
+      notes.push(t("rv_note_clause"));
+      notes.push(t("rv_note_year"));
+      if (o.region !== "metropole" && o.period >= "2022-Q3") notes.push(t("rv_note_split"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -5356,6 +5446,12 @@
             "hs-cc1", "hs-ca1", "hs-cl1", "hs-cc2", "hs-ca2", "hs-cl2", "hs-cc3", "hs-ca3", "hs-cl3"], HomeServices.render);
       HomeServices.render();
     }
+    if (page === "irl") {
+      var rvp = CP.prefillIrl;
+      if (rvp) Object.keys(rvp).forEach(function (k) { var el = document.getElementById("rv-" + k); if (el) el.value = rvp[k]; });
+      bind(["rv-rent", "rv-period", "rv-region", "rv-lease", "rv-dpe", "rv-since"], Irl.render);
+      Irl.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -5475,6 +5571,6 @@
     }
   }
 
-  window.CalcPronto = { HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
