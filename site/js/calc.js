@@ -5034,6 +5034,137 @@
     }
   };
 
+  // ------------------------------------------------------------ French real estate wealth tax (IFI) of 2026
+  // Same rules as the ififr engine of the CalcPronto AI tools: whole euros, rates in hundredths of a percent, every line
+  // rounded half up to the euro (notice 2042-IFI 2026); the household is taken as tax-resident in France (cap).
+  var Ifi = {
+    MAX: 10000000000, THR: 1300000, BR: [[0, 0], [800000, 50], [1300000, 70], [2570000, 100], [5000000, 125], [10000000, 150]],
+    DFROM: 1300000, DTO: 1400000, DBASE: 17500, DRATE: 125, MRA: 30, CAPA: 5000000, CAPS: 60, CAPX: 50, DON: 75, DONCAP: 50000, INC: 75,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },                     // n >= 0, half up
+    slices: function (v) {
+      var F = Ifi, rows = [];
+      for (var i = 0; i < F.BR.length; i++) {
+        var lo = F.BR[i][0], hi = i + 1 < F.BR.length ? F.BR[i + 1][0] : null;
+        if (v <= lo) break;
+        var top = hi === null ? v : Math.min(v, hi);
+        rows.push({ from: lo, to: hi, rate: F.BR[i][1], base: top - lo, tax4: (top - lo) * F.BR[i][1] });
+      }
+      return rows;
+    },
+    scaleTax: function (v) { return Ifi.rdiv(Ifi.slices(v).reduce(function (s, r) { return s + r.tax4; }, 0), 10000); },
+    decote: function (v) { var F = Ifi; return v >= F.DFROM && v < F.DTO ? Math.max(0, F.rdiv(F.DBASE * 10000 - v * F.DRATE, 10000)) : 0; },
+    marginal: function (v) {
+      var F = Ifi, rate = 0;
+      if (v <= F.THR) return 0;
+      F.BR.forEach(function (b) { if (v > b[0]) rate = b[1]; });
+      return rate + (v >= F.DFROM && v < F.DTO ? F.DRATE : 0);
+    },
+    mrTaxable: function (v) { return v - Ifi.rdiv(v * Ifi.MRA, 100); },
+    euros: function (net0, self, don, income, taxes) {
+      var F = Ifi, ded = self ? F.scaleTax(net0) : 0, net = net0 - ded, liable = net > F.THR;
+      var gross = liable ? F.scaleTax(net) : 0, dec = liable ? Math.min(F.decote(net), gross) : 0, after = gross - dec;
+      var red = liable ? Math.min(F.rdiv(don * F.DON, 100), F.DONCAP, Math.max(0, after)) : 0, afterRed = after - red;
+      var cap = null, ceil = null;
+      if (income !== null && liable) {
+        ceil = F.rdiv(income * F.INC, 100);
+        cap = Math.min(Math.max(0, afterRed + taxes - ceil), Math.max(0, afterRed));
+      }
+      return { ded: ded, net: net, liable: liable, gross: gross, dec: dec, after: after, red: red, afterRed: afterRed,
+               cap: cap, ceil: ceil, due: afterRed - (cap || 0), marginal: F.marginal(net) };
+    },
+    // o: {net (euros, or null to use the assets), re, mr, mrd, od, self, don, income (euros or null), taxes}.
+    // Returns the integers of compute_core of the Python engine.
+    compute: function (o) {
+      var F = Ifi, b;
+      if (o.net === null) {
+        var mrt = F.mrTaxable(o.mr), mrd = Math.min(o.mrd, mrt), gross = o.re + mrt, debts = mrd + o.od, allowed = debts;
+        var limit = F.rdiv(gross * F.CAPS, 100), capped = gross > F.CAPA && debts > limit;
+        if (capped) allowed = limit + F.rdiv((debts - limit) * F.CAPX, 100);
+        b = { mrTaxable: mrt, mrAllowance: o.mr - mrt, mrDebtsAllowed: mrd, mrDebtsExcess: o.mrd - mrd, gross: gross, debts: debts,
+              debtCapLimit: capped ? limit : null, debtsAllowed: allowed, debtCapped: capped, net0: Math.max(0, gross - allowed) };
+      } else {
+        b = { mrTaxable: 0, mrAllowance: 0, mrDebtsAllowed: 0, mrDebtsExcess: 0, gross: o.net, debts: 0, debtCapLimit: null,
+              debtsAllowed: 0, debtCapped: false, net0: o.net };
+      }
+      var r = F.euros(b.net0, o.self, o.don, o.income, o.taxes), alt = F.euros(b.net0, !o.self, o.don, o.income, o.taxes);
+      b.ifiDeducted = r.ded; b.net = r.net; b.liable = r.liable; b.grossTax = r.gross; b.decote = r.dec; b.afterDecote = r.after;
+      b.donationRed = r.red; b.afterRed = r.afterRed; b.capCeiling = r.ceil; b.cap = r.cap; b.due = r.due; b.marginal = r.marginal;
+      b.dueAlt = alt.due;
+      return b;
+    },
+    render: function () {
+      var F = Ifi, out = $("#result"), mode = $("#if-mode").value, detail = mode === "detail";
+      var show = function (id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; };
+      show("if-detail-box", detail); show("if-net-box", !detail);
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var read = function (id, dflt) {                                    // euros, half up; dflt when empty; NaN if invalid
+        var s = String($(id).value || "").trim();
+        if (s === "") return dflt;
+        var x = num(s);
+        if (!isFinite(x) || x < 0) return NaN;
+        var c = Math.round(x * 100);
+        return Math.floor((c + 50) / 100);
+      };
+      var o = { net: null, re: 0, mr: 0, mrd: 0, od: 0, self: $("#if-self").checked };
+      if (detail) {
+        o.mr = read("#if-mr", 0); o.re = read("#if-re", 0); o.mrd = read("#if-mrd", 0); o.od = read("#if-od", 0);
+        if ([o.mr, o.re, o.mrd, o.od].some(function (x) { return !isFinite(x); })) return fill();
+        if (String($("#if-mr").value || "").trim() === "" && String($("#if-re").value || "").trim() === "") return fill();
+        if ([o.mr, o.re, o.mrd, o.od].some(function (x) { return x > F.MAX; })) return bad("if_err_max");
+      } else {
+        o.net = read("#if-net", NaN);
+        if (!isFinite(o.net)) return fill();
+        if (o.net > F.MAX) return bad("if_err_max");
+      }
+      o.don = read("#if-don", 0); o.income = read("#if-income", null); o.taxes = read("#if-taxes", 0);
+      if (!isFinite(o.don) || (o.income !== null && !isFinite(o.income)) || !isFinite(o.taxes)) return fill();
+      if (o.don > 100000000 || (o.income !== null && o.income > F.MAX) || o.taxes > F.MAX) return bad("if_err_max");
+      if (o.income === null) o.taxes = 0;
+      var r = F.compute(o);
+      var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n); };
+      var pc = CP.lang === "en" ? "%" : " %", rate = function (h) { return fmt(h / 100, 2) + pc; };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("if_big")) + "</span><strong>" + e0(r.due) + "</strong></div>";
+      if (detail) {
+        if (o.mr) h += kv(t("if_r_mr"), e0(o.mr));
+        if (r.mrAllowance) h += kv(t("if_r_ab"), "−\u00a0" + e0(r.mrAllowance));
+        h += kv(t("if_r_re"), e0(o.re)) + kv(t("if_r_gross"), e0(r.gross), "total");
+        if (r.debtsAllowed) h += kv(t("if_r_debts"), "−\u00a0" + e0(r.debtsAllowed));
+      }
+      if (r.ifiDeducted) h += kv(t("if_r_ifided"), "−\u00a0" + e0(r.ifiDeducted));
+      h += kv(t("if_r_net"), e0(r.net), "total");
+      if (!r.liable) {
+        h += "<p><b>" + esc(t("if_not_liable")) + "</b></p>";
+        h += "<p class='small'>" + esc(t("if_gap", { x: e0(F.THR - r.net + 1) })) + "</p>";
+      } else {
+        h += "<h3>" + esc(t("if_h_scale")) + "</h3>";
+        F.slices(r.net).forEach(function (s) {
+          if (!s.rate) return;
+          var lbl = s.to === null ? t("if_r_slice_top", { a: e0(s.from), r: rate(s.rate) }) : t("if_r_slice", { a: e0(s.from), b: e0(s.to), r: rate(s.rate) });
+          h += kv(lbl, money(F.rdiv(s.tax4, 100) / 100, "EUR"));
+        });
+        h += kv(t("if_r_grosstax"), e0(r.grossTax));
+        if (r.decote) h += kv(t("if_r_decote"), "−\u00a0" + e0(r.decote));
+        if (r.donationRed) h += kv(t("if_r_don"), "−\u00a0" + e0(r.donationRed));
+        if (r.cap) h += kv(t("if_r_cap"), "−\u00a0" + e0(r.cap));
+        h += kv(t("if_r_due"), e0(r.due), "total");
+        h += kv(t("if_r_avg"), fmt(r.due * 100 / r.net, 2) + pc) + kv(t("if_r_marg"), rate(r.marginal));
+      }
+      if (r.dueAlt !== r.due) h += kv(t(o.self ? "if_r_alt_without" : "if_r_alt"), e0(r.dueAlt));
+      var notes = [];
+      if (r.mrDebtsExcess) notes.push(t("if_note_mrdebts", { x: e0(r.mrDebtsExcess) }));
+      if (r.debtCapped) notes.push(t("if_note_debtcap", { x: e0(r.debtCapLimit) }));
+      if (r.liable && r.decote) notes.push(t("if_note_decote"));
+      if (!o.self && r.liable && r.dueAlt < r.due) notes.push(t("if_note_self"));
+      if (r.liable && o.don && F.rdiv(o.don * F.DON, 100) > r.donationRed) notes.push(t("if_note_donlim"));
+      if (r.liable && o.income === null) notes.push(t("if_note_cap_hint"));
+      notes.push(t("if_note_declare"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Compound interest and French savings tax
   // Same rules as the savingsfr engine of the CalcPronto AI tools. Payments on the 1st of each month; interest of
   // rate/12 a month capitalised yearly ("annual") or monthly, or the fortnight rule of the regulated livrets (R221-4);
@@ -6559,6 +6690,12 @@
       bind(["mg-mode", "mg-cost", "mg-price", "mg-basis", "mg-markup", "mg-mrate", "mg-coef", "mg-coefbasis", "mg-costs", "mg-vat", "mg-qty", "mg-food"], Marge.render);
       Marge.render();
     }
+    if (page === "ifi") {
+      var ifp = CP.prefillIfi;
+      if (ifp) Object.keys(ifp).forEach(function (k) { var el = document.getElementById("if-" + k); if (el) { if (el.type === "checkbox") el.checked = !!ifp[k]; else el.value = ifp[k]; } });
+      bind(["if-mode", "if-mr", "if-re", "if-mrd", "if-od", "if-net", "if-self", "if-don", "if-income", "if-taxes"], Ifi.render);
+      Ifi.render();
+    }
     if (page === "pvmob") {
       var vmp = CP.prefillPvMob;
       if (vmp) Object.keys(vmp).forEach(function (k) { var el = document.getElementById("vm-" + k); if (el) { if (el.type === "checkbox") el.checked = !!vmp[k]; else el.value = vmp[k]; } });
@@ -6715,6 +6852,6 @@
     }
   }
 
-  window.CalcPronto = { PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
