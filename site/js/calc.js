@@ -3601,6 +3601,127 @@
     }
   };
 
+  // ------------------------------------------------------------ French late payment penalties (pénalités de retard)
+  // Same rules as the latepayfr engine of the CalcPronto AI tools (code de commerce L441-10 and D441-5, code de la
+  // commande publique R2192-31 to D2192-35): penalties = amount (cents, including VAT) x rate (hundredths of a percent)
+  // x days / 365, rounded half up to the cent; between professionals at the legal rate each day at the rate of its
+  // half-year (ECB rate of 1 January or 1 July + 10 points), a contractual rate for the whole delay, a public buyer at
+  // the ECB rate of the half-year in which the delay starts + 8 points. The ECB and legal interest rates come from the
+  // engine through CP.latepay (build.py): no copy here. Integers stay below 2^53 (amount <= 10 000 000 €, rate <= 50 %).
+  var LatePay = {
+    MAX: 1000000000, IND: 4000,
+    T: function () { return (CP.latepay && CP.latepay.h) || {}; },
+    first: function () { return dayNum((CP.latepay && CP.latepay.first) || "2023-01-01"); },
+    last: function () { return dayNum((CP.latepay && CP.latepay.last) || "2026-12-31"); },
+    hy: function (n) { var iso = isoOf(n); return iso.slice(0, 4) + "-H" + (+iso.slice(5, 7) <= 6 ? 1 : 2); },
+    hEnd: function (h) { return dayNum(h.slice(0, 4) + (h.slice(-1) === "1" ? "-06-30" : "-12-31")); },
+    company: function (h) { return LatePay.T()[h][0] + 1000; },
+    pub: function (h) { return LatePay.T()[h][0] + 800; },
+    floor: function (h) { return 3 * LatePay.T()[h][1]; },
+    // a x r x d / 3 650 000 rounded half up, exact for a x r x d < 2^53
+    pen: function (a, r, d) {
+      var n = a * r * d, den = 3650000, q = Math.floor(n / den), rem = n - q * den;
+      if (rem < 0) { q -= 1; rem += den; }
+      if (rem >= den) { q += 1; rem -= den; }
+      return 2 * rem >= den ? q + 1 : q;
+    },
+    split: function (due, paid) {
+      var out = [], d = due + 1;
+      while (d <= paid) { var h = LatePay.hy(d), e = Math.min(paid, LatePay.hEnd(h)); out.push({ h: h, a: d, b: e, n: e - d + 1 }); d = e + 1; }
+      return out;
+    },
+    // o: {amount (cents), due, paid (day numbers), debtor ('company' | 'public_buyer'), rate (hundredths of a percent or null)}
+    compute: function (o) {
+      var L = LatePay, parts = o.paid > o.due ? L.split(o.due, o.paid) : [], days = Math.max(0, o.paid - o.due), late = days > 0;
+      var periods = [];
+      if (late && o.debtor === "company" && o.rate === null) {
+        periods = parts.map(function (p) { var r = L.company(p.h); return { h: p.h, a: p.a, b: p.b, n: p.n, r: r, p: L.pen(o.amount, r, p.n) }; });
+      } else if (late) {
+        var r1 = o.debtor === "company" ? o.rate : L.pub(parts[0].h);
+        periods = [{ h: o.debtor === "public_buyer" ? parts[0].h : null, a: parts[0].a, b: parts[parts.length - 1].b, n: days, r: r1, p: L.pen(o.amount, r1, days) }];
+      }
+      var pen = periods.reduce(function (s, p) { return s + p.p; }, 0), ind = late ? L.IND : 0;
+      var alt = null, floor = null, cmp = null;
+      if (late && o.debtor === "company" && o.rate === null && parts.length > 1) {
+        var r0 = L.company(parts[0].h);
+        alt = { r: r0, p: L.pen(o.amount, r0, days) };
+      }
+      if (late && o.rate !== null) floor = parts.map(function (p) { return { h: p.h, f: L.floor(p.h), ok: o.rate >= L.floor(p.h) }; });
+      if (late) {
+        cmp = { legal: parts.reduce(function (s, p) { return s + L.pen(o.amount, L.company(p.h), p.n); }, 0),
+                pub: L.pen(o.amount, L.pub(parts[0].h), days),
+                floor: parts.reduce(function (s, p) { return s + L.pen(o.amount, L.floor(p.h), p.n); }, 0) };
+      }
+      var hp = L.hy(o.paid), lastRate = periods.length ? periods[periods.length - 1].r
+        : (o.debtor === "company" && o.rate === null && L.T()[hp] ? L.company(hp) : null);
+      return { days: days, late: late, periods: periods, pen: pen, ind: ind, total: pen + ind, totalInv: o.amount + pen + ind,
+               perDay: lastRate ? L.pen(o.amount, lastRate, 1) : null, alt: alt, floor: floor, cmp: cmp, halves: parts.length };
+    },
+    hlabel: function (h) { return t(h.slice(-1) === "1" ? "lp_h1" : "lp_h2", { y: h.slice(0, 4) }); },
+    rate: function (r) { return fmt(r / 100, 2) + (CP.lang === "en" ? "%" : "\u00a0%"); },
+    day: function (n) {
+      var s = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(n * 86400000));
+      return CP.lang === "fr" && isoOf(n).slice(8) === "01" ? s.replace(/^1(?=\s)/, "1er") : s;
+    },
+    render: function () {
+      var L = LatePay, out = $("#result");
+      var box = $("#lp-rate-box"), debtor = $("#lp-debtor").value;
+      if (box) box.hidden = debtor !== "company";
+      var amount = num($("#lp-amount").value), due = dayNum($("#lp-due").value), paid = dayNum($("#lp-paid").value);
+      if (!isFinite(amount) || amount <= 0 || !isFinite(due) || !isFinite(paid)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (Math.round(amount * 100) > L.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("lp_max")) + "</p>"; return; }
+      if (due < L.first() - 1 || paid > L.last()) { out.innerHTML = "<p class='hint'>" + esc(t("lp_err_range")) + "</p>"; return; }
+      var rate = null, rv = debtor === "company" ? String($("#lp-rate").value || "").trim() : "";
+      if (rv !== "") {
+        var x = num(rv.replace("%", ""));
+        if (!isFinite(x) || x <= 0 || x > 50 || Math.abs(x * 100 - Math.round(x * 100)) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("lp_rate_bad")) + "</p>"; return; }
+        rate = Math.round(x * 100);
+      }
+      var o = { amount: Math.round(amount * 100), due: due, paid: paid, debtor: debtor, rate: rate };
+      var r = L.compute(o);
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("lp_big") + "</span><strong>" + e(r.total) + "</strong></div>";
+      h += kv(t("lp_days"), String(r.days));
+      h += kv(t(debtor === "public_buyer" ? "lp_pen_public" : "lp_pen"), e(r.pen));
+      h += kv(t("lp_ind"), e(r.ind));
+      h += kv(t("lp_total_inv"), e(r.totalInv), "total");
+      if (r.late && r.perDay !== null) h += kv(t("lp_per_day", { r: L.rate(r.periods[r.periods.length - 1].r) }), e(r.perDay));
+      if (r.late) {
+        h += "<p class='small'><b>" + esc(t("lp_periods")) + "</b></p><div class='table-wrap'><table class='data' id='lp-periods'><thead><tr><th>" + esc(t("lp_col_period")) +
+             "</th><th>" + esc(t("lp_col_days")) + "</th><th>" + esc(t("lp_col_rate")) + "</th><th>" + esc(t("lp_col_pen")) + "</th></tr></thead><tbody>";
+        r.periods.forEach(function (p) {
+          var lab = (p.h ? L.hlabel(p.h) : t("lp_contract")) + " — " + t("lp_range", { a: L.day(p.a), b: L.day(p.b) });
+          h += "<tr><th>" + esc(lab) + "</th><td>" + p.n + "</td><td>" + L.rate(p.r) + "</td><td>" + e(p.p) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+        h += "<p class='small'><b>" + esc(t("lp_compare")) + "</b></p><div class='table-wrap'><table class='data' id='lp-cmp'><thead><tr><th>" + esc(t("lp_col_case")) +
+             "</th><th>" + esc(t("lp_col_pen")) + "</th><th>" + esc(t("lp_total_inv")) + "</th></tr></thead><tbody>";
+        [["lp_cmp_legal", r.cmp.legal], ["lp_cmp_public", r.cmp.pub], ["lp_cmp_floor", r.cmp.floor]].forEach(function (c) {
+          h += "<tr><th>" + esc(t(c[0])) + "</th><td>" + e(c[1]) + "</td><td>" + e(o.amount + c[1] + L.IND) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+      }
+      var notes = [];
+      if (!r.late) notes.push(t("lp_not_late"));
+      else if (debtor === "company") {
+        if (rate === null) {
+          notes.push(t("lp_note_calc"));
+          if (r.alt) notes.push(t("lp_note_split", { n: r.halves, r: L.rate(r.alt.r), p: e(r.alt.p) }));
+        } else {
+          notes.push(t("lp_note_contract", { r: L.rate(rate) }));
+          r.floor.forEach(function (f) { if (!f.ok) notes.push(t("lp_note_floor", { f: L.rate(f.f), h: L.hlabel(f.h), p: e(r.cmp.legal) })); });
+        }
+        notes.push(t("lp_note_ind"));
+        notes.push(t("lp_note_start"));
+      } else {
+        notes.push(t("lp_note_public", { h: L.hlabel(r.periods[0].h) }));
+      }
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -5761,6 +5882,12 @@
       bind(["rv-rent", "rv-period", "rv-region", "rv-lease", "rv-dpe", "rv-since"], Irl.render);
       Irl.render();
     }
+    if (page === "latepay") {
+      var lpp = CP.prefillLatePay;
+      if (lpp) Object.keys(lpp).forEach(function (k) { var el = document.getElementById("lp-" + k); if (el) el.value = lpp[k]; });
+      bind(["lp-amount", "lp-due", "lp-paid", "lp-debtor", "lp-rate"], LatePay.render);
+      LatePay.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -5892,6 +6019,6 @@
     }
   }
 
-  window.CalcPronto = { LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
