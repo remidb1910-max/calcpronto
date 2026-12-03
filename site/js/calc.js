@@ -3880,6 +3880,162 @@
     }
   };
 
+  // ------------------------------------------------------------ Break-even point (seuil de rentabilité, point mort)
+  // Same rules as the breakevenfr engine of the CalcPronto AI tools: seuil de rentabilité = fixed costs / taux de marge
+  // sur coûts variables (Bpifrance Création), units = fixed costs / unit contribution margin (economie.gouv.fr), point
+  // mort = break-even / expected turnover x 365 or 360 days, day of the year = next whole day, date = start + day - 1
+  // (365 days only). Amounts in integer cents, exact arithmetic with BigInt: break-even turnover rounded up to the cent,
+  // units up to a whole unit, days and months in tenths rounded up; result and safety margin rounded half up (away from
+  // zero). A contribution margin rate below 0,01 % has no realistic break-even point; the point mort and the share of
+  // the safety margin are given while the break-even is at most 100 times the expected turnover.
+  var Seuil = {
+    MAX: 100000000000, UMAX: 1000000000, QMAX: 1000000000, VATS: [2000, 1300, 1000, 850, 550, 210, 175, 105, 90, 0],
+    rdiv: function (n, d) { return n < 0n ? -Seuil.rdiv(-n, d) : (2n * n + d) / (2n * d); },     // BigInt, d > 0
+    cdiv: function (n, d) { return n >= 0n ? (n + d - 1n) / d : -((-n) / d); },                    // BigInt, d > 0
+    htOf: function (ttc, v) { return Number(Seuil.rdiv(BigInt(ttc) * 10000n, BigInt(10000 + v))); },
+    // o: {fixed, mode ('turnover' | 'unit' | 'rate'), turnover, variable, price (HT), unitVar, qty, rate (hundredths),
+    // target, basis (365 | 360), period ('year' | 'month')}: integers (cents) or null. Returns integers or null.
+    compute: function (o) {
+      var S = Seuil, B = BigInt, num, den, ca = o.turnover;
+      if (o.mode === "turnover") { num = B(o.turnover - o.variable); den = B(o.turnover); }
+      else if (o.mode === "unit") { num = B(o.price - o.unitVar); den = B(o.price); if (o.qty !== null) ca = o.qty * o.price; }
+      else { num = B(o.rate); den = 10000n; }
+      var N = function (x) { return x === null ? null : Number(x); };
+      var r = { mode: o.mode, period: o.period, basis: o.basis, fixed: o.fixed, price: o.price, unitVar: o.unitVar,
+                unitMargin: o.mode === "unit" ? o.price - o.unitVar : null, qty: o.qty, turnover: ca, variable: null, margin: null,
+                rate: N(S.rdiv(num * 10000n, den)), reachable: num > 0n, low: false, profit: null, sr: null, srMonth: null, srYear: null,
+                units: null, safety: null, safetyPct: null, pmDays: null, pmDay: null, pmMonths: null, pmReached: null,
+                target: o.target, targetTurnover: null, targetUnits: null };
+      var fixed = B(o.fixed);
+      if (ca !== null) {
+        var cab = B(ca);
+        r.margin = o.mode === "turnover" ? o.turnover - o.variable : N(S.rdiv(cab * num, den));
+        r.variable = ca - r.margin;
+        r.profit = N(S.rdiv(cab * num - fixed * den, den));
+      }
+      if (num <= 0n) return r;
+      if (num * 10000n < den) { r.low = true; return r; }
+      var need = fixed * den, basis = B(o.basis);
+      r.sr = N(S.cdiv(need, num));
+      if (o.period === "year") { r.srYear = r.sr; r.srMonth = N(S.cdiv(need, num * 12n)); }
+      else { r.srMonth = r.sr; r.srYear = N(S.cdiv(need * 12n, num)); }
+      if (o.price !== null) r.units = N(S.cdiv(need, num * B(o.price)));
+      if (ca !== null && ca > 0) {
+        var c = B(ca), gap = c * num - need;
+        r.safety = N(S.rdiv(gap, num));
+        if (need <= 100n * num * c) {
+          r.safetyPct = N(S.rdiv(gap * 10000n, num * c));
+          r.pmDays = N(S.cdiv(need * basis * 10n, num * c));
+          r.pmDay = N(S.cdiv(need * basis, num * c));
+          r.pmMonths = N(S.cdiv(need * 120n, num * c));
+          r.pmReached = need <= num * c;
+        }
+      }
+      if (o.target !== null) {
+        var ft = (fixed + B(o.target)) * den;
+        r.targetTurnover = N(S.cdiv(ft, num));
+        if (o.price !== null) r.targetUnits = N(S.cdiv(ft, num * B(o.price)));
+      }
+      return r;
+    },
+    cents: function (s) { var x = num(s); return isFinite(x) ? Math.round(x * 100) : NaN; },
+    pctText: function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); },
+    render: function () {
+      var S = Seuil, out = $("#result"), mode = $("#sr-mode").value, basisP = $("#sr-basis").value;
+      var show = function (id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; };
+      show("sr-ca-box", mode !== "unit"); show("sr-cv-box", mode === "turnover"); show("sr-rate-box", mode === "rate");
+      show("sr-cvu-box", mode === "unit"); show("sr-qty-box", mode === "unit"); show("sr-vat-box", basisP === "ttc");
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var opt = function (id) { var s = String($(id).value || "").trim(); return s === "" ? null : S.cents(s); };
+      var period = $("#sr-period").value, basis = parseInt($("#sr-days").value, 10), vat = parseInt($("#sr-vat").value, 10);
+      var fixed = S.cents($("#sr-fixed").value);
+      if (!isFinite(fixed) || fixed <= 0) return fill();
+      if (fixed > S.MAX) return bad("sr_err_max");
+      var target = opt("#sr-target"), priceIn = opt("#sr-price"), price = null, ca = null, cv = null, cvu = null, qty = null, rate = null;
+      if (target !== null && (!isFinite(target) || target < 0)) return fill();
+      if (target !== null && target > S.MAX) return bad("sr_err_max");
+      if (priceIn !== null) {
+        if (!isFinite(priceIn) || priceIn <= 0) return fill();
+        if (priceIn > S.UMAX) return bad("sr_err_max");
+        price = basisP === "ttc" ? S.htOf(priceIn, vat) : priceIn;
+        if (price <= 0) return fill();
+      }
+      if (mode === "unit") {
+        if (price === null) return fill();
+        cvu = S.cents($("#sr-cvu").value);
+        if (!isFinite(cvu) || cvu < 0) return fill();
+        if (cvu > S.UMAX) return bad("sr_err_max");
+        var qs = String($("#sr-qty").value || "").trim();
+        if (qs !== "") {
+          qty = num(qs);
+          if (!isFinite(qty)) return fill();
+          if (qty < 1 || qty > S.QMAX || qty !== Math.floor(qty)) return bad("sr_err_qty");
+          if (qty * price > S.MAX) return bad("sr_err_max");
+        }
+      } else {
+        ca = opt("#sr-ca");
+        if (ca !== null && (!isFinite(ca) || ca <= 0)) return fill();
+        if (ca !== null && ca > S.MAX) return bad("sr_err_max");
+        if (mode === "turnover") {
+          if (ca === null) return fill();
+          cv = S.cents($("#sr-cv").value);
+          if (!isFinite(cv) || cv < 0) return fill();
+          if (cv > S.MAX) return bad("sr_err_max");
+        } else {
+          var x = num(String($("#sr-rate").value || "").replace("%", ""));
+          if (!isFinite(x)) return fill();
+          rate = Math.round(x * 100);
+          if (Math.abs(x * 100 - rate) > 1e-6 || rate <= 0 || rate > 10000) return bad("sr_err_rate");
+        }
+      }
+      var r = S.compute({ fixed: fixed, mode: mode, turnover: ca, variable: cv, price: price, unitVar: cvu, qty: qty, rate: rate,
+                          target: target, basis: basis, period: period });
+      if (r.low) return bad("sr_err_low");
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var per = period === "year" ? "year" : "month", other = period === "year" ? "month" : "year", h;
+      if (r.reachable) h = "<div class='big'><span>" + esc(t("sr_big_" + per)) + "</span><strong>" + e(r.sr) + "</strong></div>";
+      else h = "<div class='big'><span>" + esc(t("sr_big_" + per)) + "</span><strong>" + esc(t("sr_big_none")) + "</strong></div>";
+      h += kv(t("sr_r_rate"), r.rate > 0 ? S.pctText(r.rate) : "—");
+      if (r.unitMargin !== null) h += kv(t("sr_r_unit_margin"), e(r.unitMargin));
+      if (basisP === "ttc" && price !== null) h += kv(t("sr_r_price_ht"), e(price));
+      if (r.reachable) {
+        h += kv(t("sr_r_" + other), e(other === "month" ? r.srMonth : r.srYear));
+        if (r.units !== null) h += kv(t("sr_r_units"), fmt(r.units, 0));
+      }
+      if (r.turnover !== null) {
+        h += kv(r.qty !== null ? t("sr_r_ca_qty", { q: fmt(r.qty, 0) }) : t("sr_r_ca"), e(r.turnover));
+        h += kv(t("sr_r_cv"), e(r.variable)) + kv(t("sr_r_margin"), e(r.margin)) + kv(t("sr_r_fixed"), e(r.fixed));
+        h += kv(t(r.profit < 0 ? "sr_r_loss" : "sr_r_profit"), e(r.profit), "total");
+        if (r.safety !== null) h += kv(t("sr_r_safety"), e(r.safety) + (r.safetyPct !== null ? " (" + S.pctText(r.safetyPct) + ")" : ""));
+        if (r.pmDays !== null) {
+          var days = t("sr_days", { d: fmt(r.pmDays / 10, 1) });
+          h += kv(t("sr_r_pm", { b: String(basis) }), r.pmReached ? days + " · " + esc(t("sr_day", { n: String(r.pmDay) })) : esc(t("sr_pm_not")) + " (" + days + ")");
+          if (r.pmReached) h += kv(t("sr_r_months"), t("sr_months", { m: fmt(r.pmMonths / 10, 1) }));
+          var st = dayNum($("#sr-start").value);
+          if (r.pmReached && basis === 365 && isFinite(st)) h += kv(t("sr_r_date"), showDate(st + r.pmDay - 1));
+        }
+      }
+      if (r.targetTurnover !== null) {
+        h += kv(t("sr_r_target", { x: e(r.target) }), e(r.targetTurnover));
+        if (r.targetUnits !== null) h += kv(t("sr_r_target_units"), fmt(r.targetUnits, 0));
+      }
+      if (r.turnover !== null && r.profit >= 0) h += chart([{ l: t("sr_ch_var"), v: r.variable }, { l: t("sr_ch_fixed"), v: r.fixed }, { l: t("sr_ch_profit"), v: r.profit }]);
+      var notes = [];
+      if (!r.reachable) notes.push(t("sr_note_none"));
+      else {
+        notes.push(t("sr_note_round"));
+        if (r.pmReached === false) notes.push(t("sr_note_loss"));
+        if (r.pmDays !== null) notes.push(t("sr_note_season", { b: String(basis) }));
+        else if (r.safety !== null) notes.push(t("sr_note_far"));
+      }
+      if (basisP === "ttc" && price !== null) notes.push(t("sr_note_ttc"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -6052,6 +6208,12 @@
       bind(["mg-mode", "mg-cost", "mg-price", "mg-basis", "mg-markup", "mg-mrate", "mg-coef", "mg-coefbasis", "mg-costs", "mg-vat", "mg-qty", "mg-food"], Marge.render);
       Marge.render();
     }
+    if (page === "seuil") {
+      var srp = CP.prefillSeuil;
+      if (srp) Object.keys(srp).forEach(function (k) { var el = document.getElementById("sr-" + k); if (el) el.value = srp[k]; });
+      bind(["sr-mode", "sr-period", "sr-fixed", "sr-ca", "sr-cv", "sr-rate", "sr-price", "sr-basis", "sr-vat", "sr-cvu", "sr-qty", "sr-target", "sr-days", "sr-start"], Seuil.render);
+      Seuil.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -6183,6 +6345,6 @@
     }
   }
 
-  window.CalcPronto = { Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

@@ -1961,6 +1961,56 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/margin-markup-calculator/"/>
   </url>
   <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/break-even-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/break-even-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-punto-de-equilibrio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-punto-di-pareggio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/break-even-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/en/break-even-calculator/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/break-even-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/break-even-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-punto-de-equilibrio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-punto-di-pareggio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/break-even-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/de/break-even-rechner/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/break-even-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/break-even-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-punto-de-equilibrio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-punto-di-pareggio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/break-even-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/es/calculadora-punto-de-equilibrio/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/break-even-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/break-even-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-punto-de-equilibrio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-punto-di-pareggio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/break-even-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/it/calcolo-punto-di-pareggio/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/break-even-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/break-even-rechner/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-punto-de-equilibrio/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-punto-di-pareggio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/break-even-calculator/"/>
+  </url>
+  <url>
     <loc>https://calcpronto.com/fr/calcul-penalites-de-retard/</loc>
     <lastmod>2026-11-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-penalites-de-retard/"/>
@@ -13535,6 +13585,126 @@
     <lastmod>2026-11-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-70-pourcent/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-marge/taux-de-marque-70-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-10000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-10000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-10000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-20000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-20000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-20000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-30000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-30000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-30000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-40000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-40000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-40000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-50000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-50000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-50000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-60000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-60000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-60000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-80000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-80000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-80000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-100000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-100000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-100000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-150000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-150000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-150000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-200000-euros/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-200000-euros/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/charges-fixes-200000-euros/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-20-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-20-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-20-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-25-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-25-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-25-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-30-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-30-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-30-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-35-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-35-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-35-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-40-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-40-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-40-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-50-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-50-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-50-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-60-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-60-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-60-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-70-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-70-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-70-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-80-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-80-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-80-pourcent/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-90-pourcent/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-90-pourcent/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/fr/calcul-seuil-de-rentabilite/marge-sur-couts-variables-90-pourcent/"/>
   </url>
   <url>
     <loc>https://calcpronto.com/fr/calcul-pension-alimentaire/pension-alimentaire-1000-euros/</loc>
