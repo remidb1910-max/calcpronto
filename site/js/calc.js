@@ -4928,6 +4928,112 @@
     }
   };
 
+  // ------------------------------------------------------------ French tax on a securities gain (plus-values mobilières)
+  // Same rules as the secgainsfr engine of the CalcPronto AI tools (sales of 2026): exact integers, amounts in cents,
+  // rates in hundredths of a percent; the progressive scale option uses IncomeTax.compute (same rules as incometaxfr).
+  var PvMob = {
+    MAX: 10000000000, IR: 1280, PS: 1860, CSG: 680, AB: 6500,
+    pct: function (c, r) { return Math.floor((2 * c * r + 10000) / 20000); },               // c >= 0, half up
+    tax: function (cents, o) {                                                            // income tax due (cents)
+      var inc = Math.floor((2 * cents + 100) / 200);                                     // euros, half up
+      var r = IncomeTax.compute(inc, { couple: o.couple, children: o.children, shared: 0, alone: false, disabled: 0,
+                                       veteran: false, caseL: false, dchildren: 0, dshared: 0 });
+      return { due: r.due * 100, marginal: inc > 0 ? r.marginal : 0 };
+    },
+    // o: {gain, yl, cl (cents), account ('cto' | 'pea'), pea5 (bool), ab (hundredths of a percent), income (euros or
+    // null), couple (bool), children}. Returns the integers of compute_cents of the Python engine.
+    compute: function (o) {
+      var P = PvMob, pea = o.account === "pea", yl = pea ? 0 : o.yl, cl = pea ? 0 : o.cl, ab = pea ? 0 : o.ab;
+      var net0 = o.gain - yl, used = Math.min(Math.max(net0, 0), cl), net = Math.max(net0, 0) - used;
+      var exempt = pea && o.pea5, ir = exempt ? 0 : P.pct(net, P.IR), ps = P.pct(net, P.PS);
+      var r = { gain: o.gain, yearLosses: yl, carriedLosses: cl, net0: net0, carriedUsed: used, net: net,
+                lossYear: Math.max(-net0, 0), carriedLeft: cl - used, carry: Math.max(-net0, 0) + cl - used, irExempt: exempt,
+                flatIr: ir, flatPs: ps, flatTotal: ir + ps, abatementRate: ab, abatement: null, taxable: null, irWithout: null,
+                irWith: null, barIr: null, barTotal: null, csgDed: null, marginal: null, marginalWith: null,
+                best: net === 0 ? "none" : (exempt ? "pea" : "flat"), saving: 0 };
+      if (o.income === null || exempt) return r;
+      var a = P.pct(net, ab), taxable = net - a, w0 = P.tax(o.income * 100, o), w1 = P.tax(o.income * 100 + taxable, o);
+      r.abatement = a; r.taxable = taxable; r.irWithout = w0.due; r.irWith = w1.due; r.barIr = w1.due - w0.due;
+      r.barTotal = r.barIr + ps; r.csgDed = P.pct(net, P.CSG); r.marginal = w0.marginal; r.marginalWith = w1.marginal;
+      if (net > 0) { r.best = r.barIr < ir ? "scale" : "flat"; r.saving = Math.abs(ir - r.barIr); }
+      return r;
+    },
+    cents: function (s) { var x = num(s); return isFinite(x) ? Math.round(x * 100) : NaN; },
+    render: function () {
+      var P = PvMob, out = $("#result"), acc = $("#vm-account").value, mode = $("#vm-mode").value, pea = acc === "pea";
+      var show = function (id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; };
+      show("vm-pea5-box", pea); show("vm-cto-box", !pea); show("vm-prices-box", mode === "prices"); show("vm-gain-box", mode === "gain");
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var opt = function (id, dflt) { var s = String($(id).value || "").trim(); return s === "" ? dflt : P.cents(s); };
+      var gain, sale = null, buy = null, fees = 0;
+      if (mode === "prices") {
+        sale = opt("#vm-sale", NaN); buy = opt("#vm-buy", NaN); fees = opt("#vm-fees", 0);
+        if (!isFinite(sale) || !isFinite(buy) || !isFinite(fees) || sale < 0 || buy < 0 || fees < 0) return fill();
+        if (sale > P.MAX || buy > P.MAX || fees > P.MAX) return bad("vm_err_max");
+        gain = sale - buy - fees;
+      } else {
+        gain = opt("#vm-gain", NaN);
+        if (!isFinite(gain)) return fill();
+        if (Math.abs(gain) > P.MAX) return bad("vm_err_max");
+      }
+      var yl = pea ? 0 : opt("#vm-ylosses", 0), cl = pea ? 0 : opt("#vm-closses", 0);
+      if (!isFinite(yl) || !isFinite(cl) || yl < 0 || cl < 0) return fill();
+      if (yl > P.MAX || cl > P.MAX) return bad("vm_err_max");
+      var incS = String($("#vm-income").value || "").trim(), income = null;
+      if (incS !== "") {
+        var ix = num(incS);
+        if (!isFinite(ix) || ix < 0) return fill();
+        if (ix > 100000000) return bad("vm_err_max");
+        income = Math.floor((2 * Math.round(ix * 100) + 100) / 200);
+      }
+      var couple = $("#vm-sit").value === "couple", kids = IncomeTax.int("vm-children");
+      var before = !pea && $("#vm-before2018").checked, pea5 = $("#vm-pea5").value === "over";
+      var r = P.compute({ gain: gain, yl: yl, cl: cl, account: acc, pea5: pea5, ab: before ? P.AB : 0, income: income, couple: couple, children: kids });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var due = r.best === "scale" ? r.barTotal : r.flatTotal, h;
+      h = "<div class='big'><span>" + esc(t("vm_big")) + "</span><strong>" + e(due) + "</strong></div>";
+      if (r.best === "scale") h += "<p class='small'>" + esc(t("vm_big_scale")) + "</p>";
+      if (mode === "prices") h += kv(t("vm_r_sale"), e(sale)) + kv(t("vm_r_buy"), "− " + e(buy)) + (fees ? kv(t("vm_r_fees"), "− " + e(fees)) : "");
+      h += kv(t(gain < 0 ? (pea ? "vm_r_pea_loss" : "vm_r_loss") : (pea ? "vm_r_pea_gain" : "vm_r_gain")), e(gain));
+      if (r.yearLosses) h += kv(t("vm_r_ylosses"), "− " + e(r.yearLosses));
+      if (r.carriedUsed) h += kv(t("vm_r_cused"), "− " + e(r.carriedUsed));
+      h += kv(t("vm_r_net"), e(r.net), "total");
+      if (r.net > 0) {
+        h += "<h3>" + esc(t(r.irExempt ? "vm_h_pea" : "vm_h_flat")) + "</h3>";
+        h += kv(t("vm_r_ir_flat"), r.irExempt ? esc(t("vm_exempt")) : e(r.flatIr));
+        h += kv(t("vm_r_ps"), e(r.flatPs)) + kv(t("vm_r_total"), e(r.flatTotal), "total");
+        if (r.barIr !== null) {
+          h += "<h3>" + esc(t("vm_h_scale")) + "</h3>";
+          if (r.abatementRate) h += kv(t("vm_r_ab"), "− " + e(r.abatement));
+          h += kv(t("vm_r_taxable"), e(r.taxable));
+          h += kv(t("vm_r_ir0"), e(r.irWithout)) + kv(t("vm_r_ir1"), e(r.irWith));
+          h += kv(t("vm_r_ir_scale"), e(r.barIr)) + kv(t("vm_r_ps"), e(r.flatPs)) + kv(t("vm_r_total"), e(r.barTotal), "total");
+          var pc = CP.lang === "en" ? "%" : "\u00a0%";
+          h += kv(t("vm_r_tmi"), r.marginal + pc + " → " + r.marginalWith + pc);
+          h += kv(t("vm_r_csg"), e(r.csgDed));
+          h += "<p><b>" + esc(r.saving === 0 ? t("vm_same") : t(r.best === "scale" ? "vm_best_scale" : "vm_best_flat", { x: e(r.saving) })) + "</b></p>";
+        }
+        h += kv(t("vm_r_after"), e(gain - due), "total");
+        h += chart([{ l: t("vm_ch_after"), v: gain - due }, { l: t("vm_ch_ir"), v: r.best === "scale" ? r.barIr : r.flatIr }, { l: t("vm_ch_ps"), v: r.flatPs }]);
+      }
+      if (r.carry > 0) h += kv(t("vm_r_carry"), e(r.carry));
+      var notes = [];
+      if (pea) notes.push(t(pea5 ? "vm_note_pea5" : "vm_note_pea_under"));
+      else if (gain < 0) notes.push(t("vm_note_loss"));
+      if (r.net > 0 && !r.irExempt) {
+        notes.push(t("vm_note_option"));
+        if (r.abatementRate) notes.push(t("vm_note_ab"));
+        if (r.barIr === null) notes.push(t("vm_note_income"));
+        else notes.push(t("vm_note_scale"));
+      }
+      if (r.net > 0) notes.push(t("vm_note_declare"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Compound interest and French savings tax
   // Same rules as the savingsfr engine of the CalcPronto AI tools. Payments on the 1st of each month; interest of
   // rate/12 a month capitalised yearly ("annual") or monthly, or the fortnight rule of the regulated livrets (R221-4);
@@ -6453,6 +6559,12 @@
       bind(["mg-mode", "mg-cost", "mg-price", "mg-basis", "mg-markup", "mg-mrate", "mg-coef", "mg-coefbasis", "mg-costs", "mg-vat", "mg-qty", "mg-food"], Marge.render);
       Marge.render();
     }
+    if (page === "pvmob") {
+      var vmp = CP.prefillPvMob;
+      if (vmp) Object.keys(vmp).forEach(function (k) { var el = document.getElementById("vm-" + k); if (el) { if (el.type === "checkbox") el.checked = !!vmp[k]; else el.value = vmp[k]; } });
+      bind(["vm-account", "vm-pea5", "vm-mode", "vm-sale", "vm-buy", "vm-fees", "vm-gain", "vm-ylosses", "vm-closses", "vm-before2018", "vm-income", "vm-sit", "vm-children"], PvMob.render);
+      PvMob.render();
+    }
     if (page === "seuil") {
       var srp = CP.prefillSeuil;
       if (srp) Object.keys(srp).forEach(function (k) { var el = document.getElementById("sr-" + k); if (el) el.value = srp[k]; });
@@ -6603,6 +6715,6 @@
     }
   }
 
-  window.CalcPronto = { BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
