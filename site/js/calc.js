@@ -3655,6 +3655,171 @@
     }
   };
 
+  // ------------------------------------------------------------ French debt-to-income ratio (taux d'endettement, HCSF)
+  // Same rules as the debtratiofr engine of the CalcPronto AI tools (décision D-HCSF-2021-7 amended in 2023): yearly
+  // loan charges of all the loans, insurance included, over yearly income, maximum over the years of the loans, 35 %.
+  // Integers only: charges in cents, income in hundredths of a cent (rents x retained %), ratios in hundredths of a %.
+  var DebtRatio = {
+    MAT: 300, MAT_DEF: 324, TERM_DEFAULT: 300, MAX_INCOME: 1000000000, MAX_PAY: 100000000, MAX_CAP: 10000000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    fdiv: function (a, b) { var m = ((a % b) + b) % b; return (a - m) / b; },
+    overlap: function (s, n, y) { var f = 12 * (y - 1) + 1, l = 12 * y; return Math.max(0, Math.min(s + n - 1, l) - Math.max(s, f) + 1); },
+    yearly: function (loans, years) {
+      var out = [];
+      for (var y = 1; y <= years; y++) { var c = 0; loans.forEach(function (L) { c += L.pay * DebtRatio.overlap(L.start, L.months, y); }); out.push(c); }
+      return out;
+    },
+    // charges (cents) / income (hundredths of a cent), in hundredths of a percent, rounded half up
+    pct: function (charges, inc100) { var n = BigInt(charges) * 1000000n, d = BigInt(inc100); return Number((2n * n + d) / (2n * d)); },
+    ok: function (charges, a100) { return 10000 * charges <= 35 * a100; },
+    largest: function (a100, existing, months) {
+      var D = DebtRatio, years = Math.ceil(months / 12), ex = D.yearly(existing, years), best = null;
+      for (var y = 1; y <= years; y++) {
+        var cap = D.fdiv(35 * a100 - 10000 * ex[y - 1], 10000 * D.overlap(1, months, y));
+        if (best === null || cap < best) best = cap;
+      }
+      return Math.max(0, best);
+    },
+    ins: function (cap, im) { return DebtRatio.rdiv(cap * im, 1200000); },
+    maxPrincipal: function (budget, rm, n, im) {
+      if (budget <= 0) return 0;
+      var cost = function (e) { return Prepay.pay(e * 100, rm, n) + DebtRatio.ins(e * 100, im); };
+      var lo = 0, hi = Math.floor(budget * n / 100) + 1;
+      while (cost(hi) <= budget) hi *= 2;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (cost(mid) <= budget) lo = mid; else hi = mid; }
+      return lo;
+    },
+    // o: {income, rent, deduct (cents), retained (%), loans: [{pay (cents), months}], mode ('amount' | 'payment' | 'none'),
+    // cap (cents), rm, im (thousandths of a percent), pay (cents), months, def (months), tol (bool)}
+    compute: function (o) {
+      var D = DebtRatio, inc100 = 100 * o.income + o.rent * o.retained - 100 * o.deduct;
+      if (inc100 <= 0) return { error: "income" };
+      var a100 = 12 * inc100, existing = o.loans.map(function (L) { return { pay: L.pay, start: 1, months: L.months }; });
+      var nw = [], loan = null, months = null;
+      if (o.mode === "amount") {
+        months = o.months;
+        var p = Prepay.pay(o.cap, o.rm, months), i = D.ins(o.cap, o.im);
+        nw = [{ pay: p + i, start: 1, months: months }]; loan = { pay: p + i, excl: p, ins: i };
+      } else if (o.mode === "payment") {
+        months = o.months; nw = [{ pay: o.pay, start: 1, months: months }]; loan = { pay: o.pay };
+      }
+      var all = existing.concat(nw), horizon = all.length ? Math.max.apply(null, all.map(function (L) { return L.start + L.months - 1; })) : 12;
+      var years = Math.ceil(horizon / 12), ch = D.yearly(all, years), ex = D.yearly(existing, years);
+      var m1 = 0, exm1 = 0;
+      all.forEach(function (L) { if (L.start === 1) m1 += L.pay; });
+      existing.forEach(function (L) { exm1 += L.pay; });
+      var worst = 0;
+      for (var k = 1; k < years; k++) if (ch[k] > ch[worst]) worst = k;
+      var term = months !== null ? months : D.TERM_DEFAULT, maxPay = D.largest(a100, existing, term);
+      var periods = [];
+      ch.forEach(function (c, idx) {
+        var last = periods[periods.length - 1];
+        if (last && last.c === c) last.b = idx + 1; else periods.push({ a: idx + 1, b: idx + 1, c: c });
+      });
+      periods.forEach(function (P) { P.avg = D.rdiv(P.c, 12); P.pct = D.pct(P.c, a100); P.ok = D.ok(P.c, a100); });
+      var left100 = inc100 - 100 * m1;
+      var r = { income: D.rdiv(inc100, 100), annual: D.rdiv(a100, 100), rentRet: D.rdiv(o.rent * o.retained, 100),
+                exM1: exm1, exPct: D.pct(ex[0], a100), exPct1: D.pct(exm1, inc100), exOk: D.ok(Math.max.apply(null, ex), a100),
+                maxPay: maxPay, term: term, periods: periods, loan: loan, n: all.length };
+      if (loan) {
+        var total = months + o.def;
+        r.m1 = m1; r.first = D.pct(m1, inc100); r.pct = D.pct(ch[worst], a100); r.worst = worst + 1; r.charges = ch[worst];
+        r.ok = D.ok(ch[worst], a100); r.left = left100 >= 0 ? D.rdiv(left100, 100) : -D.rdiv(-left100, 100);
+        r.margin = maxPay - loan.pay;
+        r.matOk = total <= D.MAT || (o.def > 0 && o.tol && total <= D.MAT_DEF && months <= D.MAT);
+        r.maturity = total; r.compliant = r.ok && r.matOk;
+        if (o.mode === "amount") r.maxCap = D.maxPrincipal(maxPay, o.rm, months, o.im);
+      } else {
+        r.charges = ex[0]; r.compliant = r.exOk;
+      }
+      return r;
+    },
+    pctText: function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); },
+    read: function () {
+      var v = function (id) { var x = num($("#" + id).value); return isFinite(x) ? x : 0; };
+      var income = num($("#dr-income").value), mode = $("#dr-mode").value;
+      $("#dr-amount-box").hidden = mode !== "amount";
+      $("#dr-payment-box").hidden = mode !== "payment";
+      $("#dr-term-box").hidden = mode === "none";
+      if (!isFinite(income) || income < 0) return { hint: "fill_fields" };
+      var loans = [];
+      for (var i = 1; i <= 2; i++) {
+        var p = v("dr-p" + i), m = v("dr-m" + i);
+        if (p > 0 || m > 0) {
+          if (!(p > 0) || !(m >= 1 && m <= 600 && m === Math.floor(m))) return { hint: "dr_err_term" };
+          loans.push({ pay: Math.round(p * 100), months: m });
+        }
+      }
+      var o = { income: Math.round(income * 100), rent: Math.round(v("dr-rent") * 100), retained: Math.round(v("dr-retained")),
+                deduct: Math.round(v("dr-deduct") * 100), loans: loans, mode: mode, def: Math.round(v("dr-def")), tol: $("#dr-tol").checked };
+      if (o.retained < 0 || o.retained > 100 || o.def < 0 || o.def > 60) return { hint: "fill_fields" };
+      if (o.income > DebtRatio.MAX_INCOME || o.rent > DebtRatio.MAX_INCOME || loans.some(function (L) { return L.pay > DebtRatio.MAX_PAY; })) return { hint: "dr_max" };
+      if (mode !== "none") {
+        var years = num($("#dr-years").value);
+        if (!(years > 0 && years <= 40 && Math.round(years * 12) === years * 12)) return { hint: "dr_err_term" };
+        o.months = Math.round(years * 12);
+        if (mode === "amount") {
+          var cap = num($("#dr-amount").value), rate = num($("#dr-rate").value), ins = v("dr-ins");
+          if (!(cap > 0) || !(rate >= 0 && rate <= 20) || ins < 0 || ins > 5) return { hint: "fill_fields" };
+          if (Math.round(cap * 100) > DebtRatio.MAX_CAP) return { hint: "dr_max" };
+          o.cap = Math.round(cap * 100); o.rm = Math.round(rate * 1000); o.im = Math.round(ins * 1000);
+        } else {
+          var pay = num($("#dr-pay").value);
+          if (!(pay > 0)) return { hint: "fill_fields" };
+          if (Math.round(pay * 100) > DebtRatio.MAX_PAY) return { hint: "dr_max" };
+          o.pay = Math.round(pay * 100);
+        }
+      }
+      return { o: o };
+    },
+    render: function () {
+      var D = DebtRatio, out = $("#result"), rd = D.read();
+      if (rd.hint) { out.innerHTML = "<p class='hint'>" + esc(t(rd.hint)) + "</p>"; return; }
+      var r = D.compute(rd.o);
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("dr_err_income")) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); }, P = D.pctText;
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var yrs = function (m) { return fmt(m / 12, m % 12 ? 1 : 0); };
+      var h = "<div class='big'><span>" + t(r.loan ? "dr_big" : "dr_big_now") + "</span><strong>" + P(r.loan ? r.pct : r.exPct) + "</strong></div>";
+      h += "<p class='" + ((r.loan ? r.ok : r.exOk) ? "small" : "warn") + "' id='dr-verdict'><b>" + esc(t(r.loan ? (r.ok ? "dr_ok" : "dr_ko") : (r.exOk ? "dr_ok" : "dr_ko"))) + "</b></p>";
+      h += kv(t("dr_income_ret"), e(r.income));
+      if (r.loan) {
+        h += kv(t("dr_new_pay"), e(r.loan.pay) + (r.loan.ins !== undefined && r.loan.ins > 0 ? " <small>(" + esc(t("dr_new_detail", { p: e(r.loan.excl), i: e(r.loan.ins) })) + ")</small>" : ""));
+        h += kv(t("dr_charges1"), e(r.m1));
+        h += kv(t("dr_first"), P(r.first));
+        if (r.n > 1) h += kv(t("dr_current"), P(r.exPct));
+      } else {
+        h += kv(t("dr_charges1"), e(r.exM1));
+      }
+      h += kv(t("dr_max_pay", { y: yrs(r.term) }), e(r.maxPay), "total");
+      if (r.maxCap !== undefined) h += kv(t("dr_max_amount"), e(r.maxCap * 100));
+      if (r.loan) {
+        h += kv(t(r.margin >= 0 ? "dr_margin" : "dr_over"), e(Math.abs(r.margin)));
+        h += kv(t("dr_left"), e(r.left));
+        h += kv(t("dr_maturity"), esc(t(r.matOk ? "dr_mat_ok" : "dr_mat_ko", { y: yrs(r.maturity) })));
+        h += chart([{ l: t("dr_ch_charges"), v: r.m1 }, { l: t("dr_ch_left"), v: Math.max(r.left, 0) }]);
+      }
+      if (r.n) {
+        h += "<p class='small'><b>" + esc(t("dr_by_year")) + "</b></p><div class='table-wrap'><table class='data' id='dr-by'><thead><tr><th>" + esc(t("dr_col_years")) +
+             "</th><th>" + esc(t("dr_col_charges")) + "</th><th>" + esc(t("dr_col_ratio")) + "</th></tr></thead><tbody>";
+        r.periods.forEach(function (p) {
+          var lab = p.a === p.b ? t("dr_year_1", { a: p.a }) : t("dr_years_ab", { a: p.a, b: p.b }), cell = function (x) { return p.ok ? x : "<b>" + x + "</b>"; };
+          h += "<tr><th>" + esc(lab) + "</th><td>" + e(p.c) + "</td><td>" + cell(P(p.pct)) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+      }
+      var notes = [];
+      if (r.loan) notes.push(t("dr_note_calc", { c: e(r.charges), y: r.worst, i: e(r.annual), r: P(r.pct) }));
+      else notes.push(t("dr_note_now", { c: e(r.charges), i: e(r.annual), r: P(r.exPct) }));
+      notes.push(t("dr_note_rule"));
+      if (r.loan && !r.matOk) notes.push(t("dr_note_mat"));
+      if (r.loan && !r.compliant) notes.push(t("dr_note_flex"));
+      if (r.loan && r.first !== r.pct) notes.push(t("dr_note_year"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French end of a CDD or a temp mission (prime de précarité)
   // Same rules as the fincddfr engine of the CalcPronto AI tools (code du travail art. L1243-8 to L1243-10, L1242-16,
   // L1251-32, L1251-33): precarity indemnity = total gross pay x rate; compensatory paid leave indemnity = (pay +
@@ -5458,6 +5623,12 @@
       bind(["pa-income", "pa-children", "pa-custody"], ChildSupport.render);
       ChildSupport.render();
     }
+    if (page === "debtratio") {
+      var drp = CP.prefillDebtRatio;
+      if (drp) Object.keys(drp).forEach(function (k) { var el = document.getElementById("dr-" + k); if (el) el.value = drp[k]; });
+      bind(["dr-income", "dr-p1", "dr-m1", "dr-p2", "dr-m2", "dr-mode", "dr-amount", "dr-rate", "dr-ins", "dr-pay", "dr-years", "dr-rent", "dr-retained", "dr-deduct", "dr-def", "dr-tol"], DebtRatio.render);
+      DebtRatio.render();
+    }
     if (page === "fincdd") {
       var fcp = CP.prefillFinCdd;
       if (fcp) Object.keys(fcp).forEach(function (k) { var el = document.getElementById("fc-" + k); if (el) el.value = fcp[k]; });
@@ -5571,6 +5742,6 @@
     }
   }
 
-  window.CalcPronto = { Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
