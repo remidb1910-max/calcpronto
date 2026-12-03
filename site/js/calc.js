@@ -3401,6 +3401,116 @@
     }
   };
 
+  // ------------------------------------------------------------ French home services and childcare tax credits
+  // Same rules as the homeservicesfr engine of the CalcPronto AI tools (CGI art. 199 sexdecies and 200 quater B,
+  // BOFiP BOI-IR-RICI-150-20 and BOI-IR-RICI-300, service-public.gouv.fr F12 and F8). Integer cents.
+  // Home services: (other services + small DIY within 500 € + IT within 3 000 € + gardening within 5 000 € - aids)
+  // within the ceiling (12 000 € + 1 500 € per child, member or ascendant over 65, 750 € per child in alternating
+  // residence, at most 15 000 €; first year of a direct employment 15 000 € / 18 000 €; invalidity 20 000 €), x 50 %.
+  // Childcare outside the home: (costs - aids) within 3 500 € per child (1 750 € alternating), x 50 %.
+  var HomeServices = {
+    RATE: 50, CEIL: 1200000, CAP: 1500000, FIRST: 1500000, FIRST_CAP: 1800000, DIS: 2000000, MAJ: 150000, MAJ_ALT: 75000,
+    LIMITS: { garden: 500000, diy: 50000, it: 300000 }, CARE: 350000, CARE_ALT: 175000, ADV: 60, GLOBAL: 1000000, MAX: 1000000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    credit: function (c) { return HomeServices.rdiv(c * HomeServices.RATE, 100); },
+    ceiling: function (o) {
+      var H = HomeServices;
+      if (o.dis) return { rule: "disability", base: H.DIS, maj: 0, cap: H.DIS, ceiling: H.DIS };
+      var base = o.first ? H.FIRST : H.CEIL, cap = o.first ? H.FIRST_CAP : H.CAP;
+      var maj = H.MAJ * (o.children + o.over65 + o.asc) + H.MAJ_ALT * o.alt;
+      return { rule: o.first ? "first_year" : "general", base: base, maj: maj, cap: cap, ceiling: Math.min(base + maj, cap) };
+    },
+    // o: {year, home, garden, diy, it, aids (cents), children, alt, over65, asc (counts), first, dis (booleans),
+    //     care: [{expenses, aids (cents), alternating}]}
+    compute: function (o) {
+      var H = HomeServices, ceil = H.ceiling(o);
+      var declared = { home: o.home, garden: Math.min(o.garden, H.LIMITS.garden), diy: Math.min(o.diy, H.LIMITS.diy), it: Math.min(o.it, H.LIMITS.it) };
+      var spent = o.home + o.garden + o.diy + o.it, dec = declared.home + declared.garden + declared.diy + declared.it;
+      var net = Math.max(dec - o.aids, 0), retained = Math.min(net, ceil.ceiling), credit = H.credit(retained);
+      var care = (o.care || []).map(function (k) {
+        var c = k.alternating ? H.CARE_ALT : H.CARE, n = Math.max(k.expenses - k.aids, 0), r = Math.min(n, c), cr = H.credit(r);
+        return { expenses: k.expenses, aids: k.aids, alternating: !!k.alternating, net: n, ceiling: c, retained: r, credit: cr, netCost: n - cr };
+      });
+      var careCredit = care.reduce(function (a, k) { return a + k.credit; }, 0), total = credit + careCredit, adv = H.rdiv(total * H.ADV, 100);
+      return { year: o.year, ceil: ceil, declared: declared, spent: spent, dec: dec, aids: o.aids, net: net, retained: retained, credit: credit,
+               maxCredit: H.credit(ceil.ceiling), room: ceil.ceiling - retained, netCost: Math.max(spent - o.aids, 0) - credit,
+               care: care, careCredit: careCredit, total: total, advance: adv, balance: total - adv };
+    },
+    read: function () {
+      var H = HomeServices, bad = false, big = false;
+      var amt = function (id) {
+        var el = document.getElementById(id), s = el ? String(el.value).trim() : "";
+        if (s === "") return 0;
+        var x = num(s);
+        if (!isFinite(x) || x < 0) { bad = true; return 0; }
+        var c = Math.round(x * 100);
+        if (c > H.MAX) big = true;
+        return c;
+      };
+      var cnt = function (id) { return +$("#" + id).value; }, chk = function (id) { return !!$("#" + id).checked; };
+      var o = { year: +$("#hs-year").value, home: amt("hs-home"), garden: amt("hs-garden"), diy: amt("hs-diy"), it: amt("hs-it"), aids: amt("hs-aids"),
+                children: cnt("hs-children"), alt: cnt("hs-alt"), over65: cnt("hs-over65"), asc: cnt("hs-asc"), first: chk("hs-first"), dis: chk("hs-dis"), care: [] };
+      [1, 2, 3].forEach(function (i) {
+        var e = amt("hs-cc" + i), a = amt("hs-ca" + i);
+        if (e > 0 || a > 0) o.care.push({ n: i, expenses: e, aids: a, alternating: chk("hs-cl" + i) });
+      });
+      return { o: o, bad: bad, big: big };
+    },
+    render: function () {
+      var H = HomeServices, out = $("#result"), rd = H.read(), o = rd.o;
+      if (rd.bad) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (rd.big) { out.innerHTML = "<p class='hint'>" + esc(t("hs_max")) + "</p>"; return; }
+      if (o.home + o.garden + o.diy + o.it === 0 && !o.care.some(function (k) { return k.expenses > 0; })) { out.innerHTML = "<p class='hint'>" + esc(t("hs_empty")) + "</p>"; return; }
+      var r = H.compute(o);
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("hs_big") + "</span><strong>" + e(r.total) + "</strong></div>";
+      if (r.spent > 0) h += kv(t("hs_home_credit"), e(r.credit));
+      if (r.care.length) h += kv(t("hs_care_credit"), e(r.careCredit));
+      h += kv(t("hs_adv", { y: r.year + 1 }), e(r.advance));
+      h += kv(t("hs_bal", { y: r.year + 1 }), e(r.balance));
+      var costAll = (r.spent > 0 ? r.netCost : 0) + r.care.reduce(function (a, k) { return a + k.netCost; }, 0);
+      h += chart([{ l: t("hs_ch_credit"), v: r.total }, { l: t("hs_ch_cost"), v: costAll }]);
+      if (r.spent > 0) {
+        h += "<p class='small'><b>" + esc(t("hs_t_home")) + "</b></p><div class='table-wrap'><table class='data' id='hs-home-t'><tbody>";
+        var row = function (k, v, strong) { h += "<tr><th>" + esc(t(k)) + "</th><td>" + (strong ? "<b>" + v + "</b>" : v) + "</td></tr>"; };
+        row("hs_r_spent", e(r.spent));
+        if (r.dec !== r.spent) row("hs_r_declared", e(r.dec));
+        if (r.aids) row("hs_r_aids", "− " + e(r.aids));
+        row("hs_r_ceiling", e(r.ceil.ceiling));
+        row("hs_r_retained", e(r.retained));
+        row("hs_r_credit", e(r.credit), true);
+        row("hs_r_cost", e(r.netCost));
+        row("hs_r_room", e(r.room));
+        h += "</tbody></table></div>";
+      }
+      if (r.care.length) {
+        h += "<p class='small'><b>" + esc(t("hs_t_care")) + "</b></p><div class='table-wrap'><table class='data' id='hs-care-t'><thead><tr><th>" + esc(t("hs_col_child")) +
+             "</th><th>" + esc(t("hs_col_exp")) + "</th><th>" + esc(t("hs_col_aids")) + "</th><th>" + esc(t("hs_col_ret")) + "</th><th>" + esc(t("hs_col_credit")) + "</th></tr></thead><tbody>";
+        r.care.forEach(function (k, i) {
+          h += "<tr><th>" + esc(t(k.alternating ? "hs_child_alt" : "hs_child", { n: o.care[i].n })) + "</th><td>" + e(k.expenses) + "</td><td>" + e(k.aids) + "</td><td>" + e(k.retained) + "</td><td><b>" + e(k.credit) + "</b></td></tr>";
+        });
+        h += "</tbody></table></div>";
+      }
+      var notes = [], names = { garden: "hs_svc_garden", diy: "hs_svc_diy", it: "hs_svc_it" };
+      if (r.spent > 0) {
+        ["garden", "diy", "it"].forEach(function (k) { if (o[k] > H.LIMITS[k]) notes.push(t("hs_note_limit", { s: t(names[k]), p: e(o[k]), l: e(H.LIMITS[k]) })); });
+        notes.push(t("hs_note_home", { d: e(r.dec), a: r.aids ? t("hs_note_aids", { a: e(r.aids), n: e(r.net) }) : "", c: e(r.ceil.ceiling), r: e(r.retained), k: e(r.credit) }));
+        if (r.ceil.rule === "disability") notes.push(t("hs_note_dis"));
+        else if (r.ceil.base + r.ceil.maj > r.ceil.cap) notes.push(t("hs_note_cap", { c: e(r.ceil.cap) }));
+        if (o.first) notes.push(t("hs_note_first"));
+        if (r.aids > r.dec) notes.push(t("hs_note_excess"));
+      }
+      if (r.care.length) notes.push(t("hs_note_care", { y: r.year, b: r.year - 6 }));
+      if (r.total > H.GLOBAL) notes.push(t("hs_note_global"));
+      notes.push(t("hs_note_pay", { d: r.year + 1 }));
+      if (r.spent > 0) notes.push(t("hs_note_avance"));
+      notes.push(t("hs_note_2027"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -5236,6 +5346,16 @@
       bind(["ij-type", "ij-salary", "ij-start", "ij-days", "ij-wait", "ij-seniority", "ij-children", "ij-births", "ij-months"], IJ.render);
       IJ.render();
     }
+    if (page === "homeservices") {
+      var hsp = CP.prefillHomeServices;
+      if (hsp) Object.keys(hsp).forEach(function (k) {
+        var el = document.getElementById("hs-" + k);
+        if (el) { if (el.type === "checkbox") el.checked = !!hsp[k]; else el.value = hsp[k]; }
+      });
+      bind(["hs-year", "hs-home", "hs-garden", "hs-diy", "hs-it", "hs-aids", "hs-children", "hs-alt", "hs-over65", "hs-asc", "hs-first", "hs-dis",
+            "hs-cc1", "hs-ca1", "hs-cl1", "hs-cc2", "hs-ca2", "hs-cl2", "hs-cc3", "hs-ca3", "hs-cl3"], HomeServices.render);
+      HomeServices.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -5355,6 +5475,6 @@
     }
   }
 
-  window.CalcPronto = { ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
