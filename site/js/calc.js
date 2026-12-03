@@ -4036,6 +4036,160 @@
     }
   };
 
+  // ------------------------------------------------------------ Car trip cost (coût d'un trajet, covoiturage)
+  // Same rules as the tripcostfr engine of the CalcPronto AI tools: energy used = km x consumption / 100 (hundredths of
+  // a litre or kWh, half up); energy cost from the exact product km x consumption / 100 x price, rounded half up to the
+  // cent; tolls entered for one way (doubled for a round trip, like the distance), parking for the whole trip; cost per
+  // km in thousandths of a euro and per occupant to the cent, half up. Carpooling cap per passenger (BOFiP
+  // BOI-IR-BASE-10-10-10-10 § 80 to 130, code des transports R3132-1): the higher of the real costs and the barème
+  // kilométrique (km x rate per km of the first band of the 2026 car scale, ikfr engine; x 1,2 for an electric car; no
+  // toll added), divided by the occupants (driver included) and rounded DOWN to the cent. Integers, BigInt products.
+  // Reference prices: DGEC monthly average of November 2026 (c€/l x 100) and the regulated electricity tariff Base 6 kVA
+  // since 1 August 2026 (0,2001 €/kWh), in ten-thousandths of a euro.
+  var Trajet = {
+    REF: { diesel: 21046, e10: 19707, e5: 20244, sp98: 20619, lpg: 10537, electric: 2001 },
+    SCALE: { 3: 529, 4: 606, 5: 636, 6: 665, 7: 697 },
+    MAXKM: 200000, MAXCONS: 10000, MAXPRICE: 100000, MAXAMT: 1000000, MAXASK: 10000000,
+    DEFCONS: { fuel: 600, electric: 1700 },   // default consumptions of the form (hundredths per 100 km)
+    lastEnergy: null,
+    rdiv: function (n, d) { return (2n * n + d) / (2n * d); },                 // BigInt, n >= 0, d > 0
+    // non-negative decimal text -> round_half_up(value x 10^k) as an integer; NaN if not a number, -1 if negative
+    dec: function (v, k) {
+      var s = String(v === null || v === undefined ? "" : v).trim().replace(/[\s  '€]/g, "");
+      if (s.indexOf(",") >= 0 && s.indexOf(".") >= 0) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+      else s = s.replace(",", ".");
+      if (/^-\d*\.?\d+$/.test(s)) return -1;
+      var m = /^(\d*)(?:\.(\d*))?$/.exec(s);
+      if (!m || (m[1] === "" && !m[2])) return NaN;
+      var frac = (m[2] || "") + "0".repeat(k + 1), whole = m[1] === "" ? "0" : m[1];
+      if (whole.length > 12) return Infinity;
+      var n = Number(whole) * Math.pow(10, k) + (k ? Number(frac.slice(0, k)) : 0);
+      return frac.charAt(k) >= "5" ? n + 1 : n;
+    },
+    cls: function (cv) { return cv <= 3 ? 3 : (cv >= 7 ? 7 : cv); },
+    // o: {dist (tenths of km, one way), cons (hundredths per 100 km), price (1/10 000 €), tolls (cents, one way),
+    // parking (cents), rt (bool), occ (1-9), mils (rate per km in thousandths of € or null), electric, asked (cents or null)}
+    compute: function (o) {
+      var X = Trajet, B = BigInt, trips = o.rt ? 2 : 1, d = B(o.dist * trips), N = Number;
+      var energyCost = N(X.rdiv(d * B(o.cons) * B(o.price), 10000000n));
+      var tolls = o.tolls * trips, total = energyCost + tolls + o.parking;
+      var r = { trips: trips, distance: o.dist * trips, energyUsed: N(X.rdiv(d * B(o.cons), 1000n)), energyCost: energyCost,
+                energyPer100: N(X.rdiv(B(o.cons) * B(o.price), 10000n)), tolls: tolls, parking: o.parking, total: total,
+                perKm: N(X.rdiv(B(total) * 100n, d)), per100: N(X.rdiv(B(total) * 1000n, d)), occ: o.occ,
+                perPerson: N(X.rdiv(B(total), B(o.occ))), passengers: o.occ - 1, realMax: null, scaleValue: null, scaleMax: null,
+                maxPP: null, method: null, paxMax: null, askedOk: null, askedTotal: null, driverKeeps: null };
+      if (o.occ < 2) return r;
+      r.realMax = Math.floor(total / o.occ);
+      if (o.mils !== null) {
+        var x = d * B(o.mils) * (o.electric ? 120n : 100n);
+        r.scaleValue = N(X.rdiv(x, 10000n));
+        r.scaleMax = N(x / (10000n * B(o.occ)));
+      }
+      r.maxPP = r.realMax; r.method = "real_costs";
+      if (r.scaleMax !== null && r.scaleMax > r.maxPP) { r.maxPP = r.scaleMax; r.method = "scale"; }
+      r.paxMax = r.maxPP * (o.occ - 1);
+      if (o.asked !== null) {
+        r.askedOk = o.asked <= r.maxPP; r.askedTotal = o.asked * (o.occ - 1); r.driverKeeps = Math.max(total - r.askedTotal, 0);
+      }
+      return r;
+    },
+    cur: function (x, d) {
+      return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+    },
+    pdig: function (p) { return p % 100 === 0 ? 2 : (p % 10 === 0 ? 3 : 4); },
+    fmtPrice: function (p) { return Trajet.cur(p / 10000, Trajet.pdig(p)); },
+    inputPrice: function (p) { return fmt(p / 10000, Trajet.pdig(p)).replace(/[\s  ]/g, ""); },
+    render: function () {
+      var X = Trajet, out = $("#result"), en = $("#tc-energy").value, el = en === "electric", ref = X.REF[en];
+      var show = function (id, on) { var n = document.getElementById(id); if (n) n.hidden = !on; };
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      $("#tc-cons-label").textContent = t(el ? "tc_cons_kwh" : "tc_cons_l");
+      $("#tc-price-label").textContent = t(el ? "tc_price_kwh" : "tc_price_l");
+      var pf = $("#tc-price");
+      if (X.lastEnergy !== en) {
+        var prev = X.lastEnergy ? X.REF[X.lastEnergy] : undefined, cur = String(pf.value || "").trim();
+        if (cur === "" || (prev !== undefined && X.dec(cur, 4) === prev)) pf.value = ref !== undefined ? X.inputPrice(ref) : "";
+        if (X.lastEnergy && (X.lastEnergy === "electric") !== el) {       // fuel <-> electric: swap the default consumption
+          var cf = $("#tc-cons");
+          if (X.dec(cf.value, 2) === (el ? X.DEFCONS.fuel : X.DEFCONS.electric)) cf.value = String((el ? X.DEFCONS.electric : X.DEFCONS.fuel) / 100);
+        }
+        X.lastEnergy = en;
+      }
+      $("#tc-price-help").textContent = ref === undefined ? t("tc_price_e85")
+        : (el ? t("tc_price_ref_el", { p: X.fmtPrice(ref) }) : t("tc_price_ref", { m: t("tc_month"), p: X.fmtPrice(ref) }));
+      var occ = parseInt($("#tc-occ").value, 10), rt = $("#tc-rt").value === "two";
+      show("tc-cp-box", occ >= 2);
+      var dist = X.dec($("#tc-dist").value, 1);
+      if (isNaN(dist)) return fill();
+      if (dist <= 0 || dist > X.MAXKM) return bad("tc_err_dist");
+      var cons = X.dec($("#tc-cons").value, 2);
+      if (isNaN(cons)) return fill();
+      if (cons <= 0 || cons > X.MAXCONS) return bad("tc_err_cons");
+      var ps = String(pf.value || "").trim(), price;
+      if (ps === "") { if (ref === undefined) return fill(); price = ref; }
+      else {
+        price = X.dec(ps, 4);
+        if (isNaN(price)) return fill();
+        if (price <= 0 || price > X.MAXPRICE) return bad("tc_err_price");
+      }
+      var amt = function (id) { var s = String($(id).value || "").trim(); return s === "" ? 0 : X.dec(s, 2); };
+      var tolls = amt("#tc-tolls"), parking = amt("#tc-parking");
+      if (isNaN(tolls) || isNaN(parking)) return fill();
+      if (tolls < 0 || parking < 0 || tolls > X.MAXAMT || parking > X.MAXAMT) return bad("tc_err_amount");
+      var mils = null, cvc = null, asked = null;
+      if (occ >= 2) {
+        var cs = String($("#tc-cv").value || "").trim();
+        if (cs !== "") {
+          var cv = num(cs);
+          if (!isFinite(cv) || cv < 1 || cv > 100 || cv !== Math.floor(cv)) return bad("tc_err_cv");
+          cvc = X.cls(cv); mils = X.SCALE[cvc];
+        }
+        var as = String($("#tc-asked").value || "").trim();
+        if (as !== "") {
+          asked = X.dec(as, 2);
+          if (isNaN(asked)) return fill();
+          if (asked < 0 || asked > X.MAXASK) return bad("tc_err_asked");
+        }
+      }
+      var r = X.compute({ dist: dist, cons: cons, price: price, tolls: tolls, parking: parking, rt: rt, occ: occ, mils: mils,
+                          electric: el, asked: asked });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var km = function (tenths) { return t("tc_km", { x: fmt(tenths / 10, tenths % 10 ? 1 : 0) }); };
+      var h = "<div class='big'><span>" + esc(t("tc_big")) + "</span><strong>" + e(r.total) + "</strong></div>";
+      h += kv(t("tc_r_dist"), rt ? esc(t("tc_r_dist_rt", { d: km(r.distance) })) : km(r.distance));
+      h += kv(t(el ? "tc_r_used_kwh" : "tc_r_used_l"), fmt(r.energyUsed / 100, 2) + (el ? " kWh" : " L"));
+      h += kv(t(el ? "tc_r_cost_kwh" : "tc_r_cost_l"), e(r.energyCost));
+      h += kv(t("tc_r_price"), esc(t(el ? "tc_per_kwh" : "tc_per_l", { p: X.fmtPrice(price) })) + (price === ref ? " (" + esc(t(el ? "tc_ref_el" : "tc_ref")) + ")" : ""));
+      if (r.tolls > 0) h += kv(t("tc_r_tolls"), e(r.tolls));
+      if (r.parking > 0) h += kv(t("tc_r_parking"), e(r.parking));
+      h += kv(t("tc_r_km"), X.cur(r.perKm / 1000, 3)) + kv(t("tc_r_100"), e(r.per100));
+      if (occ >= 2) h += kv(t("tc_r_pp", { n: String(occ) }), e(r.perPerson));
+      h += chart([{ l: t("tc_ch_energy"), v: r.energyCost }, { l: t("tc_ch_tolls"), v: r.tolls }, { l: t("tc_ch_parking"), v: r.parking }]);
+      if (occ >= 2) {
+        h += kv(t("tc_r_cap"), e(r.maxPP), "total");
+        h += kv(t("tc_r_real", { n: String(occ) }), e(r.realMax));
+        if (mils !== null) {
+          var lab = cvc === 3 ? t("tc_cv_3") : (cvc === 7 ? t("tc_cv_7") : t("tc_cv_n", { n: String(cvc) }));
+          if (el) lab = t("tc_cv_el", { c: lab });
+          h += kv(t("tc_r_scale", { cv: lab, v: e(r.scaleValue), n: String(occ) }), e(r.scaleMax));
+        }
+        h += kv(t("tc_r_pax", { p: String(occ - 1) }), e(r.paxMax));
+        if (asked !== null) {
+          h += kv(t("tc_r_asked"), e(asked) + " · " + esc(t(r.askedOk ? "tc_asked_ok" : "tc_asked_over")));
+          h += kv(t("tc_r_driver"), e(r.driverKeeps));
+        }
+      }
+      var notes = [];
+      if (rt) notes.push(t("tc_note_rt"));
+      if (el) notes.push(t("tc_note_el"));
+      if (occ >= 2) { notes.push(t("tc_note_cp")); if (mils === null) notes.push(t("tc_note_cv")); if (asked !== null && !r.askedOk) notes.push(t("tc_note_over")); }
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French child support (pension alimentaire)
   // Same rules as the childsupportfr engine of the CalcPronto AI tools: reference table of the Ministry of Justice
   // (justice.fr), per child = (monthly net income - 652 €) x rate (tenths of a percent, by number of children 1 to 6
@@ -6214,6 +6368,12 @@
       bind(["sr-mode", "sr-period", "sr-fixed", "sr-ca", "sr-cv", "sr-rate", "sr-price", "sr-basis", "sr-vat", "sr-cvu", "sr-qty", "sr-target", "sr-days", "sr-start"], Seuil.render);
       Seuil.render();
     }
+    if (page === "trajet") {
+      var tcp = CP.prefillTrajet;
+      if (tcp) Object.keys(tcp).forEach(function (k) { var el = document.getElementById("tc-" + k); if (el) el.value = tcp[k]; });
+      bind(["tc-energy", "tc-dist", "tc-rt", "tc-cons", "tc-price", "tc-tolls", "tc-parking", "tc-occ", "tc-cv", "tc-asked"], Trajet.render);
+      Trajet.render();
+    }
     if (page === "childsupport") {
       var pap = CP.prefillChildSupport;
       if (pap) Object.keys(pap).forEach(function (k) { var el = document.getElementById("pa-" + k); if (el) el.value = pap[k]; });
@@ -6345,6 +6505,6 @@
     }
   }
 
-  window.CalcPronto = { Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
