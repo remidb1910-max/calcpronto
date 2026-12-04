@@ -4427,6 +4427,133 @@
     }
   };
 
+  // ------------------------------------------------------------ Spanish severance pay (indemnización por despido)
+  // Same rules as the despidoes engine of the CalcPronto AI tools (Estatuto de los Trabajadores art. 49.1.c, 53.1.b,
+  // 56.1, DT 8ª and 11ª; method of the CGPJ tool): daily salary = annual / 365, every started month counts
+  // (months = 12 x years + months + 1 if the last day's day >= the first day's day), caps at 30 days a month.
+  // Integer arithmetic: days of salary in twelfths (months x days per year), amounts in cents rounded half up.
+  var Despido = {
+    UNF: 33, UNF_OLD: 45, OBJ: 20, CAP_UNF: 8640, CAP_OLD_MAX: 15120, CAP_OBJ: 4320,     // caps in twelfths of a day
+    TEMP: [["2011-12-31", 8], ["2012-12-31", 9], ["2013-12-31", 10], ["2014-12-31", 11], [null, 12]], TEMP_FROM: "2001-03-04",
+    REFORM: "2012-02-12", BEFORE_END: "2012-02-11", EXEMPT: 18000000, EXEMPT_FROM: "2014-08-01",
+    MIN: "1950-01-01", MAX: "2035-12-31", MAXA: 10000000000,
+    KINDS: ["unfair", "objective", "temporary", "disciplinary"],
+    date: function (s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "").trim());
+      if (!m) return null;
+      var y = +m[1], mo = +m[2], d = +m[3], dt = new Date(Date.UTC(y, mo - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+      return { y: y, m: mo, d: d, t: dt.getTime(), s: m[0] };
+    },
+    months: function (a, b) { return 12 * (b.y - a.y) + (b.m - a.m) + (b.d >= a.d ? 1 : 0); },
+    days: function (a, b) { return Math.round((b.t - a.t) / 86400000) + 1; },
+    rd: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    perYearTemp: function (a) {
+      if (a.s < Despido.TEMP_FROM) return 0;
+      for (var i = 0; i < Despido.TEMP.length; i++) if (Despido.TEMP[i][0] === null || a.s <= Despido.TEMP[i][0]) return Despido.TEMP[i][1];
+      return 12;
+    },
+    // a, b: parsed dates (first and last day worked); annual: gross annual salary in cents; kind: unfair | objective | temporary | disciplinary
+    compute: function (a, b, annual, kind) {
+      var D = Despido, r = { kind: kind, periods: [], capped: false, rule: null, cap12: null };
+      if (kind === "unfair" || kind === "objective") {
+        var raw;
+        if (kind === "unfair" && a.s < D.REFORM) {
+          var be = b.s < D.REFORM ? b : D.date(D.BEFORE_END), m1 = D.months(a, be), d1 = m1 * D.UNF_OLD, d2 = 0;
+          r.periods.push({ key: "before", months: m1, perYear: D.UNF_OLD, d12: d1 });
+          if (b.s >= D.REFORM) { var m2 = D.months(D.date(D.REFORM), b); d2 = m2 * D.UNF; r.periods.push({ key: "after", months: m2, perYear: D.UNF, d12: d2 }); }
+          if (d1 > D.CAP_UNF) { r.cap12 = Math.min(d1, D.CAP_OLD_MAX); r.rule = d1 <= D.CAP_OLD_MAX ? "before" : "42"; }
+          else { r.cap12 = D.CAP_UNF; r.rule = "24"; }
+          raw = d1 + d2;
+        } else {
+          var m = D.months(a, b), per = kind === "unfair" ? D.UNF : D.OBJ;
+          raw = m * per;
+          r.periods.push({ key: "single", months: m, perYear: per, d12: raw });
+          r.cap12 = kind === "unfair" ? D.CAP_UNF : D.CAP_OBJ; r.rule = kind === "unfair" ? "24" : "12";
+        }
+        r.raw12 = raw; r.d12 = Math.min(raw, r.cap12); r.capped = raw > r.cap12;
+        r.amount = D.rd(annual * r.d12, 12 * 365);
+        r.days = r.d12 / 12;
+        r.periods.forEach(function (p) { p.amount = D.rd(annual * p.d12, 12 * 365); });
+        r.monthsTotal = r.periods.reduce(function (s, p) { return s + p.months; }, 0);
+      } else if (kind === "temporary") {
+        r.service = D.days(a, b); r.perYear = D.perYearTemp(a);
+        r.amount = D.rd(annual * r.service * r.perYear, 365 * 365);
+        r.days = r.service * r.perYear / 365;
+      } else { r.amount = 0; r.days = 0; }
+      r.daily = D.rd(annual, 365);
+      return r;
+    },
+    exempt: function (a, b, annual, kind) {
+      if (kind === "disciplinary") return 0;
+      if (kind === "temporary") return null;
+      var u = Despido.compute(a, b, annual, "unfair").amount;
+      return b.s >= Despido.EXEMPT_FROM ? Math.min(u, Despido.EXEMPT) : u;
+    },
+    eur: function (c) { return money(c / 100, "EUR"); },
+    dstr: function (x) { var w = Math.round(x * 100) / 100; return fmt(w, w === Math.round(w) ? 0 : 2); },
+    salary: function (raw) {
+      var s = String(raw || "").trim().replace(/€/g, "").replace(/[\s  ]/g, "");
+      if (/^\d{1,3}(,\d{3})+$/.test(s) && CP.lang === "en") s = s.replace(/,/g, "");
+      else if (/^\d{1,3}(\.\d{3})+$/.test(s) && CP.lang !== "en") s = s.replace(/\./g, "");
+      return num(s);
+    },
+    render: function () {
+      var D = Despido, out = $("#result");
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var a = D.date($("#dp-start").value), b = D.date($("#dp-end").value), s = D.salary($("#dp-salary").value);
+      if (!a || !b) { hint("dp_err_dates"); return; }
+      if (b.t < a.t) { hint("dp_err_order"); return; }
+      if (b.s < D.REFORM || a.s < D.MIN || a.s > D.MAX || b.s > D.MAX) { hint("dp_err_end"); return; }
+      if (!isFinite(s) || s <= 0) { hint("dp_err_salary"); return; }
+      var period = $("#dp-period").value, kind = $("#dp-type").value;
+      var mult = { year: 1, month14: 14, month12: 12, day: 365 }[period] || 1, annual = Math.round(s * 100) * mult;
+      if (annual > D.MAXA || annual < 100) { hint("dp_err_salary"); return; }
+      var r = D.compute(a, b, annual, kind), g = D.eur;
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("dp_big")) + "</span><strong>" + g(r.amount) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("dp_sub", { d: D.dstr(r.days) })) + "</p>";
+      h += kv(t("dp_r_daily"), g(r.daily));
+      if (kind === "unfair" || kind === "objective") {
+        h += kv(t("dp_r_months"), String(r.monthsTotal));
+        if (r.capped) h += kv(t("dp_r_raw"), D.dstr(r.raw12 / 12)) + kv(t("dp_r_cap"), D.dstr(r.cap12 / 12));
+      } else if (kind === "temporary") h += kv(t("dp_r_service"), fmt(r.service, 0));
+      h += kv(t("dp_r_days"), D.dstr(r.days), "total");
+      if (r.periods.length === 2) {
+        h += "<p class='small'><b>" + esc(t("dp_h_periods")) + "</b></p><div class='table-wrap'><table class='data' id='dp-periods'><thead><tr><th>" + esc(t("dp_col_period")) +
+             "</th><th>" + esc(t("dp_col_months")) + "</th><th>" + esc(t("dp_col_days")) + "</th><th>" + esc(t("dp_col_amount")) + "</th></tr></thead><tbody>";
+        r.periods.forEach(function (p) { h += "<tr><th>" + esc(t("dp_p_" + p.key)) + "</th><td>" + p.months + "</td><td>" + D.dstr(p.d12 / 12) + "</td><td>" + g(p.amount) + "</td></tr>"; });
+        h += "</tbody></table></div>";
+      }
+      h += "<p class='small'><b>" + esc(t("dp_h_compare")) + "</b></p><div class='table-wrap'><table class='data' id='dp-compare'><thead><tr><th>" + esc(t("dp_col_type")) +
+           "</th><th>" + esc(t("dp_col_days")) + "</th><th>" + esc(t("dp_col_amount")) + "</th></tr></thead><tbody>";
+      var all = {};
+      D.KINDS.forEach(function (k) {
+        var c = k === kind ? r : D.compute(a, b, annual, k), bold = function (v) { return k === kind ? "<b>" + v + "</b>" : v; };
+        all[k] = c;
+        h += "<tr><th>" + esc(t("dp_type_" + k)) + "</th><td>" + bold(D.dstr(c.days)) + "</td><td>" + bold(g(c.amount)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.periods.length === 2) notes.push(t("dp_note_two"));
+      if (r.capped) notes.push(t("dp_cap_" + r.rule));
+      if (kind === "unfair") notes.push(t("dp_note_unfair"));
+      else if (kind === "objective") notes.push(t("dp_note_objective", { x: g(all.unfair.amount) }));
+      else if (kind === "temporary") {
+        if (r.perYear === 0) notes.push(t("dp_note_temp_none"));
+        else if (r.perYear < 12) notes.push(t("dp_note_temp_old", { n: r.perYear }));
+        notes.push(t("dp_note_temporary"));
+      } else notes.push(t("dp_note_disc", { x: g(all.unfair.amount) }));
+      var ex = D.exempt(a, b, annual, kind);
+      if (kind === "unfair") notes.push(t("dp_note_tax_unfair", { x: g(ex) }));
+      if (kind === "objective") notes.push(t("dp_note_tax_obj", { x: g(ex), y: g(b.s >= D.EXEMPT_FROM ? Math.min(r.amount, D.EXEMPT) : r.amount) }));
+      if ((kind === "unfair" || kind === "objective") && b.s >= D.EXEMPT_FROM && all.unfair.amount > D.EXEMPT) notes.push(t("dp_note_tax_180"));
+      notes.push(t("dp_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -7267,6 +7394,12 @@
       bind(["af-income", "af-children", "af-older", "af-aged20"], AllocFam.render);
       AllocFam.render();
     }
+    if (page === "despido") {
+      var dpp = CP.prefillDp;
+      if (dpp) Object.keys(dpp).forEach(function (k) { var el = document.getElementById("dp-" + k); if (el) el.value = dpp[k]; });
+      bind(["dp-start", "dp-end", "dp-salary", "dp-period", "dp-type"], Despido.render);
+      Despido.render();
+    }
     if (page === "sdlt") {
       var sdp = CP.prefillSd;
       if (sdp) Object.keys(sdp).forEach(function (k) { var el = document.getElementById("sd-" + k); if (el) el.value = sdp[k]; });
@@ -7412,6 +7545,6 @@
     }
   }
 
-  window.CalcPronto = { Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
