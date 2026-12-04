@@ -4736,6 +4736,232 @@
     }
   };
 
+  // ------------------------------------------------------------ French notice period (préavis, délai de prévenance)
+  // Same rules as the preavisfr engine of the CalcPronto AI tools (code du travail art. L1234-1 to L1234-5, L1237-1,
+  // L1237-6, L1237-10, L5213-9, L1221-25, L1221-26): legal notice by seniority, longer agreement, disabled worker
+  // doubled up to 3 months, last day counted « de date à date » on day numbers (UTC), compensatory indemnity in
+  // integer cents (months x salary, paid leave at least one tenth).
+  var Preavis = {
+    MAX: { months: 24, weeks: 104, days: 730 }, MAX_SALARY: 100000000, DMIN: 10957, DMAX: 47846,
+    TRIAL_EMP: { under_8_days: [24, "hours"], "8_days_to_1_month": [48, "hours"], over_1_month: [2, "weeks"], over_3_months: [1, "months"] },
+    TRIAL_SAL: { under_8_days: [24, "hours"], "8_days_to_1_month": [48, "hours"], over_1_month: [48, "hours"], over_3_months: [48, "hours"] },
+    CAP: [3, "months"],
+    bounds: {},
+    endOfMonths: function (s, m) {
+      var d = new Date(s * 86400000), day = d.getUTCDate(), k = d.getUTCMonth() + m;
+      var y = d.getUTCFullYear() + Math.floor(k / 12), mo = k % 12;
+      var last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+      if (day <= last) return [Math.round(Date.UTC(y, mo, day) / 86400000) - 1, false];
+      return [Math.round(Date.UTC(y, mo, last) / 86400000), true];
+    },
+    lastDay: function (s, d) {
+      if (d[1] === "months") return Preavis.endOfMonths(s, d[0]);
+      if (d[1] === "weeks") return [s + 7 * d[0] - 1, false];
+      if (d[1] === "days") return [s + d[0] - 1, false];
+      return [s + d[0] / 24, false];
+    },
+    monthBounds: function (m) {
+      var P = Preavis;
+      if (!P.bounds[m]) {
+        var lo = Infinity, hi = -Infinity, a = dayNum("2024-01-01"), b = dayNum("2032-01-01");
+        for (var s = a; s < b; s++) { var n = P.endOfMonths(s, m)[0] - s + 1; if (n < lo) lo = n; if (n > hi) hi = n; }
+        P.bounds[m] = [lo, hi];
+      }
+      return P.bounds[m];
+    },
+    len: function (d, s) {
+      if (d[1] === "months") {
+        if (s !== null) { var n = Preavis.endOfMonths(s, d[0])[0] - s + 1; return [n, n]; }
+        return Preavis.monthBounds(d[0]);
+      }
+      var x = d[1] === "weeks" ? 7 * d[0] : d[1] === "days" ? d[0] : d[0] / 24;
+      return [x, x];
+    },
+    // a strictly longer than b / a at least as long as b; null when it depends on the dates (no start date)
+    gt: function (a, b, s) {
+      if (a[1] === b[1]) return a[0] > b[0];
+      var A = Preavis.len(a, s), B = Preavis.len(b, s);
+      if (A[0] > B[1]) return true;
+      if (A[1] <= B[0]) return false;
+      return null;
+    },
+    ge: function (a, b, s) {
+      if (a[1] === b[1]) return a[0] >= b[0];
+      var A = Preavis.len(a, s), B = Preavis.len(b, s);
+      if (A[0] >= B[1]) return true;
+      if (A[1] < B[0]) return false;
+      return null;
+    },
+    same: function (a, b) { return a !== null && b !== null && a[0] === b[0] && a[1] === b[1]; },
+    // o: {rupture, years, months, presence, fault, rqth, agr ([value, unit] or null), start (day number or null),
+    // salary (cents or null), trialEnd (day number or null)}
+    compute: function (o) {
+      var P = Preavis, r = o.rupture, trial = r === "trial_employer" || r === "trial_employee";
+      var fault = r === "dismissal" && !!o.fault, rqth = r === "dismissal" && !!o.rqth, agr = o.agr, s = o.start;
+      var trialEnd = r === "trial_employer" ? o.trialEnd : null;
+      if (agr && agr[0] === 0) agr = null;
+      if (agr && (agr[0] < 1 || agr[0] > P.MAX[agr[1]] || agr[0] !== Math.floor(agr[0]))) return { error: "max" };
+      if (o.salary !== null && (o.salary <= 0 || o.salary > P.MAX_SALARY)) return { error: "max" };
+      if ((s !== null && (s < P.DMIN || s > P.DMAX)) || (trialEnd !== null && (trialEnd < P.DMIN || trialEnd > P.DMAX))) return { error: "date" };
+      var total = trial || o.years === null ? null : 12 * o.years + o.months;
+      var legal = null, notice = null, source = null, doubled = false, capped = false, base = null, noNotice = false, amb = null;
+      var others = null, othersSource = null;
+      var longer = function (a, b) {
+        if (a === null) return b;
+        if (b === null) return a;
+        var g = P.gt(b, a, s);
+        if (g === null) { amb = [b, a]; return a; }
+        return g ? b : a;
+      };
+      if (fault) { legal = [0, "months"]; notice = [0, "months"]; source = "none"; noNotice = true; }
+      else if (r === "dismissal" || r === "forced_retirement" || r === "retirement") {
+        legal = total < 6 ? null : total < 24 ? [1, "months"] : [2, "months"];
+        if (r === "retirement") { notice = legal === null ? agr : legal; source = notice === null ? null : legal === null ? "agreement" : "law"; }
+        else {
+          notice = longer(legal, agr);
+          source = notice === null ? null : (notice === legal ? "law" : "agreement");
+          others = notice; othersSource = source;
+          if (rqth && notice !== null) {
+            base = notice;
+            var keep = agr ? P.ge(agr, P.CAP, s) : false;
+            if (keep === null) amb = [agr, P.CAP];
+            else if (!keep) {
+              var dbl = [2 * base[0], base[1]], over = P.gt(dbl, P.CAP, s);
+              if (over === null) amb = [dbl, P.CAP];
+              else { notice = over ? P.CAP : dbl; capped = over; doubled = true; source = "law_doubled"; }
+            }
+          }
+        }
+      } else if (r === "resignation") { notice = agr; source = agr ? "agreement" : null; }
+      else {
+        legal = (r === "trial_employer" ? P.TRIAL_EMP : P.TRIAL_SAL)[o.presence];
+        if (r === "trial_employer") { notice = longer(legal, agr); source = notice === legal ? "law" : "agreement"; others = notice; othersSource = source; }
+        else { notice = legal; source = "law"; }
+      }
+      if (amb) return { error: "ambiguous", a: amb[0], b: amb[1] };
+      var out = { legal: legal, notice: notice, source: source, noNotice: noNotice, determined: notice !== null, doubled: doubled,
+                  capped: capped, base: base, others: others, othersSource: othersSource, last: null, eom: false, days: null, hours: false, contractEnd: null, cut: false,
+                  daysNotGiven: 0, pay: null, leaveMin: null, leaveHalf: null, totalMin: null, total: total, agr: agr, rupture: r };
+      if (s !== null && notice !== null && !noNotice) {
+        var ld = P.lastDay(s, notice);
+        out.last = ld[0]; out.eom = ld[1]; out.hours = notice[1] === "hours";
+        out.days = out.hours ? null : ld[0] - s + 1; out.contractEnd = ld[0];
+      }
+      if (trialEnd !== null) {
+        if (s === null) return { error: "trial_start" };
+        if (trialEnd < s) return { error: "trial_end" };
+        if (out.last > trialEnd) { out.cut = true; out.contractEnd = trialEnd; out.daysNotGiven = out.last - trialEnd; }
+      }
+      if (notice !== null && !noNotice && !trial && notice[1] === "months" && o.salary !== null) {
+        out.pay = o.salary * notice[0];
+        out.leaveMin = Math.floor((2 * out.pay + 10) / 20);
+        out.leaveHalf = 5 * notice[0];
+        out.totalMin = out.pay + out.leaveMin;
+      }
+      return out;
+    },
+    dur: function (d) {
+      if (d[1] === "hours") return t("pr_u_hours", { n: d[0] });
+      return t("pr_u_" + d[1] + (d[0] === 1 ? "1" : ""), { n: d[0] });
+    },
+    sen: function (y, m) {
+      var Y = t(y === 1 ? "pr_s_y1" : "pr_s_y", { n: y }), M = t(m === 1 ? "pr_s_m1" : "pr_s_m", { n: m });
+      if (y && m) return Y + t("pr_s_and") + M;
+      return y ? Y : M;
+    },
+    sync: function () {
+      var r = $("#pr-rupture").value;
+      $all("#pr-sen-box, #pr-pres-box, #pr-dis-box, #pr-trial-box").forEach(function (el) {
+        el.hidden = el.getAttribute("data-r").split(" ").indexOf(r) < 0;
+      });
+      return r;
+    },
+    render: function () {
+      var P = Preavis, out = $("#result"), r = P.sync();
+      var agrTxt = String($("#pr-agr").value).trim(), salTxt = String($("#pr-salary").value).trim();
+      var startTxt = String($("#pr-start").value).trim(), endTxt = String($("#pr-trialend").value).trim();
+      var agrV = agrTxt === "" ? null : num(agrTxt), sal = salTxt === "" ? null : num(salTxt);
+      var start = startTxt === "" ? null : dayNum(startTxt), tEnd = endTxt === "" ? null : dayNum(endTxt);
+      if ((agrV !== null && !isFinite(agrV)) || (sal !== null && !isFinite(sal))) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if ((start !== null && isNaN(start)) || (tEnd !== null && isNaN(tEnd))) { out.innerHTML = "<p class='hint'>" + esc(t("pr_err_date")) + "</p>"; return; }
+      var o = { rupture: r, years: +$("#pr-years").value, months: +$("#pr-months").value, presence: $("#pr-presence").value,
+                fault: $("#pr-fault").value === "yes", rqth: $("#pr-rqth").value === "yes",
+                agr: agrV === null || agrV === 0 ? null : [agrV, $("#pr-unit").value], start: start,
+                salary: sal === null ? null : Math.round(sal * 100), trialEnd: tEnd };
+      var x = P.compute(o);
+      if (x.error === "max") { out.innerHTML = "<p class='hint'>" + esc(t("pr_max")) + "</p>"; return; }
+      if (x.error === "date") { out.innerHTML = "<p class='hint'>" + esc(t("pr_err_date")) + "</p>"; return; }
+      if (x.error === "ambiguous") { out.innerHTML = "<p class='hint'>" + esc(t("pr_err_ambig", { a: P.dur(x.a), b: P.dur(x.b) })) + "</p>"; return; }
+      if (x.error === "trial_start") { out.innerHTML = "<p class='hint'>" + esc(t("pr_err_trial_start")) + "</p>"; return; }
+      if (x.error === "trial_end") { out.innerHTML = "<p class='hint'>" + esc(t("pr_err_trial_end")) + "</p>"; return; }
+      var trial = r === "trial_employer" || r === "trial_employee";
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var d = function (n) { return "<span data-iso='" + isoOf(n) + "'>" + esc(showDate(n)) + "</span>"; };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var big = x.noNotice ? t("pr_none") : x.determined ? P.dur(x.notice) : t("pr_undetermined");
+      var h = "<div class='big'><span>" + t(trial ? "pr_big_trial" : "pr_big") + "</span><strong id='pr-notice'>" + esc(big) + "</strong></div>";
+      h += kv(t("pr_legal"), esc(x.noNotice ? t("pr_none") : x.legal ? P.dur(x.legal) : t("pr_legal_none")));
+      if (x.agr) h += kv(t("pr_agr_kv"), esc(P.dur(x.agr)));
+      if (x.last !== null) {
+        h += kv(t("pr_start_kv"), d(o.start));
+        h += kv(t(x.hours ? "pr_last_h" : "pr_last"), d(x.last), "total");
+        h += kv(t("pr_contract_end"), d(x.contractEnd));
+        if (x.days !== null) h += kv(t("pr_days_kv"), esc(t("pr_days_val", { d: x.days })));
+      }
+      if (x.pay !== null) {
+        h += kv(t("pr_pay"), e(x.pay));
+        h += kv(t("pr_leave_days"), esc(t("pr_leave_days_val", { d: fmt(x.leaveHalf / 2, x.leaveHalf % 2 ? 1 : 0) })));
+        h += kv(t("pr_leave"), e(x.leaveMin));
+        h += kv(t("pr_total"), e(x.totalMin), "total");
+        h += chart([{ l: t("pr_pay"), v: x.pay }, { l: t("pr_leave"), v: x.leaveMin }]);
+      }
+      var notes = [], sen = P.sen(o.years, o.months), lc = function (s) { return s.charAt(0).toLowerCase() + s.slice(1); };
+      var agrNotes = function () {
+        if (!x.agr || x.legal === null) return;
+        if (x.othersSource === "agreement") notes.push(t("pr_n_agr_longer", { a: P.dur(x.agr) }));
+        else if (!P.same(x.agr, x.legal)) notes.push(t("pr_n_agr_shorter", { a: P.dur(x.agr), l: P.dur(x.legal) }));
+      };
+      if (r === "dismissal") {
+        if (x.noNotice) notes.push(t("pr_n_fault"));
+        else if (x.legal === null) { if (!x.determined) notes.push(t("pr_n_short")); }
+        else { notes.push(t("pr_n_dis", { s: sen, d: P.dur(x.legal) })); agrNotes(); }
+        if (o.rqth && !x.noNotice && x.base !== null) {
+          if (x.doubled) notes.push(t(x.capped ? "pr_n_rqth_cap" : "pr_n_rqth", { b: P.dur(x.base) }));
+          else notes.push(t("pr_n_rqth_no"));
+        }
+      } else if (r === "retirement" || r === "forced_retirement") {
+        if (x.legal === null) { if (!x.determined) notes.push(t("pr_n_short")); }
+        else {
+          notes.push(t("pr_n_ret", { s: sen, d: P.dur(x.legal) }));
+          if (r === "retirement") { if (x.agr) notes.push(t("pr_n_ret_agr")); }
+          else agrNotes();
+        }
+      } else if (r === "resignation") {
+        notes.push(x.determined ? t("pr_n_res_ok", { a: P.dur(x.agr) }) : t("pr_n_res"));
+      } else if (r === "trial_employer") {
+        notes.push(t("pr_n_trial_emp", { p: lc(t("pr_p_" + o.presence)), d: P.dur(x.legal) }));
+        if (x.othersSource === "agreement") notes.push(t("pr_n_agr_longer", { a: P.dur(x.agr) }));
+      } else {
+        notes.push(t("pr_n_trial_sal", { p: lc(t("pr_p_" + o.presence)), d: P.dur(x.legal) }));
+        if (x.agr) notes.push(t("pr_n_trial_agr"));
+      }
+      if (x.cut) notes.push(t("pr_n_cut", { t: showDate(x.contractEnd), e: showDate(x.last), n: x.daysNotGiven }));
+      if (x.eom) notes.push(t("pr_n_eom", { d: new Date(o.start * 86400000).getUTCDate() }));
+      if (x.pay !== null) {
+        var kind = r === "dismissal" ? "dismissal" : r === "resignation" ? "resignation" : "retirement";
+        notes.push(t("pr_n_pay_" + kind, { s: e(o.salary), m: P.dur(x.notice) }));
+        notes.push(t("pr_n_leave"));
+      } else if (x.determined && !x.noNotice && !trial && o.salary !== null) notes.push(t("pr_n_weeks_pay"));
+      if (x.determined && !x.noNotice && !trial) notes.push(t("pr_n_end"));
+      if ((r === "dismissal" || r === "forced_retirement") && !x.noNotice) notes.push(t("pr_n_sen"));
+      if (r === "dismissal" && !x.noNotice) notes.push(t("pr_n_other"));
+      if (r === "resignation") notes.push(t("pr_n_res_none"));
+      notes.push(t("pr_n_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French end of a CDD or a temp mission (prime de précarité)
   // Same rules as the fincddfr engine of the CalcPronto AI tools (code du travail art. L1243-8 to L1243-10, L1242-16,
   // L1251-32, L1251-33): precarity indemnity = total gross pay x rate; compensatory paid leave indemnity = (pay +
@@ -6837,6 +7063,14 @@
       bind(["li-amount", "li-rate", "li-years", "li-elapsed", "li-persons", "li-q1", "li-c1", "li-n1", "li-a1", "li-q2", "li-c2", "li-n2", "li-a2", "li-cb", "li-nb", "li-cp", "li-np", "li-fees"], LoanIns.render);
       LoanIns.render();
     }
+    if (page === "preavis") {
+      var prp = CP.prefillPreavis;
+      if (prp) Object.keys(prp).forEach(function (k) { var el = document.getElementById("pr-" + k); if (el) el.value = prp[k]; });
+      var prs = document.getElementById("pr-start");
+      if (prs && !prs.value) prs.value = isoOf(todayNum());
+      bind(["pr-rupture", "pr-years", "pr-months", "pr-presence", "pr-fault", "pr-rqth", "pr-agr", "pr-unit", "pr-start", "pr-salary", "pr-trialend"], Preavis.render);
+      Preavis.render();
+    }
     if (page === "fincdd") {
       var fcp = CP.prefillFinCdd;
       if (fcp) Object.keys(fcp).forEach(function (k) { var el = document.getElementById("fc-" + k); if (el) el.value = fcp[k]; });
@@ -6950,6 +7184,6 @@
     }
   }
 
-  window.CalcPronto = { AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
