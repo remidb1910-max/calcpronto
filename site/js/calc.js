@@ -4427,6 +4427,114 @@
     }
   };
 
+  // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
+  // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
+  // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
+  // (§ 3), movable items not taxed; notary and land registry fees by table B of the GNotKG (§ 34), usual purchase.
+  // Integer cents.
+  var Grunderwerb = {
+    CODES: ["BW", "BY", "BE", "BB", "HB", "HH", "HE", "MV", "NI", "NW", "RP", "SL", "SN", "ST", "SH", "TH"],
+    RATE: { BW: 500, BY: 350, BE: 600, BB: 650, HB: 550, HH: 550, HE: 600, MV: 600, NI: 500, NW: 650, RP: 500, SL: 650, SN: 550, ST: 500, SH: 650, TH: 500 },
+    FIRST: [500, 1500],
+    STEPS: [[2000, 500, 400], [10000, 1000, 600], [25000, 3000, 800], [50000, 5000, 1000], [200000, 15000, 2700], [500000, 30000, 5000],
+            [5000000, 50000, 8000], [10000000, 200000, 13000], [20000000, 250000, 15000], [30000000, 500000, 28000], [0, 1000000, 12000]],
+    MIN: 1500, FREE: 250000, MAXP: 10000000000, MAXB: 1000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    tableB: function (v) {
+      var G = Grunderwerb, fee = G.FIRST[1], lower = G.FIRST[0] * 100;
+      for (var i = 0; i < G.STEPS.length; i++) {
+        var up = G.STEPS[i][0], step = G.STEPS[i][1] * 100;
+        if (v <= lower) break;
+        var top = up ? Math.min(v, up * 100) : v;
+        fee += Math.ceil((top - lower) / step) * G.STEPS[i][2];
+        if (!up) break;
+        lower = up * 100;
+      }
+      return fee;
+    },
+    fee: function (v, f, mn) { return Math.max(Grunderwerb.rdiv(Grunderwerb.tableB(v) * f, 10), mn); },
+    tax: function (base, rate, rel) {
+      if (rel !== "none" || base <= Grunderwerb.FREE) return 0;
+      return Math.floor(base * rate / 1000000) * 100;
+    },
+    block: function (fees) {
+      var G = Grunderwerb, f = fees.reduce(function (a, x) { return a + x; }, 0), post = Math.min(G.rdiv(f * 20, 100), 2000), vat = G.rdiv((f + post) * 19, 100);
+      return { lines: fees, fees: f, post: post, vat: vat, total: f + post + vat };
+    },
+    // o: {price, state, movables, charge (cents), broker (hundredths of a %), rel: none | spouse | direct_line}
+    compute: function (o) {
+      var G = Grunderwerb, rate = G.RATE[o.state], base = o.price - o.movables;
+      var tax = G.tax(base, rate, o.rel), full = G.tax(o.price, rate, o.rel);
+      var exempt = o.rel === "spouse" ? "spouse" : (o.rel === "direct_line" ? "direct" : (base <= G.FREE ? "free" : null));
+      var notary = G.block([G.fee(o.price, 20, 12000), G.fee(o.price, 5, G.MIN), G.fee(o.price, 5, G.MIN)]);
+      var reg = [G.fee(base, 5, G.MIN), G.fee(base, 10, G.MIN), 2500], registry = reg[0] + reg[1] + reg[2];
+      var cn = o.charge ? G.block([G.fee(o.charge, 10, 6000)]) : null, cr = o.charge ? G.fee(o.charge, 10, G.MIN) : 0;
+      var ct = (cn ? cn.total : 0) + cr, broker = G.rdiv(o.price * o.broker, 10000), nr = notary.total + registry + ct, total = tax + nr + broker;
+      var states = G.CODES.slice().sort(function (a, b) { return G.RATE[a] - G.RATE[b] || G.CODES.indexOf(a) - G.CODES.indexOf(b); })
+        .map(function (c) { return { state: c, rate: G.RATE[c], tax: G.tax(base, G.RATE[c], o.rel) }; });
+      return { rate: rate, base: base, tax: tax, exempt: exempt, saving: full - tax, notary: notary, reg: reg, registry: registry,
+               purchaseNR: notary.total + registry, chargeNotary: cn, chargeRegistry: cr, chargeTotal: ct, broker: broker,
+               notaryRegistry: nr, total: total, totalPct: G.rdiv(total * 10000, o.price), grand: o.price + total, states: states };
+    },
+    pct: function (h) { return fmt(h / 100, h % 100 ? (h % 10 ? 2 : 1) : 0) + (CP.lang === "en" ? "%" : " %"); },
+    render: function () {
+      var G = Grunderwerb, out = $("#result");
+      var raw = String($("#gw-price").value || "").trim(), price = num(raw);
+      var mov = num($("#gw-movables").value || "0"), chg = num($("#gw-charge").value || "0"), br = num($("#gw-broker").value || "0");
+      var state = $("#gw-state").value, relv = $("#gw-rel").value, rel = relv === "direct" ? "direct_line" : relv;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      if (raw === "" || !isFinite(price)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var p = Math.round(price * 100);
+      if (p < 100 || p > G.MAXP || Math.abs(price * 100 - p) > 1e-6) { hint("gw_err_price"); return; }
+      var m = Math.round(mov * 100), c = Math.round(chg * 100), b = Math.round(br * 100);
+      if (!isFinite(mov) || mov < 0 || m >= p || Math.abs(mov * 100 - m) > 1e-6) { hint("gw_err_movables"); return; }
+      if (!isFinite(chg) || chg < 0 || c > G.MAXP || Math.abs(chg * 100 - c) > 1e-6) { hint("gw_err_price"); return; }
+      if (!isFinite(br) || br < 0 || b > G.MAXB || Math.abs(br * 100 - b) > 1e-6) { hint("gw_err_broker"); return; }
+      var r = G.compute({ price: p, state: state, movables: m, charge: c, broker: b, rel: rel });
+      var e = function (x) { return money(x / 100, "EUR"); }, pct = G.pct, sn = function (code) { return t("bn_st_" + code); };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("gw_big")) + "</span><strong>" + e(r.total) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("gw_share", { p: pct(r.totalPct) })) + "</p>";
+      h += kv(t("gw_r_tax", { r: pct(r.rate) }), e(r.tax)) + kv(t("gw_r_notary"), e(r.notary.total)) + kv(t("gw_r_registry"), e(r.registry));
+      if (c) h += kv(t("gw_r_charge"), e(r.chargeTotal));
+      if (b) h += kv(t("gw_r_broker", { r: pct(b) }), e(r.broker));
+      h += kv(t("gw_r_total"), e(r.total), "total") + kv(t("gw_r_all"), e(r.grand));
+      h += chart([{ l: t("gw_ch_tax"), v: r.tax }, { l: t("gw_ch_notary"), v: r.notaryRegistry }, { l: t("gw_ch_broker"), v: r.broker }]);
+      var row = function (label, k, v, strong) { return "<tr><th>" + (strong ? "<b>" + esc(label) + "</b>" : esc(label)) + "</th><td>" + k + "</td><td>" + (strong ? "<b>" + v + "</b>" : v) + "</td></tr>"; };
+      h += "<p class='small'><b>" + esc(t("gw_h_fees")) + "</b></p><div class='table-wrap'><table class='data' id='gw-fees'><thead><tr><th>" + esc(t("gw_col_item")) +
+           "</th><th>" + esc(t("gw_col_kv")) + "</th><th>" + esc(t("gw_col_amount")) + "</th></tr></thead><tbody>";
+      h += row(t("gw_i_contract"), "21100", e(r.notary.lines[0])) + row(t("gw_i_vollzug"), "22110", e(r.notary.lines[1])) + row(t("gw_i_betreuung"), "22200", e(r.notary.lines[2])) +
+           row(t("gw_i_post"), "32005", e(r.notary.post)) + row(t("gw_i_vat"), "32014", e(r.notary.vat)) + row(t("gw_i_sub_notary"), "", e(r.notary.total), true) +
+           row(t("gw_i_vormerkung"), "14150", e(r.reg[0])) + row(t("gw_i_owner"), "14110", e(r.reg[1])) + row(t("gw_i_delete"), "14152", e(r.reg[2])) +
+           row(t("gw_i_sub_registry"), "", e(r.registry), true);
+      if (r.chargeNotary) {
+        h += row(t("gw_i_charge_notary"), "21200", e(r.chargeNotary.lines[0])) + row(t("gw_i_post"), "32005", e(r.chargeNotary.post)) + row(t("gw_i_vat"), "32014", e(r.chargeNotary.vat)) +
+             row(t("gw_i_charge_registry"), "14121", e(r.chargeRegistry)) + row(t("gw_r_charge"), "", e(r.chargeTotal), true);
+      }
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("gw_h_states")) + "</b></p><div class='table-wrap'><table class='data' id='gw-states'><thead><tr><th>" + esc(t("gw_col_state")) +
+           "</th><th>" + esc(t("gw_col_rate")) + "</th><th>" + esc(t("gw_col_tax")) + "</th></tr></thead><tbody>";
+      r.states.forEach(function (x) {
+        var cell = function (v) { return x.state === state ? "<b>" + v + "</b>" : v; };
+        h += "<tr><th>" + cell(esc(sn(x.state))) + "</th><td>" + cell(pct(x.rate)) + "</td><td>" + cell(e(x.tax)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.exempt === "spouse") notes.push(t("gw_note_spouse"));
+      else if (r.exempt === "direct") notes.push(t("gw_note_direct"));
+      else if (r.exempt === "free") notes.push(t("gw_note_threshold"));
+      else notes.push(t("gw_note_rate", { r: pct(r.rate), s: sn(state) }));
+      if (m && r.saving > 0) notes.push(t("gw_note_movables", { m: e(m), x: e(r.saving) }));
+      if (state === "HB") notes.push(t("gw_note_bremen"));
+      if (state === "BY") notes.push(t("gw_note_bavaria"));
+      notes.push(t("gw_note_scope"));
+      if (b) notes.push(t("gw_note_broker"));
+      if (r.tax) notes.push(t("gw_note_due"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French debt-to-income ratio (taux d'endettement, HCSF)
   // Same rules as the debtratiofr engine of the CalcPronto AI tools (décision D-HCSF-2021-7 amended in 2023): yearly
   // loan charges of all the loans, insurance included, over yearly income, maximum over the years of the loans, 35 %.
@@ -7051,6 +7159,12 @@
       bind(["af-income", "af-children", "af-older", "af-aged20"], AllocFam.render);
       AllocFam.render();
     }
+    if (page === "grunderwerb") {
+      var gwp = CP.prefillGw;
+      if (gwp) Object.keys(gwp).forEach(function (k) { var el = document.getElementById("gw-" + k); if (el) el.value = gwp[k]; });
+      bind(["gw-price", "gw-state", "gw-movables", "gw-charge", "gw-broker", "gw-rel"], Grunderwerb.render);
+      Grunderwerb.render();
+    }
     if (page === "debtratio") {
       var drp = CP.prefillDebtRatio;
       if (drp) Object.keys(drp).forEach(function (k) { var el = document.getElementById("dr-" + k); if (el) el.value = drp[k]; });
@@ -7184,6 +7298,6 @@
     }
   }
 
-  window.CalcPronto = { Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
