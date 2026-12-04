@@ -4335,6 +4335,98 @@
     }
   };
 
+  // ------------------------------------------------------------ French family allowances (allocations familiales)
+  // Same rules as the allocfamfr engine of the CalcPronto AI tools: % of the BMAF (478,16 € from 1 April 2026) by number
+  // of children and income bracket (ceilings of 2026, 2024 income), age supplements, flat-rate allowance at 20,
+  // decreasing supplement (D521-1 II), CRDS of 0,5 % rounded down to the cent. Integer cents.
+  var AllocFam = {
+    BMAF: 47816, RN: 100000, R2: [32000, 16000, 8000], R3: [41000, 20500, 10250], RM: [16000, 8000, 4000], RF: [20234, 10117, 5059],
+    CB: [66652, 93276], CC: 6664, MAX: 10000000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },                     // n >= 0, half up
+    amount: function (rate) { return AllocFam.rdiv(AllocFam.BMAF * rate, AllocFam.RN); },
+    rate: function (n, t) { var A = AllocFam; return n < 2 ? 0 : A.R2[t - 1] + (n - 2) * A.R3[t - 1]; },
+    ceilings: function (n) { var A = AllocFam; return [A.CB[0] + A.CC * n, A.CB[1] + A.CC * n]; },
+    tranche: function (inc, n) { var p = AllocFam.ceilings(n); return inc <= p[0] * 100 ? 1 : (inc <= p[1] * 100 ? 2 : 3); },
+    sups: function (n, k) { return n < 2 ? 0 : (n < 3 ? Math.max(0, k - 1) : k); },
+    crds: function (c) { return Math.floor(c * 5 / 1000); },
+    comp: function (inc, ceil, monthly) {
+      var over = inc - ceil * 100;
+      if (monthly <= 0 || over <= 0 || over >= 12 * monthly) return 0;
+      return AllocFam.rdiv(ceil * 100 + 12 * monthly - inc, 12);
+    },
+    table: function (n, sup) {
+      var A = AllocFam, out = [];
+      for (var t = 1; t <= 3; t++) {
+        var af = A.amount(A.rate(n, t)), each = A.amount(A.RM[t - 1]), maj = n >= 2 ? sup * each : 0, tot = af + maj;
+        out.push({ tranche: t, af: af, each: each, maj: maj, total: tot, crds: A.crds(tot), net: tot - A.crds(tot) });
+      }
+      return out;
+    },
+    // o: {income (cents), children, older (born before 1 March 2012), aged20}. Same integers as compute_core.
+    compute: function (o) {
+      var A = AllocFam, n = o.children, sup = A.sups(n, o.older), p = A.ceilings(n), t = A.tranche(o.income, n);
+      var tab = A.table(n, sup), row = tab[t - 1], comp = 0, compCeil = null;
+      if (t > 1 && n >= 2) { compCeil = t === 2 ? p[0] : p[1]; comp = A.comp(o.income, compCeil, row.total); if (!comp) compCeil = null; }
+      var nf = n + o.aged20, fok = o.aged20 > 0 && nf >= 3, fp = A.ceilings(nf), ft = A.tranche(o.income, nf);
+      var fEach = fok ? A.amount(A.RF[ft - 1]) : 0, fComp = 0;
+      if (fok && ft > 1) fComp = A.comp(o.income, ft === 2 ? fp[0] : fp[1], fEach);
+      var forfait = fok ? (fEach + fComp) * o.aged20 : 0, allowances = row.total + comp, gross = allowances + forfait, c = A.crds(gross);
+      return { children: n, sup: sup, c1: p[0], c2: p[1], tranche: t, rate: A.rate(n, t), af: row.af, each: row.each, maj: row.maj,
+               comp: comp, compCeil: compCeil, allowances: allowances, fok: fok, fc1: fp[0], fc2: fp[1], ft: ft, fEach: fEach, fComp: fComp,
+               forfait: forfait, gross: gross, crds: c, net: gross - c, yearNet: 12 * (gross - c), table: tab };
+    },
+    render: function () {
+      var A = AllocFam, out = $("#result");
+      var income = num($("#af-income").value), n = +$("#af-children").value, k = +$("#af-older").value, m = +$("#af-aged20").value;
+      if (!isFinite(income) || income < 0 || String($("#af-income").value || "").trim() === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var inc = Math.round(income * 100);
+      if (inc > A.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("af_max")) + "</p>"; return; }
+      if (k > n) { out.innerHTML = "<p class='hint'>" + esc(t("af_err_older")) + "</p>"; return; }
+      var r = A.compute({ income: inc, children: n, older: k, aged20: m });
+      var e = function (c) { return money(c / 100, "EUR"); }, e0 = function (x) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(x); };
+      var pc = CP.lang === "en" ? "%" : " %", pct = function (r1000) { return fmt(r1000 / 1000, r1000 % 1000 ? (r1000 % 100 ? 2 : 1) : 0) + pc; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("af_big")) + "</span><strong>" + e(r.net) + "</strong></div>";
+      var notes = [];
+      if (n >= 2) {
+        var trl = r.tranche === 1 ? t("af_tranche_1", { p: e0(r.c1) }) : (r.tranche === 2 ? t("af_tranche_2", { a: e0(r.c1 + 1), p: e0(r.c2) }) : t("af_tranche_3", { p: e0(r.c2) }));
+        h += kv(t("af_r_tranche"), esc(trl));
+        h += kv(t("af_r_af", { r: pct(r.rate) }), e(r.af));
+        if (r.maj) h += kv(t("af_r_maj", { n: r.sup, x: e(r.each) }), e(r.maj));
+        if (r.comp) h += kv(t("af_r_comp"), e(r.comp));
+      }
+      if (r.forfait) h += kv(t("af_r_forfait", { n: m, x: e(r.fEach + r.fComp) }), e(r.forfait));
+      h += kv(t("af_r_gross"), e(r.gross), "total") + kv(t("af_r_crds"), "− " + e(r.crds)) + kv(t("af_r_year"), e(r.yearNet));
+      h += chart([{ l: t("af_ch_af"), v: r.af }, { l: t("af_ch_maj"), v: r.maj }, { l: t("af_ch_comp"), v: r.comp }, { l: t("af_ch_forfait"), v: r.forfait }]);
+      if (n >= 2) {
+        h += "<p class='small'><b>" + esc(t("af_h_tranches")) + "</b></p><div class='table-wrap'><table class='data' id='af-by'><thead><tr><th>" + esc(t("af_col_tranche")) +
+             "</th><th>" + esc(t("af_col_gross")) + "</th><th>" + esc(t("af_col_paid")) + "</th></tr></thead><tbody>";
+        r.table.forEach(function (row) {
+          var lbl = row.tranche === 1 ? t("af_row_1", { p: e0(r.c1) }) : (row.tranche === 2 ? t("af_row_2", { a: e0(r.c1 + 1), p: e0(r.c2) }) : t("af_row_3", { p: e0(r.c2) }));
+          var cell = function (x) { return row.tranche === r.tranche ? "<b>" + x + "</b>" : x; };
+          h += "<tr><th>" + esc(lbl) + "</th><td>" + cell(e(row.total)) + "</td><td>" + cell(e(row.net)) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+        if (r.comp) {
+          var low = r.table[r.tranche - 1].total;
+          notes.push(t("af_note_comp", { p: e0(r.compCeil), m: e(low), r: e(inc), c: e(r.comp), t: t("af_tw_" + r.tranche) }));
+          notes.push(t("af_note_end", { p: e(r.compCeil * 100 + 12 * low), m: e(low) }));
+        }
+        if (r.tranche < 3) notes.push(t("af_note_limit", { p: e0(r.tranche === 1 ? r.c1 : r.c2) }));
+        if (k && r.sup < k) notes.push(t("af_note_eldest"));
+        notes.push(t("af_note_maj", { x: e(r.table[0].each) }));
+      } else {
+        h += "<p><b>" + esc(t("af_none")) + "</b></p>";
+      }
+      if (m && !r.fok) notes.push(t("af_note_forfait_no"));
+      else if (m) notes.push(t("af_note_forfait", { p: e0(r.fc1) }));
+      notes.push(t("af_note_crds"));
+      notes.push(t("af_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French debt-to-income ratio (taux d'endettement, HCSF)
   // Same rules as the debtratiofr engine of the CalcPronto AI tools (décision D-HCSF-2021-7 amended in 2023): yearly
   // loan charges of all the loans, insurance included, over yearly income, maximum over the years of the loans, 35 %.
@@ -6727,6 +6819,12 @@
       bind(["pa-income", "pa-children", "pa-custody"], ChildSupport.render);
       ChildSupport.render();
     }
+    if (page === "allocfam") {
+      var afp = CP.prefillAllocFam;
+      if (afp) Object.keys(afp).forEach(function (k) { var el = document.getElementById("af-" + k); if (el) el.value = afp[k]; });
+      bind(["af-income", "af-children", "af-older", "af-aged20"], AllocFam.render);
+      AllocFam.render();
+    }
     if (page === "debtratio") {
       var drp = CP.prefillDebtRatio;
       if (drp) Object.keys(drp).forEach(function (k) { var el = document.getElementById("dr-" + k); if (el) el.value = drp[k]; });
@@ -6852,6 +6950,6 @@
     }
   }
 
-  window.CalcPronto = { Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
