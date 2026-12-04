@@ -4427,6 +4427,114 @@
     }
   };
 
+  // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
+  // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
+  // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
+  // dwellings (+5 points) and non-UK resident surcharge (+2 points) from £40,000. Whole pounds in, integer pence out:
+  // a portion of P pounds at r % is P x r pence.
+  var Sdlt = {
+    RES: [[125000, 0], [250000, 2], [925000, 5], [1500000, 10], [0, 12]],   // [upper limit (0: remainder), rate %]
+    FTB: [[300000, 0], [500000, 5]],
+    NONRES: [[150000, 0], [250000, 2], [0, 5]],
+    FTB_MAX: 500000, HIGHER: 5, NONUK: 2, FROM: 40000, MAXP: 100000000,
+    bands: function (p, table, add) {
+      var out = [], low = 0;
+      for (var i = 0; i < table.length; i++) {
+        var up = table[i][0], rate = table[i][1] + add;
+        if (p <= low) break;
+        var top = up ? Math.min(p, up) : p, portion = top - low;
+        out.push({ from: low, to: up || null, rate: rate, portion: portion, tax: portion * rate });
+        if (!up) break;
+        low = up;
+      }
+      return out;
+    },
+    sum: function (b) { return b.reduce(function (a, x) { return a + x.tax; }, 0); },
+    // o: {price (whole pounds), buyer: standard | first_time | additional, nonres (bool), type: residential | non_residential}
+    compute: function (o) {
+      var S = Sdlt, table, kind, addH = 0, addN = 0, ftb = false, nonResType = o.type === "non_residential";
+      if (nonResType) { table = S.NONRES; kind = "non_residential"; }
+      else {
+        ftb = o.buyer === "first_time" && o.price <= S.FTB_MAX;
+        table = ftb ? S.FTB : S.RES;
+        addH = o.buyer === "additional" && o.price >= S.FROM ? S.HIGHER : 0;
+        addN = o.nonres && o.price >= S.FROM ? S.NONUK : 0;
+        kind = ftb ? "first_time" : (addH ? "higher" : "standard");
+      }
+      var b = S.bands(o.price, table, addH + addN), tax = S.sum(b), base = S.sum(S.bands(o.price, table, 0));
+      var standard = S.sum(S.bands(o.price, nonResType ? S.NONRES : S.RES, 0));
+      return { kind: kind, ftb: ftb, lost: o.buyer === "first_time" && !nonResType && !ftb, addH: addH, addN: addN, bands: b, tax: tax,
+               base: base, higher: o.price * addH, nonresTax: o.price * addN, standard: standard, saving: ftb ? standard - base : 0,
+               effective: Math.floor((2 * tax * 100 + o.price) / (2 * o.price)), marginal: b.length ? b[b.length - 1].rate : 0,
+               grand: o.price * 100 + tax };
+    },
+    compare: function (p) {
+      var out = [];
+      [false, true].forEach(function (nr) {
+        ["standard", "first_time", "additional"].forEach(function (bu) {
+          out.push({ buyer: bu, nonres: nr, tax: Sdlt.compute({ price: p, buyer: bu, nonres: nr, type: "residential" }).tax });
+        });
+      });
+      return out;
+    },
+    // narrow symbol: « 5 000,00 £ » in French (the default display is « £GB »), as the UK take-home pay calculator
+    gbp: function (pence) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "GBP", currencyDisplay: "narrowSymbol" }).format(pence / 100); },
+    pounds: function (n) {
+      return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "GBP", currencyDisplay: "narrowSymbol", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
+    },
+    render: function () {
+      var S = Sdlt, out = $("#result");
+      var raw = String($("#sd-price").value || "").trim().replace(/^£\s*/, "").replace(/\s*£$/, "");
+      if (/^\d{1,3}(,\d{3})+$/.test(raw)) raw = raw.replace(/,/g, "");     // 300,000: thousands separators
+      var price = num(raw);
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      if (raw === "" || !isFinite(price)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (price < 1 || price > S.MAXP || Math.floor(price) !== price) { hint("sd_err_price"); return; }
+      var buyer = $("#sd-buyer").value, nonres = $("#sd-res").value === "non", type = $("#sd-type").value;
+      var r = S.compute({ price: price, buyer: buyer, nonres: nonres, type: type });
+      var g = S.gbp, p0 = S.pounds, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (h) { return fmt(h / 100, 2) + sp + "%"; }, rate = function (x) { return x + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var baseKey = r.kind === "first_time" ? "sd_r_base_ftb" : (r.kind === "non_residential" ? "sd_r_base_nonres" : "sd_r_base");
+      var h = "<div class='big'><span>" + esc(t("sd_big")) + "</span><strong>" + g(r.tax) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("sd_share", { p: pct(r.effective) })) + "</p>";
+      h += kv(t(baseKey), g(r.base));
+      if (r.addH) h += kv(t("sd_r_higher"), g(r.higher));
+      if (r.addN) h += kv(t("sd_r_nonres"), g(r.nonresTax));
+      h += kv(t("sd_r_total"), g(r.tax), "total") + kv(t("sd_r_all"), g(r.grand));
+      h += chart([{ l: t("sd_ch_base"), v: r.base }, { l: t("sd_ch_higher"), v: r.higher }, { l: t("sd_ch_nonres"), v: r.nonresTax }]);
+      h += "<p class='small'><b>" + esc(t("sd_h_bands")) + "</b></p><div class='table-wrap'><table class='data' id='sd-bands'><thead><tr><th>" + esc(t("sd_col_portion")) +
+           "</th><th>" + esc(t("sd_col_rate")) + "</th><th>" + esc(t("sd_col_tax")) + "</th></tr></thead><tbody>";
+      r.bands.forEach(function (b) {
+        var label = b.from === 0 ? t("sd_first", { a: p0(b.portion) }) : t("sd_range", { a: p0(b.from + 1), b: p0(b.from + b.portion) });
+        h += "<tr><th>" + esc(label) + "</th><td>" + rate(b.rate) + "</td><td>" + g(b.tax) + "</td></tr>";
+      });
+      h += "<tr><th><b>" + esc(t("sd_r_total")) + "</b></th><td></td><td><b>" + g(r.tax) + "</b></td></tr></tbody></table></div>";
+      if (type !== "non_residential") {
+        var all = S.compare(price), cell = function (x) { var v = g(x.tax); return x.buyer === buyer && x.nonres === nonres ? "<b>" + v + "</b>" : v; };
+        h += "<p class='small'><b>" + esc(t("sd_h_all")) + "</b></p><div class='table-wrap'><table class='data' id='sd-all'><thead><tr><th>" + esc(t("sd_col_buyer")) +
+             "</th><th>" + esc(t("sd_col_uk")) + "</th><th>" + esc(t("sd_col_nonuk")) + "</th></tr></thead><tbody>";
+        for (var i = 0; i < 3; i++) h += "<tr><th>" + esc(t("sd_all_" + all[i].buyer)) + "</th><td>" + cell(all[i]) + "</td><td>" + cell(all[i + 3]) + "</td></tr>";
+        h += "</tbody></table></div>";
+      }
+      var notes = [];
+      if (type === "non_residential") {
+        notes.push(t("sd_note_nonres_type"));
+        if (buyer !== "standard" || nonres) notes.push(t("sd_note_ignored"));
+      } else {
+        if (r.ftb) notes.push(t("sd_note_ftb", { s: g(r.saving), n: g(r.standard) }));
+        else if (r.lost) notes.push(t("sd_note_ftb_lost", { x: g(S.sum(S.bands(S.FTB_MAX, S.FTB, 0))) }));
+        if (buyer === "additional" && r.addH) { notes.push(t("sd_note_higher", { x: g(r.higher) })); notes.push(t("sd_note_higher_refund", { x: g(r.higher) })); }
+        else if (buyer === "additional") notes.push(t("sd_note_higher_under"));
+        if (r.addN) { notes.push(t("sd_note_nonres", { x: g(r.nonresTax) })); notes.push(t("sd_note_nonres_refund", { x: g(r.nonresTax) })); }
+        else if (nonres) notes.push(t("sd_note_nonres_under"));
+      }
+      notes.push(t("sd_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
   // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
   // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
@@ -7159,6 +7267,12 @@
       bind(["af-income", "af-children", "af-older", "af-aged20"], AllocFam.render);
       AllocFam.render();
     }
+    if (page === "sdlt") {
+      var sdp = CP.prefillSd;
+      if (sdp) Object.keys(sdp).forEach(function (k) { var el = document.getElementById("sd-" + k); if (el) el.value = sdp[k]; });
+      bind(["sd-price", "sd-buyer", "sd-res", "sd-type"], Sdlt.render);
+      Sdlt.render();
+    }
     if (page === "grunderwerb") {
       var gwp = CP.prefillGw;
       if (gwp) Object.keys(gwp).forEach(function (k) { var el = document.getElementById("gw-" + k); if (el) el.value = gwp[k]; });
@@ -7298,6 +7412,6 @@
     }
   }
 
-  window.CalcPronto = { Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
