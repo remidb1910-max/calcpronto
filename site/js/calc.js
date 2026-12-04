@@ -4554,6 +4554,101 @@
     }
   };
 
+  // ------------------------------------------------------------ Italian TFR (trattamento di fine rapporto)
+  // Same rules as the tfrit engine of the CalcPronto AI tools: yearly quota = pay / 13.5 minus the 0.50 % contribution
+  // (c.c. art. 2120, L. 297/1982 art. 3; none for apprentices), separate taxation (TUIR art. 19): reference income =
+  // taxable / (months / 12) x 12, average rate of the 2026 IRPEF scale, or of the 31/12/2006 scale if lower (L. 296/2006
+  // art. 1 c. 9). Integer arithmetic: 14 400 x the tax on the TFR = 100 x months x tax(reference income), an exact
+  // integer number of cents, rounded half up at the end.
+  var Tfr = {
+    S26: [[2800000, 23], [5000000, 33], [0, 43]],                    // [upper bound in cents (0: no limit), rate %]
+    S06: [[2600000, 23], [3350000, 33], [10000000, 39], [0, 43]],    // 39 % + 4 % solidarity above 100 000 €
+    MAXM: 312, MAXA: 1000000000,
+    rd: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    // annual: yearly pay in cents; months of accrual; appr: apprentice (no contribution)
+    quota: function (annual, months, appr) {
+      var gross = Tfr.rd(annual * months * 2, 324), contrib = appr ? 0 : Tfr.rd(annual * months, 2400);
+      return { gross: gross, contribution: contrib, net: gross - contrib };
+    },
+    // 14 400 x tax on a taxable TFR of T cents for M months, by the scale S (exact integer)
+    taxN: function (T, M, S) {
+      var c = 0, low = 0, x = 144 * T;
+      for (var i = 0; i < S.length; i++) {
+        var up = S[i][0], r = S[i][1];
+        if (!up || x <= up * M) return 100 * M * c + r * (x - low * M);
+        c += (up - low) * r / 100; low = up;
+      }
+      return NaN;
+    },
+    // o: { months, annual: cents or null, gross: cents or null, reval: cents, appr }
+    compute: function (o) {
+      var est = o.gross === null, gross = est ? Tfr.quota(o.annual, o.months, o.appr).net : o.gross, reval = est ? 0 : o.reval;
+      var T = gross - reval, n26 = Tfr.taxN(T, o.months, Tfr.S26), n06 = Tfr.taxN(T, o.months, Tfr.S06), use06 = n06 < n26;
+      var n = use06 ? n06 : n26, tax = Tfr.rd(n, 14400);
+      var r = { months: o.months, est: est, gross: gross, reval: reval, taxable: T, ref: Tfr.rd(144 * T, o.months), applied: use06 ? "2006" : "2026",
+                n: n, tax: tax, net: gross - tax, scales: {} };
+      [["2026", n26], ["2006", n06]].forEach(function (p) {
+        r.scales[p[0]] = { taxRef: Tfr.rd(p[1], 100 * o.months), bp: Tfr.rd(100 * p[1], 144 * T), tax: Tfr.rd(p[1], 14400) };
+      });
+      r.bp = r.scales[r.applied].bp;                                  // average rate in hundredths of a percent
+      if (o.annual !== null) { var q = Tfr.quota(o.annual, 12, o.appr); q.month = Tfr.rd(q.net, 12); r.yq = q; }
+      return r;
+    },
+    render: function () {
+      var out = $("#result"), hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var val = function (id) { return String($("#" + id).value || "").trim(); };
+      var ys = val("tf-years"), ms = val("tf-months"), yi = ys === "" ? 0 : Number(ys), mi = ms === "" ? 0 : Number(ms);
+      if (!Number.isInteger(yi) || !Number.isInteger(mi) || yi < 0 || mi < 0 || mi > 11 || 12 * yi + mi < 1) { hint("tf_err_service"); return; }
+      var months = 12 * yi + mi;
+      if (months > Tfr.MAXM) { hint("tf_err_long"); return; }
+      var cents = function (raw) { var x = Despido.salary(raw); return isFinite(x) && x > 0 ? Math.round(x * 100) : NaN; };
+      var annual = null, gross = null, reval = 0;
+      if (val("tf-salary") !== "") { annual = cents(val("tf-salary")); if (!(annual > 0) || annual > Tfr.MAXA) { hint("tf_err_amount"); return; } }
+      if (val("tf-gross") !== "") {
+        gross = cents(val("tf-gross"));
+        if (!(gross > 0) || gross > Tfr.MAXA) { hint("tf_err_amount"); return; }
+        if (val("tf-reval") !== "" && Despido.salary(val("tf-reval")) !== 0) {
+          reval = cents(val("tf-reval"));
+          if (!(reval >= 0)) { hint("tf_err_amount"); return; }
+          if (reval >= gross) { hint("tf_err_reval"); return; }
+        }
+      }
+      if (annual === null && gross === null) { hint("tf_err_amount"); return; }
+      var r = Tfr.compute({ months: months, annual: annual, gross: gross, reval: reval, appr: $("#tf-appr").checked }), g = Despido.eur;
+      var pc = function (bp) { return fmt(bp / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("tf_big")) + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t(r.est ? "tf_sub_est" : "tf_sub_given", { x: g(r.gross), r: pc(r.bp) })) + "</p>";
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("ch_tax"), v: r.tax }]);
+      h += kv(t("tf_r_gross"), g(r.gross));
+      if (r.reval) h += kv(t("tf_r_reval"), g(r.reval));
+      h += kv(t("tf_r_taxable"), g(r.taxable)) + kv(t("tf_r_service"), fmt(r.months / 12, 2)) + kv(t("tf_r_ref"), g(r.ref));
+      h += kv(t("tf_r_rate"), pc(r.bp) + " (" + r.applied + ")") + kv(t("tf_r_tax"), g(r.tax)) + kv(t("tf_r_net"), g(r.net), "total");
+      h += "<p class='small'><b>" + esc(t("tf_h_scales")) + "</b></p><div class='table-wrap'><table class='data' id='tf-scales'><thead><tr><th>" + esc(t("tf_col_scale")) +
+           "</th><th>" + esc(t("tf_col_taxref")) + "</th><th>" + esc(t("tf_col_rate")) + "</th><th>" + esc(t("tf_col_tax")) + "</th></tr></thead><tbody>";
+      ["2026", "2006"].forEach(function (k) {
+        var sc = r.scales[k], b = function (x) { return k === r.applied ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("tf_scale_" + k)) + "</th><td>" + b(g(sc.taxRef)) + "</td><td>" + b(pc(sc.bp)) + "</td><td>" + b(g(sc.tax)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      if (r.yq) {
+        h += "<p class='small'><b>" + esc(t("tf_h_quota")) + "</b></p>";
+        h += kv(t("tf_q_gross"), g(r.yq.gross));
+        if (r.yq.contribution) h += kv(t("tf_q_contrib"), "− " + g(r.yq.contribution));
+        h += kv(t("tf_q_quota"), g(r.yq.net)) + kv(t("tf_q_month"), g(r.yq.month));
+      }
+      var notes = [];
+      if (r.est) notes.push(t("tf_note_est"));
+      if (r.reval) notes.push(t("tf_note_reval", { x: g(r.reval) }));
+      if (r.applied === "2006") notes.push(t("tf_note_2006", { a: pc(r.scales["2006"].bp), b: pc(r.scales["2026"].bp) }));
+      else notes.push(t("tf_note_2026", { a: pc(r.scales["2026"].bp), b: pc(r.scales["2006"].bp) }));
+      notes.push(t("tf_note_recalc"));
+      notes.push(t("tf_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -7400,6 +7495,15 @@
       bind(["dp-start", "dp-end", "dp-salary", "dp-period", "dp-type"], Despido.render);
       Despido.render();
     }
+    if (page === "tfr") {
+      var tfp = CP.prefillTf;
+      if (tfp) Object.keys(tfp).forEach(function (k) {
+        var el = document.getElementById("tf-" + k);
+        if (el) { if (el.type === "checkbox") el.checked = !!tfp[k]; else el.value = tfp[k]; }
+      });
+      bind(["tf-salary", "tf-years", "tf-months", "tf-gross", "tf-reval", "tf-appr"], Tfr.render);
+      Tfr.render();
+    }
     if (page === "sdlt") {
       var sdp = CP.prefillSd;
       if (sdp) Object.keys(sdp).forEach(function (k) { var el = document.getElementById("sd-" + k); if (el) el.value = sdp[k]; });
@@ -7545,6 +7649,6 @@
     }
   }
 
-  window.CalcPronto = { Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
