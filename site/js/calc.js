@@ -4649,6 +4649,112 @@
     }
   };
 
+  // ------------------------------------------------------------ Belgian registration duties (Flanders, Wallonia, Brussels)
+  // Same rules as the regdutiesbe engine of the CalcPronto AI tools (rules in force on 4 December 2026): Flanders 12 %,
+  // 2 % for the only own home (not building land), 1 % protected monument, modest home reduction of 1 867 € up to
+  // 220 000 € (240 000 € in a core city or the Vlaamse Rand); Wallonia 12.5 %, 3 % for the own and only home (building
+  // land included); Brussels 12.5 % after an abatement of 200 000 € up to 600 000 € (building land: 100 000 € up to
+  // 300 000 €), plus 25 000 € per PEB class gained (2 to 6). Whole euros in, integer cents out: P euros at r per mille
+  // is P x r tenths of a cent, half a cent rounded up.
+  var RegBE = {
+    GEN: { flanders: 120, wallonia: 125, brussels: 125 },
+    FL_OWN: 20, FL_MON: 10, FL_RED: 186700, FL_MAX: 220000, FL_MAX_CORE: 240000, WA_OWN: 30,
+    BR_AB: 200000, BR_MAX: 600000, BR_AB_LAND: 100000, BR_MAX_LAND: 300000, BR_CLASS: 25000, BR_MIN: 2, MAXP: 100000000,
+    REGIONS: ["flanders", "wallonia", "brussels"],
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    at: function (base, pm) { return RegBE.rdiv(base * pm, 10); },
+    // o: {price (whole euros), region, type: home | land, own (bool), core (bool), mon (bool), classes (0, 2..6)}
+    compute: function (o) {
+      var R = RegBE, rate = R.GEN[o.region], ab = 0, en = 0, red = 0, overCap = false;
+      var regime = { flanders: "fl_general", wallonia: "wa_general", brussels: "br_general" }[o.region];
+      if (o.region === "flanders") {
+        if (o.own && o.type === "home") { if (o.mon) { rate = R.FL_MON; regime = "fl_monument"; } else { rate = R.FL_OWN; regime = "fl_own_home"; } }
+      } else if (o.region === "wallonia") {
+        if (o.own) { rate = R.WA_OWN; regime = "wa_own_home"; }
+      } else if (o.own && o.type === "home") {
+        if (o.price <= R.BR_MAX) { ab = R.BR_AB; if (o.classes >= R.BR_MIN) en = R.BR_CLASS * o.classes; regime = en ? "br_abatement_energy" : "br_abatement"; }
+        else overCap = true;
+      } else if (o.own && o.type === "land") {
+        if (o.price <= R.BR_MAX_LAND) { ab = R.BR_AB_LAND; regime = "br_abatement_land"; } else overCap = true;
+      }
+      var base = Math.max(0, o.price - ab - en), gross = R.at(base, rate);
+      var limit = o.core ? R.FL_MAX_CORE : R.FL_MAX, modest = regime === "fl_own_home" && o.price <= limit;
+      if (modest) { red = Math.min(R.FL_RED, gross); regime = "fl_modest"; }
+      var duties = gross - red, general = R.at(o.price, R.GEN[o.region]);
+      return { regime: regime, rate: rate, abatement: ab, energy: en, base: base, gross: gross, reduction: red, duties: duties,
+               general: general, saving: general - duties, overCap: overCap, modest: modest, limit: o.region === "flanders" ? limit : null,
+               effective: RegBE.rdiv(duties * 100, o.price), grand: o.price * 100 + duties };
+    },
+    compare: function (p, type, own) {
+      return RegBE.REGIONS.map(function (rg) { var r = RegBE.compute({ price: p, region: rg, type: type, own: own, core: false, mon: false, classes: 0 }); return { region: rg, duties: r.duties, rate: r.rate, regime: r.regime }; });
+    },
+    parse: function (raw) {
+      var s = String(raw || "").trim().replace(/^€\s*/, "").replace(/\s*€$/, "").replace(/^EUR\s*/i, "");
+      if (/^\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, "");      // 300.000 / 300,000: thousands separators
+      return { s: s, v: num(s) };
+    },
+    render: function () {
+      var R = RegBE, out = $("#result");
+      var region = $("#rb-region").value, type = $("#rb-type").value, own = $("#rb-own").value === "yes";
+      var fl = $("#rb-fl-opts"), br = $("#rb-br-opts");
+      if (fl) fl.hidden = region !== "flanders";
+      if (br) br.hidden = region !== "brussels";
+      var pr = R.parse($("#rb-price").value), price = pr.v;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      if (pr.s === "" || !isFinite(price)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (price < 1 || price > R.MAXP || Math.floor(price) !== price) { hint("rb_err_price"); return; }
+      var core = region === "flanders" && $("#rb-core").value === "yes", mon = region === "flanders" && $("#rb-mon").value === "yes";
+      var classes = region === "brussels" ? parseInt($("#rb-energy").value, 10) || 0 : 0;
+      var r = R.compute({ price: price, region: region, type: type, own: own, core: core, mon: mon, classes: classes });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n); };
+      var pm = function (x) { return fmt(x / 10, x % 10 ? 1 : 0) + sp + "%"; }, pct = function (h) { return fmt(h / 100, 2) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("rb_big")) + "</span><strong>" + e(r.duties) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("rb_share", { p: pct(r.effective) })) + "</p>";
+      h += kv(t("rb_r_rate"), pm(r.rate));
+      if (r.abatement) h += kv(t("rb_r_abatement"), e(r.abatement * 100));
+      if (r.energy) h += kv(t("rb_r_energy", { n: classes }), e(r.energy * 100));
+      if (r.abatement) h += kv(t("rb_r_base"), e(r.base * 100));
+      if (r.reduction) h += kv(t("rb_r_gross"), e(r.gross)) + kv(t("rb_r_reduction"), "− " + e(r.reduction));
+      h += kv(t("rb_r_total"), e(r.duties), "total") + kv(t("rb_r_general", { r: pm(R.GEN[region]) }), e(r.general));
+      if (r.saving > 0) h += kv(t("rb_r_saving"), e(r.saving));
+      h += kv(t("rb_r_all"), e(r.grand));
+      var cmp = R.compare(price, type, own);
+      h += "<p class='small'><b>" + esc(t("rb_h_regions")) + "</b></p><div class='table-wrap'><table class='data' id='rb-regions'><thead><tr><th>" + esc(t("rb_col_region")) +
+           "</th><th>" + esc(t("rb_col_rate")) + "</th><th>" + esc(t("rb_col_duties")) + "</th></tr></thead><tbody>";
+      cmp.forEach(function (x) {
+        var cur = x.region === region, y = cur ? r : x, b = function (v) { return cur ? "<b>" + v + "</b>" : v; };
+        h += "<tr><th>" + b(esc(t("rb_region_" + x.region))) + "</th><td>" + b(esc(t("rb_rg_" + y.regime))) + "</td><td>" + b(e(y.duties)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (region === "flanders") {
+        if (type === "land") notes.push(t("rb_note_fl_land"));
+        else if (!own) notes.push(t("rb_note_fl_general"));
+        else if (mon) notes.push(t("rb_note_fl_monument"));
+        else {
+          notes.push(t("rb_note_fl_own", { x: e(r.saving) }));
+          notes.push(r.modest ? t("rb_note_fl_modest", { x: e(r.reduction), l: e0(r.limit) }) : t("rb_note_fl_nomodest", { l: e0(r.limit) }));
+          notes.push(t("rb_note_fl_2027"));
+        }
+      } else if (region === "wallonia") {
+        notes.push(own ? t("rb_note_wa_own", { x: e(r.saving) }) : t("rb_note_wa_general"));
+      } else {
+        if (r.regime === "br_abatement" || r.regime === "br_abatement_energy") {
+          notes.push(t("rb_note_br_abat", { x: e(r.saving) }));
+          if (r.energy) notes.push(t("rb_note_br_energy", { a: e(r.energy * 100), n: classes }));
+        } else if (r.regime === "br_abatement_land") notes.push(t("rb_note_br_land", { x: e(r.saving) }));
+        else if (r.overCap) notes.push(t("rb_note_br_cap", { l: e0(type === "home" ? R.BR_MAX : R.BR_MAX_LAND) }));
+        else notes.push(t("rb_note_br_general"));
+        if (classes && !r.energy) notes.push(t("rb_note_br_noenergy"));
+      }
+      notes.push(t("rb_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -7504,6 +7610,12 @@
       bind(["tf-salary", "tf-years", "tf-months", "tf-gross", "tf-reval", "tf-appr"], Tfr.render);
       Tfr.render();
     }
+    if (page === "regbe") {
+      var rbp = CP.prefillRb;
+      if (rbp) Object.keys(rbp).forEach(function (k) { var el = document.getElementById("rb-" + k); if (el) el.value = rbp[k]; });
+      bind(["rb-price", "rb-region", "rb-type", "rb-own", "rb-core", "rb-mon", "rb-energy"], RegBE.render);
+      RegBE.render();
+    }
     if (page === "sdlt") {
       var sdp = CP.prefillSd;
       if (sdp) Object.keys(sdp).forEach(function (k) { var el = document.getElementById("sd-" + k); if (el) el.value = sdp[k]; });
@@ -7649,6 +7761,6 @@
     }
   }
 
-  window.CalcPronto = { Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
