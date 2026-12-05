@@ -5176,6 +5176,115 @@
     }
   };
 
+  // ------------------------------------------------------------ Italian home purchase taxes (imposte acquisto casa)
+  // Same rules as the casait engine of the CalcPronto AI tools (Agenzia delle Entrate, rules in force on 5 December
+  // 2026, deeds of 2026). Sale without VAT (private seller, or company exempt): registro 9 % (2 % prima casa), at least
+  // 1 000 €, rounded to the euro (half up, DPR 131/1986 art. 41), ipotecaria and catastale 50 € each; base = cadastral
+  // value (prezzo-valore: rendita x 1.05 x 110 prima casa, x 120 otherwise) when the rendita is given, else the price.
+  // Sale with VAT: VAT 4 % (prima casa), 10 %, 22 % (A/1, A/8, A/9) on the price, registro, ipotecaria and catastale
+  // 200 € each. Substitute tax on the mortgage 0.25 % (prima casa) or 2 %, to the cent. Cents in, cents out.
+  var CasaIt = {
+    REG: { prima: 2, ordinary: 9 }, MIN: 1000, FIX: 50, FIXV: 200, VAT: { prima: 4, ordinary: 10, luxury: 22 },
+    REV: 105, COEF: { prima: 110, ordinary: 120 }, LOAN: { prima: 25, ordinary: 200 },
+    MAXP: 100000000, MAXR: 1000000, MAXL: 100000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    regOnValue: function (cents, pct) { return Math.max(CasaIt.rdiv(cents * pct, 10000), CasaIt.MIN) * 100; },
+    // o: {price (cents), seller: private | vat, prima (bool), luxury (bool), rendita (cents, 0 if none), loan (cents)}
+    compute: function (o) {
+      var C = CasaIt, prima = !!o.prima && !o.luxury, regime = prima ? "prima" : "ordinary", rend = o.rendita || 0, loan = o.loan || 0;
+      var r = { seller: o.seller, prima: prima, primaRefused: !!o.prima && !!o.luxury, luxury: !!o.luxury, price: o.price, rendita: rend, loan: loan };
+      if (o.seller === "private") {
+        var pct = C.REG[regime], onPrice = C.regOnValue(o.price, pct), raw;
+        if (rend) {
+          r.coef = C.COEF[regime];
+          r.base = C.rdiv(rend * C.REV * r.coef, 100);
+          raw = C.rdiv(rend * C.REV * r.coef * pct, 1000000);
+          r.registro = Math.max(raw, C.MIN) * 100;
+          r.baseFrom = "cadastral_value";
+        } else {
+          r.coef = null; r.base = o.price; raw = C.rdiv(o.price * pct, 10000); r.registro = onPrice; r.baseFrom = "price";
+        }
+        r.regPct = pct; r.minimum = raw < C.MIN; r.ipotecaria = C.FIX * 100; r.catastale = C.FIX * 100; r.vatPct = null; r.vat = 0;
+        r.onPrice = rend ? onPrice : null; r.savingPv = rend ? onPrice - r.registro : 0;
+      } else {
+        r.vatPct = C.VAT[prima ? "prima" : (o.luxury ? "luxury" : "ordinary")];
+        r.base = o.price; r.baseFrom = "price"; r.coef = null; r.regPct = null; r.registro = C.FIXV * 100; r.minimum = false;
+        r.ipotecaria = C.FIXV * 100; r.catastale = C.FIXV * 100; r.vat = C.rdiv(o.price * r.vatPct, 100); r.onPrice = null; r.savingPv = 0;
+      }
+      r.taxes = r.registro + r.ipotecaria + r.catastale + r.vat;
+      r.grand = o.price + r.taxes;
+      r.share = C.rdiv(r.taxes * 10000, o.price);
+      r.loanBp = C.LOAN[regime];
+      r.loanTax = loan ? C.rdiv(loan * r.loanBp, 10000) : 0;
+      r.total = r.taxes + r.loanTax;
+      r.savingPrima = prima ? C.compute({ price: o.price, seller: o.seller, prima: false, luxury: o.luxury, rendita: rend, loan: loan }).total - r.total : 0;
+      return r;
+    },
+    scenarios: function (price, rendita, luxury, loan) {
+      var rows = [];
+      ["private", "vat"].forEach(function (s) {
+        (luxury ? [false] : [true, false]).forEach(function (p) {
+          var r = CasaIt.compute({ price: price, seller: s, prima: p, luxury: luxury, rendita: rendita, loan: loan });
+          rows.push({ seller: s, prima: p, taxes: r.taxes, loanTax: r.loanTax, total: r.total });
+        });
+      });
+      return rows;
+    },
+    render: function () {
+      var C = CasaIt, out = $("#result");
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = Itp.parse($("#ci-price").value), rd = Itp.parse($("#ci-rendita").value), ln = Itp.parse($("#ci-loan").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100 || pr.c > C.MAXP * 100) { hint("ci_err_price"); return; }
+      var rend = 0, loan = 0;
+      if (rd.s !== "") {
+        if (!isFinite(rd.c) || (rd.c !== 0 && (rd.c < 100 || rd.c > C.MAXR * 100))) { hint("ci_err_rendita"); return; }
+        rend = rd.c;
+      }
+      if (ln.s !== "") {
+        if (!isFinite(ln.c) || (ln.c !== 0 && (ln.c < 100 || ln.c > C.MAXL * 100))) { hint("ci_err_loan"); return; }
+        loan = ln.c;
+      }
+      var seller = $("#ci-seller").value, lux = $("#ci-cat").value === "lux";
+      var r = C.compute({ price: pr.c, seller: seller, prima: $("#ci-prima").value === "1", luxury: lux, rendita: rend, loan: loan });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pc = function (n) { return fmt(n, 0) + sp + "%"; };
+      var bps = function (bp) { return fmt(bp / 100, bp % 100 ? 2 : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("ci_big")) + "</span><strong>" + e(r.taxes) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ci_share", { p: fmt(r.share / 100, 2) + sp + "%" })) + "</p>";
+      h += r.baseFrom === "cadastral_value" ? kv(t("ci_r_base_cad", { r: e(rend), k: r.coef }), e(r.base)) : kv(t("ci_r_base_price"), e(r.base));
+      h += r.regPct !== null ? kv(t("ci_r_registro", { p: pc(r.regPct) }), e(r.registro)) : kv(t("ci_r_registro_fixed"), e(r.registro));
+      if (r.vatPct !== null) h += kv(t("ci_r_vat", { p: pc(r.vatPct) }), e(r.vat));
+      h += kv(t("ci_r_ipo"), e(r.ipotecaria)) + kv(t("ci_r_cat"), e(r.catastale));
+      h += kv(t("ci_r_total"), e(r.taxes), "total") + kv(t("ci_r_all"), e(r.grand));
+      if (loan) h += kv(t("ci_r_loan", { p: bps(r.loanBp) }), e(r.loanTax)) + kv(t("ci_r_total_loan"), e(r.total), "total");
+      h += "<p class='small'><b>" + esc(t("ci_h_scen")) + "</b></p><div class='table-wrap'><table class='data' id='ci-scen'><thead><tr><th>" + esc(t("ci_col_case")) +
+           "</th><th>" + esc(t("ci_col_tax")) + "</th></tr></thead><tbody>";
+      C.scenarios(pr.c, rend, lux, loan).forEach(function (x) {
+        var cur = x.seller === seller && x.prima === r.prima, b = function (v) { return cur ? "<b>" + v + "</b>" : v; };
+        h += "<tr><th>" + b(esc(t("ci_sc_" + x.seller + "_" + (x.prima ? 1 : 0)))) + "</th><td>" + b(e(x.total)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.primaRefused) notes.push(t("ci_note_lux"));
+      if (seller === "private") {
+        if (r.baseFrom === "cadastral_value") notes.push(r.savingPv > 0 ? t("ci_note_pv", { v: e(r.base), p: e(pr.c), s: e(r.savingPv) }) : t("ci_note_pv0", { v: e(r.base), p: e(pr.c) }));
+        else notes.push(t("ci_note_pv_hint"));
+        if (r.minimum) notes.push(t("ci_note_min", { p: pc(r.regPct) }));
+        notes.push(t("ci_note_private"));
+      } else {
+        if (rend) notes.push(t("ci_note_vat_rendita"));
+        notes.push(t("ci_note_vat"));
+      }
+      if (r.prima) notes.push(t("ci_note_prima", { s: e(r.savingPrima) }));
+      if (loan) notes.push(t("ci_note_loan", { p: bps(r.loanBp) }));
+      notes.push(t("ci_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -8049,6 +8158,12 @@
       bind(["rb-price", "rb-region", "rb-type", "rb-own", "rb-core", "rb-mon", "rb-energy"], RegBE.render);
       RegBE.render();
     }
+    if (page === "casait") {
+      var cip = CP.prefillCi;
+      if (cip) Object.keys(cip).forEach(function (k) { var el = document.getElementById("ci-" + k); if (el) el.value = cip[k]; });
+      bind(["ci-price", "ci-seller", "ci-prima", "ci-cat", "ci-rendita", "ci-loan"], CasaIt.render);
+      CasaIt.render();
+    }
     if (page === "itpes") {
       var ipp = CP.prefillIp;
       if (ipp) Object.keys(ipp).forEach(function (k) { var el = document.getElementById("ip-" + k); if (el) el.value = ipp[k]; });
@@ -8200,6 +8315,6 @@
     }
   }
 
-  window.CalcPronto = { Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { CasaIt: CasaIt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
