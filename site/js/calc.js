@@ -4649,6 +4649,130 @@
     }
   };
 
+  // ------------------------------------------------------------ Swiss AHV/IV/EO contributions of self-employed persons
+  // Same rules as the ahvselfch engine of the CalcPronto AI tools (texts read on 5 December 2026): 10 % (AHV 8.1, IV
+  // 1.4, EO 0.5); sliding scale of RAVS art. 21, RAI art. 1bis and OAPG art. 36 between 10 100 and 60 500 francs in
+  // 2026 (10 300 and 61 500 in 2027); minimum contribution 530 francs (435 / 70 / 25) up to 10 000 francs of income in
+  // 2026, 541 francs (444 / 71 / 26) up to 10 200 francs in 2027; lowest rate when the minimum was paid on a salary;
+  // side activity of at most 2 500 francs: on request; retiree allowance 16 800 francs (below the scale: 4.35 / 0.752 /
+  // 0.269 %, each part at most its minimum); equity capital rounded up to 1 000 francs; income rounded down to 100
+  // francs. Integers: income in centimes, rates in thousandths of a percent, contributions in millifrancs.
+  var Ahv = {
+    BOUNDS: { 2026: [10100, 17600, 23000, 25500, 28000, 30500, 33000, 35500, 38000, 40500, 43000, 45500, 48000, 50500, 53000, 55500, 58000, 60500],
+              2027: [10300, 17700, 24000, 26500, 29000, 31500, 34000, 36500, 39000, 41500, 44000, 46500, 49000, 51500, 54000, 56500, 59000, 61500] },
+    RATES: [[4350, 752, 269], [4450, 769, 275], [4550, 786, 281], [4650, 804, 287], [4750, 821, 293], [4850, 838, 299], [5050, 873, 312], [5250, 907, 324],
+            [5450, 942, 336], [5650, 977, 349], [5850, 1011, 361], [6050, 1046, 373], [6350, 1098, 392], [6650, 1149, 410], [6950, 1201, 429], [7250, 1253, 448], [7550, 1305, 466]],
+    FULL: [8100, 1400, 500], MINLIM: { 2026: 10000, 2027: 10200 }, MIN: { 2026: [435, 70, 25], 2027: [444, 71, 26] },
+    SIDE: 2500, ALLOW: 16800, FEE_MAX: 5, P3A: { 2026: 36288, 2027: 36864 }, MAXI: 100000000,
+    EQ: { 2016: 0, 2017: 50, 2018: 50, 2019: 0, 2020: 0, 2021: 0, 2022: 150, 2023: 200, 2024: 150 },
+    rdiv: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return q + (2 * r >= d ? 1 : 0); },
+    lower: function (y) { return Ahv.BOUNDS[y][0]; },
+    upper: function (y) { return Ahv.BOUNDS[y][Ahv.BOUNDS[y].length - 1]; },
+    bracket: function (y, inc) { var b = Ahv.BOUNDS[y]; for (var i = 0; i + 1 < b.length; i++) if (b[i] <= inc && inc < b[i + 1]) return i; return -1; },
+    ratesFor: function (y, inc) { return inc >= Ahv.upper(y) ? Ahv.FULL : Ahv.RATES[Ahv.bracket(y, inc)]; },
+    at: function (inc, r) { return inc * r / 100; },
+    p3a: function (y, cents) { return Math.min(Math.floor(Math.max(0, cents) / 5), Ahv.P3A[y] * 100); },
+    // o: {year, income (centimes), back (centimes), cap (francs), rateBp, retired, allowance, side, salary, feeBp}
+    compute: function (o) {
+      var A = Ahv, y = o.year, capR = o.cap > 0 ? Math.ceil(o.cap / 1000) * 1000 : 0, interest = capR * (o.rateBp || 0) / 100;
+      var det = o.income + (o.back || 0) - interest, allow = o.retired && o.allowance ? A.ALLOW : 0, base = det - allow * 100;
+      var rounded = Math.floor(Math.max(0, base) / 10000) * 100, mins = A.MIN[y], lowest = A.RATES[0];
+      var onReq = !!o.side && det <= A.SIDE * 100, capped = [false, false, false], regime, rates, parts;
+      if (o.retired && o.allowance && rounded < A.lower(y)) {
+        if (rounded === 0) { regime = "none"; rates = [0, 0, 0]; parts = [0, 0, 0]; }
+        else {
+          regime = "retiree_low"; rates = lowest;
+          parts = rates.map(function (r, i) { var v = A.at(rounded, r); if (v > mins[i] * 1000) { capped[i] = true; return mins[i] * 1000; } return v; });
+        }
+      } else if (rounded <= A.MINLIM[y]) {
+        if (o.salary) { regime = "lowest_rate"; rates = lowest; parts = rates.map(function (r) { return A.at(rounded, r); }); }
+        else { regime = "minimum"; rates = null; parts = mins.map(function (m) { return m * 1000; }); }
+      } else {
+        rates = A.ratesFor(y, rounded); regime = rounded >= A.upper(y) ? "full" : "sliding";
+        parts = rates.map(function (r) { return A.at(rounded, r); });
+      }
+      var total = parts[0] + parts[1] + parts[2], due = onReq ? 0 : total, fees = A.rdiv(due * (o.feeBp || 0), 10000);
+      var bi = regime === "sliding" ? A.bracket(y, rounded) : -1;
+      return { year: y, regime: regime, onRequest: onReq, ifRequested: total, capRounded: capR, interest: interest, determinant: det,
+               allowance: allow, rounded: rounded, rates: rates, parts: onReq ? [0, 0, 0] : parts, partsIfRequested: parts, total: due,
+               fees: fees, feesMax: A.rdiv(due * 500, 10000), grand: due + fees, fullRate: A.at(rounded, 10000), capped: capped,
+               bracket: bi >= 0 ? [A.BOUNDS[y][bi], A.BOUNDS[y][bi + 1]] : null, quarter: A.rdiv(due + fees, 4), month: A.rdiv(due + fees, 12),
+               p3a: A.p3a(y, o.income) };
+    },
+    parse: function (raw) {
+      var s = String(raw || "").trim().replace(/^CHF\s*/i, "").replace(/\s*(CHF|Fr\.?)$/i, "");
+      if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, "");      // 50.000 / 50,000: thousands separators
+      return { s: s, v: num(s) };
+    },
+    cents: function (v) { var c = Math.round(v * 100); return Math.abs(v * 100 - c) < 1e-6 ? c : NaN; },
+    render: function () {
+      var A = Ahv, out = $("#result"), y = parseInt($("#ah-year").value, 10) || 2026;
+      var hint = function (k, vars) { out.innerHTML = "<p class='hint'>" + esc(t(k, vars)) + "</p>"; };
+      var pi = A.parse($("#ah-income").value);
+      if (pi.s === "" || !isFinite(pi.v)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var inc = A.cents(pi.v);
+      if (!isFinite(inc) || Math.abs(pi.v) > A.MAXI) { hint("ah_err_income"); return; }
+      var opt = function (id) { var p = A.parse($(id).value); return p.s === "" ? 0 : p.v; };
+      var bv = opt("#ah-back"), back = A.cents(bv);
+      if (!isFinite(back) || back < 0 || bv > A.MAXI) { hint("ah_err_back"); return; }
+      var cap = opt("#ah-cap");
+      if (!isFinite(cap) || cap < 0 || cap > A.MAXI || Math.floor(cap) !== cap) { hint("ah_err_cap"); return; }
+      var rs = $("#ah-rate").value.trim(), rateBp = 0;
+      if (rs === "") { if (cap > 0 && !(y in A.EQ)) { hint("ah_err_rate", { y: y }); return; } rateBp = A.EQ[y] || 0; }
+      else { var rv = num(rs); rateBp = Math.round(rv * 100); if (!isFinite(rv) || rv < 0 || rv > 20 || Math.abs(rv * 100 - rateBp) > 1e-6) { hint("ah_err_rate", { y: y }); return; } }
+      var fs = $("#ah-fee").value.trim(), feeBp = 0;
+      if (fs !== "") { var fv = num(fs); feeBp = Math.round(fv * 100); if (!isFinite(fv) || fv < 0 || fv > A.FEE_MAX || Math.abs(fv * 100 - feeBp) > 1e-6) { hint("ah_err_fee"); return; } }
+      var age = $("#ah-age").value, side = $("#ah-activity").value === "side", salary = $("#ah-salary").value === "yes";
+      var o = { year: y, income: inc, back: back, cap: cap, rateBp: rateBp, retired: age !== "active", allowance: age === "retired", side: side, salary: salary, feeBp: feeBp };
+      var r = A.compute(o), oy = y === 2026 ? 2027 : 2026, o2 = {};
+      Object.keys(o).forEach(function (k) { o2[k] = o[k]; }); o2.year = oy;
+      var other = A.compute(o2);
+      var CHFf = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CHF" });
+      var CHF0 = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CHF", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      var m = function (milli) { return CHFf.format(A.rdiv(milli, 10) / 100); }, f0 = function (n) { return CHF0.format(n); };
+      var sp = CP.lang === "en" ? "" : " ";
+      var pm = function (x) { return fmt(x / 1000, x % 1000 === 0 ? 0 : (x % 100 === 0 ? 1 : (x % 10 === 0 ? 2 : 3))) + sp + "%"; };
+      var sum = function (rr) { return rr ? rr[0] + rr[1] + rr[2] : 0; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("ah_big", { y: y })) + "</span><strong>" + m(r.total) + "</strong></div>";
+      if (inc > 0 && r.total > 0) h += "<p class='small'>" + esc(t("ah_share", { p: fmt(A.rdiv(r.total * 1000, inc) / 100, 2) + sp + "%" })) + "</p>";
+      h += kv(t("ah_r_income"), m(inc * 10));
+      if (back) h += kv(t("ah_r_back"), "+ " + m(back * 10));
+      if (r.interest) h += kv(t("ah_r_interest"), "− " + m(r.interest * 10));
+      if (r.allowance) h += kv(t("ah_r_allow"), "− " + f0(r.allowance));
+      h += kv(t("ah_r_rounded"), f0(r.rounded));
+      h += kv(t("ah_r_rate"), r.rates && r.regime !== "none" ? pm(sum(r.rates)) : t(r.regime === "none" ? "ah_regime_none" : "ah_regime_minimum"));
+      if (r.onRequest) h += kv(t("ah_r_request"), m(r.ifRequested));
+      else h += kv(t("ah_r_avs"), m(r.parts[0])) + kv(t("ah_r_ai"), m(r.parts[1])) + kv(t("ah_r_apg"), m(r.parts[2]));
+      h += kv(t("ah_r_total"), m(r.total), "total");
+      if (feeBp) h += kv(t("ah_r_fees", { r: fmt(feeBp / 100, feeBp % 100 ? 2 : 0) + sp + "%" }), m(r.fees)) + kv(t("ah_r_grand"), m(r.grand));
+      if (r.grand > 0) h += kv(t("ah_r_quarter"), m(r.quarter)) + kv(t("ah_r_month"), m(r.month));
+      if (r.regime === "sliding") h += kv(t("ah_r_full"), m(r.fullRate)) + kv(t("ah_r_saving"), m(r.fullRate - r.ifRequested));
+      h += kv(t("ah_r_other", { y: oy }), m(other.total)) + kv(t("ah_r_p3a"), m(r.p3a * 10));
+      h += chart([{ l: t("ah_r_avs"), v: r.parts[0] }, { l: t("ah_r_ai"), v: r.parts[1] }, { l: t("ah_r_apg"), v: r.parts[2] }]);
+      var notes = [], mins = A.MIN[y];
+      if (r.onRequest) notes.push(t("ah_note_side", { l: f0(A.SIDE), x: m(r.ifRequested) }));
+      if (r.regime === "full") notes.push(t("ah_note_full", { l: f0(A.upper(y)) }));
+      else if (r.regime === "sliding") {
+        notes.push(t("ah_note_sliding", { lo: f0(r.bracket[0]), hi: f0(r.bracket[1]), r: pm(sum(r.rates)), a: pm(r.rates[0]), i: pm(r.rates[1]), g: pm(r.rates[2]), x: m(r.fullRate - r.ifRequested) }));
+        if (r.bracket[1] < A.upper(y)) { var nx = A.ratesFor(y, r.bracket[1]); notes.push(t("ah_note_next", { hi: f0(r.bracket[1]), r: pm(sum(nx)), x: m(A.at(r.bracket[1], sum(nx))) })); }
+      } else if (r.regime === "minimum") notes.push(t("ah_note_minimum", { l: f0(A.MINLIM[y]), m: f0(mins[0] + mins[1] + mins[2]), a: mins[0], i: mins[1], g: mins[2], r: pm(sum(A.RATES[0])) }));
+      else if (r.regime === "lowest_rate") notes.push(t("ah_note_lowest", { r: pm(sum(r.rates)) }));
+      else if (r.regime === "retiree_low") {
+        notes.push(t("ah_note_retiree_low", { a: f0(r.allowance), l: f0(A.lower(y)), r: pm(sum(r.rates)) }));
+        if (r.capped[1] || r.capped[2]) notes.push(t("ah_note_capped"));
+      } else if (r.regime === "none") notes.push(t("ah_note_none", { a: f0(r.allowance) }));
+      if (o.retired) notes.push(r.allowance ? t("ah_note_allow", { a: f0(r.allowance) }) : t("ah_note_nofr"));
+      if (r.interest) notes.push(t("ah_note_interest", { c: f0(r.capRounded), r: fmt(rateBp / 100, rateBp % 100 ? 2 : 1) + sp + "%", x: m(r.interest * 10) }));
+      if (back) notes.push(t("ah_note_back"));
+      notes.push(t("ah_note_round", { x: f0(r.rounded) }));
+      notes.push(t("ah_note_fees", { x: m(r.feesMax) }));
+      notes.push(t("ah_note_scope", { p: f0(A.P3A[y]), y: y, x: m(r.p3a * 10) }));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Belgian registration duties (Flanders, Wallonia, Brussels)
   // Same rules as the regdutiesbe engine of the CalcPronto AI tools (rules in force on 4 December 2026): Flanders 12 %,
   // 2 % for the only own home (not building land), 1 % protected monument, modest home reduction of 1 867 € up to
@@ -7610,6 +7734,12 @@
       bind(["tf-salary", "tf-years", "tf-months", "tf-gross", "tf-reval", "tf-appr"], Tfr.render);
       Tfr.render();
     }
+    if (page === "ahv") {
+      var ahp = CP.prefillAh;
+      if (ahp) Object.keys(ahp).forEach(function (k) { var el = document.getElementById("ah-" + k); if (el) el.value = ahp[k]; });
+      bind(["ah-income", "ah-year", "ah-activity", "ah-age", "ah-salary", "ah-back", "ah-fee", "ah-cap", "ah-rate"], Ahv.render);
+      Ahv.render();
+    }
     if (page === "regbe") {
       var rbp = CP.prefillRb;
       if (rbp) Object.keys(rbp).forEach(function (k) { var el = document.getElementById("rb-" + k); if (el) el.value = rbp[k]; });
@@ -7761,6 +7891,6 @@
     }
   }
 
-  window.CalcPronto = { RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
