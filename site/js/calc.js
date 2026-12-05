@@ -4649,6 +4649,179 @@
     }
   };
 
+  // ------------------------------------------------------------ Canada: income tax on a salary and take-home pay (2026)
+  // Same rules as the salaryca engine of the CalcPronto AI tools (read on 5 December 2026): CRA T4127 payroll formulas,
+  // 122nd edition (January 2026) and 123rd edition (July 2026: BC 5.60 % and reduction 690 $, NL basic amount 13 094 $,
+  // PE 20 % above 200 000 $, annual values), Revenu Québec TP-1015.F 2026-01 for the Quebec tax, computed with one pay
+  // period a year (P = 1). Exact arithmetic with BigInt: amounts in units of 1/(10^8 × 7 497) cent (7 497 = 119 × 63, the
+  // denominators of 0.0495/0.0595 and 0.0530/0.0630); amounts in cents are BigInt too. Rounding half up to the cent
+  // where the guides round (contributions, F5, BPAF, BPAMB, H, CSA, taxes).
+  var SalaryCA = (function () {
+    var B = typeof BigInt === "function" ? BigInt : null;
+    if (!B) return { ok: false };
+    var Z = B(0), ONE = B(1), TWO = B(2), UNIT = B(100000000) * B(7497);
+    var M = { ok: true, ORDER: ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"], MAX: 10000000 };
+    M.FED = { A: [0, 58523, 117045, 181440, 258482], R: ["0.14", "0.205", "0.26", "0.29", "0.33"], K: [0, 3804, 10241, 15685, 26024] };
+    M.QCT = { A: [0, 54345, 108680, 132245], R: ["0.14", "0.19", "0.24", "0.2575"], K: [0, 2717, 8151, 10465], incl: true, bpa: 18952 };
+    M.PROV = {
+      AB: { A: [0, 61200, 154259, 185111, 246813, 370220], R: ["0.08", "0.10", "0.12", "0.13", "0.14", "0.15"], K: [0, 1224, 4309, 6160, 8628, 12331], bpa: 22769, k5p: 4896 },
+      BC: { A: [0, 50363, 100728, 115648, 140430, 190405, 265545], R: ["0.056", "0.077", "0.105", "0.1229", "0.147", "0.168", "0.205"], K: [0, 1058, 3878, 5948, 9332, 13331, 23156], bpa: 13216, red: [690, 25570, 44952, "0.0356"] },
+      MB: { A: [0, 47000, 100000], R: ["0.108", "0.1275", "0.174"], K: [0, 917, 5567], bpa: 15780, phase: [200000, 400000] },
+      NB: { A: [0, 52333, 104666, 193861], R: ["0.094", "0.14", "0.16", "0.195"], K: [0, 2407, 4501, 11286], bpa: 13664 },
+      NL: { A: [0, 44678, 89354, 159528, 223340, 285319, 570638, 1141275], R: ["0.087", "0.145", "0.158", "0.178", "0.198", "0.208", "0.213", "0.218"], K: [0, 2591, 3753, 6943, 11410, 14263, 17117, 22823], bpa: 13094 },
+      NS: { A: [0, 30995, 61991, 97417, 157124], R: ["0.0879", "0.1495", "0.1667", "0.175", "0.21"], K: [0, 1909, 2976, 3784, 9283], bpa: 11932 },
+      NT: { A: [0, 53003, 106009, 172346], R: ["0.059", "0.086", "0.122", "0.1405"], K: [0, 1431, 5247, 8436], bpa: 18198 },
+      NU: { A: [0, 55801, 111602, 181439], R: ["0.04", "0.07", "0.09", "0.115"], K: [0, 1674, 3906, 8442], bpa: 19659 },
+      ON: { A: [0, 53891, 107785, 150000, 220000], R: ["0.0505", "0.0915", "0.1116", "0.1216", "0.1316"], K: [0, 2210, 4376, 5876, 8076], bpa: 12989,
+            surtax: [[5818, "0.20"], [7446, "0.36"]], s2: 300,
+            ohp: [[20000, 36000, "0.06", 0, 300], [36000, 48000, "0.06", 300, 450], [48000, 72000, "0.25", 450, 600], [72000, 200000, "0.25", 600, 750], [200000, null, "0.25", 750, 900]] },
+      PE: { A: [0, 33928, 65820, 106890, 142520, 200000], R: ["0.095", "0.1347", "0.166", "0.1762", "0.19", "0.20"], K: [0, 1347, 3407, 4497, 6464, 8464], bpa: 15000 },
+      SK: { A: [0, 54532, 155805], R: ["0.105", "0.125", "0.145"], K: [0, 1091, 4207], bpa: 20381 },
+      YT: { A: [0, 58523, 117045, 181440, 500000], R: ["0.064", "0.09", "0.109", "0.128", "0.15"], K: [0, 1522, 3745, 7193, 18193], bpa: "fed", cea: true }
+    };
+    var RC = {};
+    function rate(s) {   // "0.1229" -> [1229, 10000]
+      if (RC[s]) return RC[s];
+      var p = s.split("."), dec = p[1] || "";
+      return (RC[s] = [B(p[0] + dec), B("1" + "0".repeat(dec.length))]);
+    }
+    function mul(x, s) { var r = rate(s), n = x * r[0]; if (n % r[1] !== Z) throw new Error("SalaryCA inexact"); return n / r[1]; }
+    function rdiv(n, d) { if (n <= Z) return Z; var q = n / d, r = n - q * d; return q + (TWO * r >= d ? ONE : Z); }   // >= 0, half up
+    function u(c) { return B(c) * UNIT; }            // cents -> units
+    function cent(x) { return rdiv(x, UNIT); }      // units -> cents, half up
+    function mn(a, b) { return a < b ? a : b; }
+    function mx(a, b) { return a > b ? a : b; }
+    function idx(tab, a) {                          // a: cents
+      var i = 0;
+      for (var k = 1; k < tab.A.length; k++) { var th = B(tab.A[k] * 100); if (a > th || (!tab.incl && a === th)) i = k; }
+      return i;
+    }
+    function btax(tab, a) { var i = idx(tab, a); return mul(u(a), tab.R[i]) - u(tab.K[i] * 100); }
+    M.bpaf = function (a) {
+      if (a <= B(18144000)) return B(1645200);
+      if (a >= B(25848200)) return B(1482900);
+      return rdiv(B(1645200) * B(77042) - (a - B(18144000)) * B(1623), B(77042));
+    };
+    M.bpamb = function (a) {
+      if (a <= B(20000000)) return B(1578000);
+      if (a >= B(40000000)) return Z;
+      return rdiv(B(1578000) * B(200000) - (a - B(20000000)) * B(15780), B(200000));
+    };
+    function rmc(n, d) { return n <= Z ? Z : mx(ONE, rdiv(n, d)); }   // Quebec QPP and QPIP: at least one cent
+    M.contributions = function (prov, s) {          // s: salary in cents (BigInt)
+      var qc = prov === "QC", base = s - B(350000), c, c2, ei, qpip = Z, e2 = s - B(7460000);
+      if (qc) {
+        c = mn(B(447930), rmc(base * B(630), B(10000)));
+        c2 = mn(B(41600), rmc(e2 * B(4), B(100)));
+        ei = mn(B(89570), rdiv(s * B(13), B(1000)));
+        qpip = mn(B(44290), rmc(s * B(43), B(10000)));
+      } else {
+        c = base > Z ? mn(B(423045), rdiv(base * B(595), B(10000))) : Z;
+        c2 = e2 > Z ? mn(B(41600), rdiv(e2 * B(4), B(100))) : Z;
+        ei = mn(B(112307), rdiv(s * B(163), B(10000)));
+      }
+      return { pension: c, pension2: c2, ei: ei, qpip: qpip };
+    };
+    // o: {prov, salary: cents (BigInt)} -> every amount in cents (BigInt)
+    M.core = function (prov, s) {
+      var qc = prov === "QC", con = M.contributions(prov, s);
+      var f5 = rdiv(con.pension * B(100), B(qc ? 630 : 595)) + con.pension2;
+      var A = mx(Z, s - f5), bpaf = M.bpaf(A);
+      var base = qc ? mn(u(con.pension) * B(53) / B(63), u(376830)) : mn(u(con.pension) * B(99) / B(119), u(351945));
+      var credits = base + u(con.ei);
+      if (qc) credits += mn(mul(u(s), "0.0043"), u(44290));
+      var k1 = mul(u(bpaf), "0.14"), k2 = mul(credits, "0.14"), k4 = mn(mul(u(s), "0.14"), mul(u(150100), "0.14"));
+      var t3 = mx(Z, btax(M.FED, A) - k1 - k2 - k4), ab = qc ? mul(t3, "0.165") : Z, t1 = t3 - ab;
+      var r = { con: con, f5: f5, A: A, bpaf: bpaf, t3: cent(t3), abatement: cent(ab), fed: cent(t1) };
+      if (qc) {
+        var h = mn(rdiv(s * B(6), B(100)), B(145000)), I = mx(Z, s - h - f5);
+        var y = mx(Z, btax(M.QCT, I) - mul(u(M.QCT.bpa * 100), "0.14"));
+        r.H = h; r.I = I; r.prov = cent(y); r.tcp = B(M.QCT.bpa * 100);
+      } else {
+        var p = M.PROV[prov], low = p.R[0];
+        var tcp = p.bpa === "fed" ? bpaf : (p.phase ? M.bpamb(A) : B(p.bpa * 100));
+        var k1p = mul(u(tcp), low), k2p = mul(base + u(con.ei), low);
+        var k4p = p.cea ? mn(mul(u(s), low), mul(u(150100), low)) : Z;
+        var k5p = p.k5p ? mx(Z, mul(k1p + k2p - u(p.k5p * 100), "0.25")) : Z;
+        var t4 = mx(Z, btax(p, A) - k1p - k2p - k4p - k5p), v1 = Z, v2 = Z, red = Z;
+        (p.surtax || []).forEach(function (st) { var th = u(st[0] * 100); if (t4 > th) v1 += mul(t4 - th, st[1]); });
+        (p.ohp || []).forEach(function (b) {
+          if (A > B(b[0] * 100) && (b[1] === null || A <= B(b[1] * 100))) v2 = mn(u(b[4] * 100), u(b[3] * 100) + mul(u(A - B(b[0] * 100)), b[2]));
+        });
+        if (p.s2) red = mx(Z, mn(t4 + v1, u(2 * p.s2 * 100) - (t4 + v1)));
+        if (p.red) {
+          if (A <= B(p.red[1] * 100)) red = mn(t4, u(p.red[0] * 100));
+          else if (A <= B(p.red[2] * 100)) red = mn(t4, u(p.red[0] * 100) - mul(u(A - B(p.red[1] * 100)), p.red[3]));
+          red = mx(Z, red);
+        }
+        r.tcp = tcp; r.t4 = cent(t4); r.surtax = cent(v1); r.ohp = cent(v2); r.red = cent(red);
+        r.prov = cent(mx(Z, t4 + v1 + v2 - red));
+      }
+      r.contrib = con.pension + con.pension2 + con.ei + con.qpip;
+      r.tax = r.fed + r.prov;
+      r.net = s - r.contrib - r.tax;
+      return r;
+    };
+    function pct(part, whole) { return part <= Z || whole <= Z ? 0 : Number(rdiv(part * B(10000), whole)); }   // hundredths of a %
+    // Plain numbers (cents as Number) for the page and the tests
+    M.compute = function (prov, cents) {
+      var s = B(cents), r = M.core(prov, s), up = M.core(prov, s + B(100000)), N = Number, o = {};
+      ["f5", "A", "bpaf", "t3", "abatement", "fed", "prov", "tcp", "contrib", "tax", "net", "H", "I", "t4", "surtax", "ohp", "red"].forEach(function (k) { if (r[k] !== undefined) o[k] = N(r[k]); });
+      o.con = { pension: N(r.con.pension), pension2: N(r.con.pension2), ei: N(r.con.ei), qpip: N(r.con.qpip) };
+      o.avg = pct(r.tax, s); o.ded = pct(r.tax + r.contrib, s); o.marg = pct(up.tax + up.contrib - r.tax - r.contrib, B(100000));
+      o.month = N(rdiv(r.net, B(12))); o.biweek = N(rdiv(r.net, B(26)));
+      return o;
+    };
+    M.parse = function (raw) {
+      var s = String(raw || "").trim().replace(/^(CA)?\$\s*/i, "").replace(/\s*(\$\s*CA|CA\$|\$|CAD)$/i, "");
+      if (/^\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, "");       // 50.000 / 50,000: thousands separators
+      return { s: s, v: num(s) };
+    };
+    M.render = function () {
+      var out = $("#result"), prov = $("#ca-prov").value, pi = M.parse($("#ca-salary").value);
+      if (pi.s === "" || !isFinite(pi.v)) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(pi.v * 100);
+      if (pi.v < 0 || pi.v > M.MAX || Math.abs(pi.v * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("ca_err_salary")) + "</p>"; return; }
+      if (M.ORDER.indexOf(prov) < 0) prov = "ON";
+      var r = M.compute(prov, cents), qc = prov === "QC";
+      var CAD = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CAD" });
+      var g = function (c) { return CAD.format(c / 100); }, neg = function (c) { return "− " + g(c); };
+      var pc = function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var name = t("ca_p_" + prov);
+      var h = "<div class='big'><span>" + esc(t("ca_big", { p: name })) + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ca_per", { m: g(r.month), b: g(r.biweek) })) + "</p>";
+      h += kv(t("ca_r_gross"), g(cents));
+      h += kv(t(qc ? "ca_r_qpp" : "ca_r_cpp"), neg(r.con.pension));
+      if (r.con.pension2) h += kv(t(qc ? "ca_r_qpp2" : "ca_r_cpp2"), neg(r.con.pension2));
+      h += kv(t("ca_r_ei"), neg(r.con.ei));
+      if (qc) h += kv(t("ca_r_qpip"), neg(r.con.qpip));
+      h += kv(t(qc ? "ca_r_fed_qc" : "ca_r_fed"), neg(r.fed));
+      h += kv(t(qc ? "ca_r_prov_qc" : "ca_r_prov", { p: name }), neg(r.prov));
+      h += kv(t("ca_r_net"), g(r.net), "total");
+      h += kv(t("ca_r_month"), g(r.month)) + kv(t("ca_r_biweek"), g(r.biweek));
+      h += kv(t("ca_r_avg"), pc(r.avg)) + kv(t("ca_r_ded"), pc(r.ded)) + kv(t("ca_r_marg"), pc(r.marg));
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("ch_contrib"), v: r.contrib }, { l: t("ch_tax"), v: r.tax }]);
+      var row = function (cells, th) { var tag = th ? "th" : "td"; return "<tr>" + cells.map(function (c) { return "<" + tag + ">" + c + "</" + tag + ">"; }).join("") + "</tr>"; };
+      h += "<h3>" + esc(t("ca_tab_h")) + "</h3><div class='table-wrap'><table class='data' id='ca-tab'><tbody>";
+      h += row([esc(t("ca_l_taxable")), g(r.A)]) + row([esc(t("ca_l_f5")), g(r.f5)]) + row([esc(t("ca_l_bpaf")), g(r.bpaf)]) + row([esc(t("ca_l_t3")), g(r.t3)]);
+      if (qc) h += row([esc(t("ca_l_abat")), neg(r.abatement)]) + row([esc(t("ca_l_qc_h")), g(r.H)]) + row([esc(t("ca_l_qc_i")), g(r.I)]) + row([esc(t("ca_l_qc_e")), g(r.tcp)]);
+      else {
+        h += row([esc(t("ca_l_tcp")), g(r.tcp)]) + row([esc(t("ca_l_t4")), g(r.t4)]);
+        if (prov === "ON") h += row([esc(t("ca_l_surtax")), g(r.surtax)]) + row([esc(t("ca_l_ohp")), g(r.ohp)]) + row([esc(t("ca_l_onred")), neg(r.red)]);
+        if (prov === "BC") h += row([esc(t("ca_l_bcred")), neg(r.red)]);
+      }
+      h += "</tbody></table></div>";
+      var notes = [t("ca_note_scope"), t(qc ? "ca_note_qc" : "ca_note_fed")];
+      if (t("ca_note_" + prov) !== "ca_note_" + prov) notes.push(t("ca_note_" + prov));
+      notes.push(t("ca_note_marg"));
+      notes.push(t("ca_note_return"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    };
+    return M;
+  })();
+
   // ------------------------------------------------------------ Swiss AHV/IV/EO contributions of self-employed persons
   // Same rules as the ahvselfch engine of the CalcPronto AI tools (texts read on 5 December 2026): 10 % (AHV 8.1, IV
   // 1.4, EO 0.5); sliding scale of RAVS art. 21, RAI art. 1bis and OAPG art. 36 between 10 100 and 60 500 francs in
@@ -7734,6 +7907,12 @@
       bind(["tf-salary", "tf-years", "tf-months", "tf-gross", "tf-reval", "tf-appr"], Tfr.render);
       Tfr.render();
     }
+    if (page === "salaryca") {
+      var cap = CP.prefillCa;
+      if (cap) Object.keys(cap).forEach(function (k) { var el = document.getElementById("ca-" + k); if (el) el.value = cap[k]; });
+      if (SalaryCA.ok) { bind(["ca-prov", "ca-salary"], SalaryCA.render); SalaryCA.render(); }
+      else $("#result").innerHTML = "<p class='hint'>" + esc(t("ca_err_browser")) + "</p>";
+    }
     if (page === "ahv") {
       var ahp = CP.prefillAh;
       if (ahp) Object.keys(ahp).forEach(function (k) { var el = document.getElementById("ah-" + k); if (el) el.value = ahp[k]; });
@@ -7891,6 +8070,6 @@
     }
   }
 
-  window.CalcPronto = { Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
