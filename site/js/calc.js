@@ -5052,6 +5052,130 @@
     }
   };
 
+  // ------------------------------------------------------------ Spanish property transfer tax (ITP)
+  // Same rules as the itpes engine of the CalcPronto AI tools (general rates in force on 5 December 2026): flat rates
+  // (Andalucía 7 %, Canarias 6,5 %, Cantabria and Castilla-La Mancha 9 %, Galicia 8 %, La Rioja 7 %, Madrid 6 %, Murcia
+  // 7,75 %, Navarra 6 %), Comunitat Valenciana 9 % (11 % on the whole value above 1 000 000 €), Asturias one rate by
+  // value (8 / 9 / 10 %), scales by portions (Castilla y León, Extremadura, Aragón, Cataluña), Balearic average rate
+  // with two decimals (second decimal up only when the third is above 5), Ceuta and Melilla 6 % less 50 %, Basque
+  // territories 4 % (2,5 % reduced, 6 % above 5 homes). Base: the higher of the price and the valor de referencia.
+  // Cents in, cents out; a portion of P cents at r basis points is P x r ten-thousandths of a cent, half a cent up.
+  var Itp = {
+    TERR: ["AN", "AR", "AS", "IB", "CN", "CB", "CM", "CL", "CT", "CE", "VC", "EX", "GA", "RI", "MD", "ML", "MC", "NC", "VI", "BI", "SS"],
+    BASQUE: { VI: 1, BI: 1, SS: 1 },
+    FLAT: { AN: 700, CN: 650, CB: 900, CM: 900, GA: 800, RI: 700, MD: 600, MC: 775, NC: 600 },
+    VC: 900, VC_CLIFF: 1000000, VC_HIGH: 1100,
+    AS: [[300000, 800], [500000, 900], [0, 1000]],
+    SCALES: { CL: [[0, 800], [250000, 1000]], EX: [[0, 800], [360000, 1000], [600000, 1100]],
+              AR: [[0, 800], [400000, 850], [450000, 900], [500000, 950], [750000, 1000]],
+              CT: [[0, 1000], [600000, 1100], [900000, 1200], [1500000, 1300]],
+              IB: [[0, 800], [400000, 900], [600000, 1000], [1000000, 1200], [2000000, 1300]] },
+    STATE: 600, BONUS: 50, BQ: { standard: 400, reduced: 250, over_5_homes: 600 }, MAXP: 100000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    at: function (c, bp) { return Itp.rdiv(c * bp, 10000); },
+    scheme: function (code) {
+      if (Itp.FLAT[code]) return "flat";
+      if (code === "VC") return "flat_cliff";
+      if (code === "AS") return "value_band";
+      if (code === "CL" || code === "EX") return "marginal";
+      if (code === "AR" || code === "CT") return "tariff";
+      if (code === "IB") return "average_rate";
+      if (code === "CE" || code === "ML") return "state_bonus";
+      return "basque";
+    },
+    bands: function (base, rows) {
+      var out = [];
+      for (var i = 0; i < rows.length; i++) {
+        var low = rows[i][0] * 100, last = i + 1 >= rows.length, high = last ? null : rows[i + 1][0] * 100;
+        if (base <= low) break;
+        var top = last ? base : Math.min(base, high), portion = top - low, bp = rows[i][1];
+        out.push({ from: rows[i][0], to: last ? null : rows[i + 1][0], rate: bp, portion: portion, exact: portion * bp, tax: Itp.rdiv(portion * bp, 10000) });
+      }
+      return out;
+    },
+    ibAverage: function (base) {
+      var total = Itp.bands(base, Itp.SCALES.IB).reduce(function (a, b) { return a + b.exact; }, 0);
+      var th = Math.floor(total * 10 / base);            // thousandths of a percent, truncated
+      return Math.floor(th / 10) + (th % 10 > 5 ? 1 : 0);
+    },
+    // o: {price (cents), region (code), ref (cents, 0 if unknown), basqueCase: standard | reduced | over_5_homes}
+    compute: function (o) {
+      var I = Itp, code = o.region, ref = o.ref || 0, base = Math.max(o.price, ref), s = I.scheme(code);
+      var rate = null, avg = null, parts = [], bonus = 0, gross;
+      if (s === "flat") { rate = I.FLAT[code]; gross = I.at(base, rate); }
+      else if (s === "flat_cliff") { rate = base > I.VC_CLIFF * 100 ? I.VC_HIGH : I.VC; gross = I.at(base, rate); }
+      else if (s === "value_band") { rate = base <= I.AS[0][0] * 100 ? I.AS[0][1] : (base <= I.AS[1][0] * 100 ? I.AS[1][1] : I.AS[2][1]); gross = I.at(base, rate); }
+      else if (s === "marginal" || s === "tariff") { parts = I.bands(base, I.SCALES[code]); gross = I.rdiv(parts.reduce(function (a, b) { return a + b.exact; }, 0), 10000); }
+      else if (s === "average_rate") { parts = I.bands(base, I.SCALES.IB); avg = I.ibAverage(base); gross = I.at(base, avg); }
+      else if (s === "state_bonus") { rate = I.STATE; gross = I.at(base, rate); bonus = I.rdiv(gross * I.BONUS, 100); }
+      else { rate = I.BQ[o.basqueCase || "standard"]; gross = I.at(base, rate); }
+      var tax = gross - bonus;
+      return { scheme: s, base: base, baseFrom: ref > o.price ? "reference" : "price", rate: rate, average: avg,
+               bands: parts.map(function (b) { return { from: b.from, to: b.to, rate: b.rate, portion: b.portion, tax: b.tax }; }),
+               gross: gross, bonus: bonus, tax: tax, effective: base ? I.rdiv(tax * 10000, base) : 0, grand: o.price + tax,
+               basqueCase: I.BASQUE[code] ? (o.basqueCase || "standard") : null };
+    },
+    compare: function (price, ref) {
+      return Itp.TERR.map(function (c) { var r = Itp.compute({ price: price, region: c, ref: ref }); return { territory: c, tax: r.tax, effective: r.effective }; });
+    },
+    // euros typed by the user (« 250.000 », « 250 000 € », « 250000,50 ») to cents; NaN if invalid or more than 2 decimals
+    parse: function (raw) {
+      var s = String(raw || "").trim().replace(/€/g, "").replace(/EUR/i, "").replace(/[\s  ']/g, "");
+      if (s === "") return { s: "", c: NaN };
+      if (/^\d{1,3}([.,]\d{3})+$/.test(s) && !(s.indexOf(".") >= 0 && s.indexOf(",") >= 0)) s = s.replace(/[.,]/g, "");
+      var v = num(s);
+      if (!isFinite(v)) return { s: s, c: NaN };
+      var c = Math.round(v * 100);
+      return { s: s, c: Math.abs(v * 100 - c) > 1e-6 ? NaN : c };
+    },
+    render: function () {
+      var I = Itp, out = $("#result"), code = $("#ip-region").value, bq = !!I.BASQUE[code];
+      var opts = $("#ip-basque-opts");
+      if (opts) opts.hidden = !bq;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = I.parse($("#ip-price").value), rf = I.parse($("#ip-ref").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100 || pr.c > I.MAXP * 100) { hint("ip_err_price"); return; }
+      var ref = 0;
+      if (rf.s !== "") {
+        if (!isFinite(rf.c) || (rf.c !== 0 && (rf.c < 100 || rf.c > I.MAXP * 100))) { hint("ip_err_ref"); return; }
+        ref = rf.c;
+      }
+      var cs = bq ? $("#ip-case").value : "standard";
+      var r = I.compute({ price: pr.c, region: code, ref: ref, basqueCase: cs });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (bp) { return fmt(bp / 100, 2) + sp + "%"; };
+      var rt = function (bp) { return fmt(bp / 100, bp % 100 ? (bp % 10 ? 2 : 1) : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("ip_big")) + "</span><strong>" + e(r.tax) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ip_share", { p: pct(r.effective) })) + "</p>";
+      h += kv(t(r.baseFrom === "reference" ? "ip_r_base_ref" : "ip_r_base_price"), e(r.base));
+      if (r.rate !== null && r.scheme !== "state_bonus") h += kv(t("ip_r_rate"), rt(r.rate));
+      if (r.scheme === "marginal" || r.scheme === "tariff") r.bands.forEach(function (b) { h += kv(t("ip_r_band", { r: rt(b.rate), x: e(b.portion) }), e(b.tax)); });
+      if (r.average !== null) h += kv(t("ip_r_avg"), rt(r.average));
+      if (r.bonus) h += kv(t("ip_r_gross"), e(r.gross)) + kv(t("ip_r_bonus"), "− " + e(r.bonus));
+      h += kv(t("ip_r_total"), e(r.tax), "total") + kv(t("ip_r_all"), e(r.grand));
+      var cmp = I.compare(pr.c, ref);
+      h += "<p class='small'><b>" + esc(t("ip_h_regions")) + "</b></p><div class='table-wrap'><table class='data' id='ip-regions'><thead><tr><th>" + esc(t("ip_col_region")) +
+           "</th><th>" + esc(t("ip_col_rule")) + "</th><th>" + esc(t("ip_col_tax")) + "</th></tr></thead><tbody>";
+      cmp.forEach(function (x) {
+        var cur = x.territory === code, b = function (v) { return cur ? "<b>" + v + "</b>" : v; };
+        var rk = I.BASQUE[x.territory] ? "basque_" + (cur ? cs : "standard") : x.territory;
+        h += "<tr><th>" + b(esc(t("ip_reg_" + x.territory))) + "</th><td>" + b(esc(t("ip_rule_" + rk))) + "</td><td>" + b(e(cur ? r.tax : x.tax)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.baseFrom === "reference") notes.push(t("ip_note_ref_used", { r: e(ref), p: e(pr.c) }));
+      else if (!ref) notes.push(t("ip_note_ref_hint"));
+      if (bq) notes.push(t("ip_note_basque", { u: code === "SS" ? t("ip_note_basque_ss") : "" }));
+      else if (T["ip_note_" + code]) notes.push(t("ip_note_" + code, { a: r.average !== null ? rt(r.average) : "", b: e(r.bonus) }));
+      if (!bq) notes.push(t("ip_note_reduced"));
+      notes.push(t("ip_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -7925,6 +8049,12 @@
       bind(["rb-price", "rb-region", "rb-type", "rb-own", "rb-core", "rb-mon", "rb-energy"], RegBE.render);
       RegBE.render();
     }
+    if (page === "itpes") {
+      var ipp = CP.prefillIp;
+      if (ipp) Object.keys(ipp).forEach(function (k) { var el = document.getElementById("ip-" + k); if (el) el.value = ipp[k]; });
+      bind(["ip-price", "ip-region", "ip-ref", "ip-case"], Itp.render);
+      Itp.render();
+    }
     if (page === "sdlt") {
       var sdp = CP.prefillSd;
       if (sdp) Object.keys(sdp).forEach(function (k) { var el = document.getElementById("sd-" + k); if (el) el.value = sdp[k]; });
@@ -8070,6 +8200,6 @@
     }
   }
 
-  window.CalcPronto = { SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
