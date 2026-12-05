@@ -2869,6 +2869,134 @@
     }
   };
 
+  // ------------------------------------------------------------ Luxembourg net pay (2026)
+  // Same rules as the salarylu engine of the CalcPronto AI tools: CCSS employee rates of 2026 (health 2.80 %, cash
+  // benefits 0.25 %, pension 8.50 % up to 13,856.63 EUR; long-term care 1.40 % of the pay minus 692.83 EUR), monthly
+  // withholding scale of the règlement grand-ducal du 20 décembre 2024 (pay rounded down to 5 EUR, scale of the class on
+  // 12 x pay - 1,020 EUR, / 12 rounded down to 0.10 EUR, employment fund 7 % or 9 %), CIS, CI-CO2 and CISSM credits.
+  // Integers: cents; scale tax x 10,000 in euros.
+  var SalaryLU = {
+    MIN: 277133, MAX: 100000000, CEILING: 1385663, ABAT: 69283, RATES: { health: 280, cash: 25, pension: 850, care: 140 },
+    S1: [[13230, 800], [15435, 900], [17640, 1000], [19845, 1100], [22050, 1200], [24255, 1400], [26550, 1600], [28845, 1800],
+         [31140, 2000], [33435, 2200], [35730, 2400], [38025, 2600], [40320, 2800], [42615, 3000], [44910, 3200], [47205, 3400],
+         [49500, 3600], [51795, 3800], [54090, 3900], [117450, 4000], [176160, 4100], [234870, 4200]],
+    S1A: [[26460, 1000], [28224, 1125], [29988, 1250], [31752, 1375], [33516, 1500], [35280, 1750], [37116, 2000], [38952, 2250],
+          [40788, 2500], [42624, 2750], [44460, 3000], [46296, 3250], [48132, 3500], [49968, 3750], [51804, 3900], [117450, 4000],
+          [176160, 4100], [234870, 4200]],
+    LIMIT: { "1": 150000, "1a": 150000, "2": 300000 }, HIGH: { "1": 7765, "1a": 7378, "2": 15530 },
+    idiv: function (n, d) { var q = Math.floor(n / d); if (q * d > n) q--; else if ((q + 1) * d <= n) q++; return q; },
+    rhu: function (n, d) { var q = SalaryLU.idiv(n, d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    ceil: function (n, d) { return -SalaryLU.idiv(-n, d); },
+    contributions: function (g) {
+      var E = SalaryLU, base = Math.min(g, E.CEILING), cb = Math.max(0, g - E.ABAT);
+      var o = { base: base, careBase: cb, health: E.rhu(base * E.RATES.health, 10000), cash: E.rhu(base * E.RATES.cash, 10000),
+                pension: E.rhu(base * E.RATES.pension, 10000), care: E.rhu(cb * E.RATES.care, 10000) };
+      o.deductible = o.health + o.cash + o.pension; o.total = o.deductible + o.care;
+      return o;
+    },
+    scale: function (income, cls) {
+      if (income <= 0) return 0;
+      var bands = cls === "1a" ? SalaryLU.S1A : SalaryLU.S1, k = cls === "2" ? 2 : 1, total = 0;
+      for (var i = 0; i < bands.length; i++) {
+        var lo = k * bands[i][0];
+        if (income <= lo) break;
+        var hi = i + 1 < bands.length ? Math.min(income, k * bands[i + 1][0]) : income;
+        total += (hi - lo) * bands[i][1];
+      }
+      return total;
+    },
+    withholding: function (taxable, cls) {
+      var E = SalaryLU, rounded = E.idiv(Math.max(0, taxable), 500) * 500, income = E.idiv(rounded * 12, 100) - 1020;
+      var t = E.scale(income, cls), tax = E.idiv(t, 12000) * 10, fund;
+      if (tax < 100) tax = 0;
+      if (tax === 0) fund = 0;
+      else if (income <= E.LIMIT[cls]) fund = E.idiv(tax * 107, 1000) * 10 - tax;
+      else fund = Math.max(0, E.idiv(9 * tax - 100 * E.HIGH[cls], 1000) * 10);
+      return { rounded: rounded, income: income, scale: t, tax: tax, fund: fund, total: tax + fund };
+    },
+    credits: function (g) {
+      var E = SalaryLU, a = E.idiv(g * 12, 100), cis = 0, co2 = 0, cissm = 0;
+      if (a >= 936 && a < 80000) {
+        cis = a <= 11265 ? 3000000 + 290 * (a - 936) : (a <= 40000 ? 6000000 : 6000000 - 150 * (a - 40000));
+        co2 = a <= 40000 ? 2160000 : 2160000 - 54 * (a - 40000);
+      }
+      if (g >= 180000 && g <= 300000) cissm = 8100;
+      else if (g > 300000 && g < 360000) cissm = E.ceil(8100 * (360000 - g), 60000);
+      var o = { annual: a, cisY: cis, co2Y: co2, cis: E.ceil(cis, 1200), co2: E.ceil(co2, 1200), cissm: cissm };
+      o.total = o.cis + o.co2 + o.cissm;
+      return o;
+    },
+    // o: {gross (cents a month), cls ("1", "1a", "2"), deduction (cents a month)}
+    compute: function (o) {
+      var E = SalaryLU;
+      if (!(o.gross >= E.MIN)) return { error: "min" };
+      if (o.gross > E.MAX) return { error: "max" };
+      if (!(o.deduction >= 0 && o.deduction <= o.gross)) return { error: "deduction" };
+      if (!E.LIMIT[o.cls]) return { error: "class" };
+      var ss = E.contributions(o.gross), taxable = Math.max(0, o.gross - ss.deductible - o.deduction);
+      var w = E.withholding(taxable, o.cls), cr = E.credits(o.gross), taxNet = w.total - cr.total, net = o.gross - ss.total - taxNet;
+      return { gross: o.gross, cls: o.cls, deduction: o.deduction, ss: ss, taxable: taxable, wt: w, cr: cr, taxNet: taxNet, net: net,
+               year: net * 12, share10: E.rhu(net * 1000, o.gross) };
+    },
+    render: function () {
+      var E = SalaryLU, out = $("#result");
+      var gross = val("lu-gross");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("lu_err_min")) + "</p>"; return; }
+      var dv = $("#lu-deduction").value.trim() === "" ? 0 : val("lu-deduction"), ded = Math.round(dv * 100);
+      if (!isFinite(dv) || Math.abs(dv * 100 - ded) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("lu_err_deduction")) + "</p>"; return; }
+      var cls = $("#lu-class").value;
+      var r = E.compute({ gross: cents, cls: cls, deduction: ded });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("lu_err_" + r.error)) + "</p>"; return; }
+      var EUR = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
+      var g = function (c) { return EUR.format(c / 100); };
+      var kv = function (k, v, cls2) { return "<div class='kv" + (cls2 ? " " + cls2 : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var ss = r.ss, w = r.wt, cr = r.cr;
+      var h = "<div class='big'><span>" + t("lu_big") + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("lu_share", { p: fmt(r.share10 / 10, 1) })) + "</p>";
+      h += "<p class='small'>" + esc(t("lu_year", { y: g(r.year) })) + "</p>";
+      h += kv(t("lu_gross_l"), g(r.gross));
+      h += kv(t("lu_ss"), "− " + g(ss.total));
+      h += kv(t("lu_wt"), "− " + g(w.total));
+      if (cr.total) h += kv(t("lu_cr"), "+ " + g(cr.total));
+      h += kv(t("lu_net_l"), g(r.net), "total");
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("lu_ch_tax"), v: Math.max(0, r.taxNet) }, { l: t("lu_ch_ss"), v: ss.total }]);
+      h += "<h3>" + esc(t("lu_ss_h")) + "</h3><div class='table-wrap'><table class='data' id='lu-ss'><thead><tr><th>" + esc(t("lu_col_concept")) + "</th><th>"
+         + esc(t("lu_col_base")) + "</th><th>" + esc(t("lu_col_amount")) + "</th></tr></thead><tbody>";
+      var tr3 = function (k, b, v) { return "<tr><td>" + esc(k) + "</td><td>" + b + "</td><td>" + v + "</td></tr>"; };
+      h += tr3(t("lu_l_health"), g(ss.base), g(ss.health)) + tr3(t("lu_l_cash"), g(ss.base), g(ss.cash)) + tr3(t("lu_l_pension"), g(ss.base), g(ss.pension));
+      h += tr3(t("lu_l_care"), g(ss.careBase), g(ss.care));
+      h += "<tr><th>" + esc(t("lu_l_total")) + "</th><td></td><th>" + g(ss.total) + "</th></tr></tbody></table></div>";
+      var row = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+      h += "<h3>" + esc(t("lu_wt_h")) + "</h3><div class='table-wrap'><table class='data' id='lu-wt'><tbody>";
+      h += row(t("lu_r_taxable"), g(r.gross - ss.deductible));
+      if (r.deduction) h += row(t("lu_r_deduction"), "− " + g(r.deduction));
+      h += row(t("lu_r_rounded"), g(w.rounded)) + row(t("lu_r_income"), g(Math.max(0, w.income) * 100));
+      h += row(t("lu_r_scale", { c: cls }), g(E.idiv(w.scale, 100))) + row(t("lu_r_monthly"), g(w.tax)) + row(t("lu_r_fund"), g(w.fund));
+      h += "<tr><th>" + esc(t("lu_r_final")) + "</th><th>" + g(w.total) + "</th></tr></tbody></table></div>";
+      h += "<h3>" + esc(t("lu_cr_h")) + "</h3><div class='table-wrap'><table class='data' id='lu-cr'><tbody>";
+      h += row(t("lu_l_cis"), g(cr.cis)) + row(t("lu_l_co2"), g(cr.co2)) + row(t("lu_l_cissm"), g(cr.cissm));
+      h += "<tr><th>" + esc(t("lu_l_crtotal")) + "</th><th>" + g(cr.total) + "</th></tr>";
+      h += "<tr><th>" + esc(t("lu_l_after")) + "</th><th>" + g(r.taxNet) + "</th></tr></tbody></table></div>";
+      var notes = [];
+      if (r.gross > E.CEILING) notes.push(t("lu_note_ceiling"));
+      if (r.deduction) notes.push(t("lu_note_deduction"));
+      if (w.total === 0) notes.push(t("lu_note_zero"));
+      else if (w.income > E.LIMIT[cls]) notes.push(t("lu_note_fund9"));
+      if (cr.cissm) notes.push(t("lu_note_cissm"));
+      if (cr.cis === 0) notes.push(t("lu_note_nocis"));
+      else if (cr.annual > 40000) notes.push(t("lu_note_cisdec"));
+      if (r.taxNet < 0) notes.push(t("lu_note_negative"));
+      if (cls === "1a") notes.push(t("lu_note_1a"));
+      if (cls === "2") notes.push(t("lu_note_2"));
+      notes.push(t("lu_note_rules"));
+      notes.push(t("lu_note_scope"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Dutch net pay (rules of 2026)
   // Same rules as the salarynl engine of the CalcPronto AI tools: monthly wage tax and national insurance contributions
   // (loonheffing) of the white monthly table 2026 of the Belastingdienst (Rekenvoorschriften 2026: annual wage = monthly
@@ -8024,6 +8152,12 @@
       bind(["sw-gross", "sw-period", "sw-payments", "sw-age", "sw-nbu", "sw-bvg"], SalaryCH.render);
       SalaryCH.render();
     }
+    if (page === "salarylu") {
+      var sl = CP.prefillLu;
+      if (sl) { $("#lu-gross").value = sl.gross; $("#lu-class").value = sl.cls; $("#lu-deduction").value = sl.deduction; }
+      bind(["lu-gross", "lu-class", "lu-deduction"], SalaryLU.render);
+      SalaryLU.render();
+    }
     if (page === "salarynl") {
       var sl = CP.prefillNl;
       if (sl) { $("#nl-gross").value = sl.gross; $("#nl-holiday").value = sl.holiday; $("#nl-pension").value = sl.pension; $("#nl-expat").value = sl.expat; $("#nl-age").value = sl.age; }
@@ -8315,6 +8449,6 @@
     }
   }
 
-  window.CalcPronto = { CasaIt: CasaIt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { CasaIt: CasaIt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
