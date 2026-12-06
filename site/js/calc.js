@@ -4025,6 +4025,130 @@
     }
   };
 
+  // ------------------------------------------------------------ Paris rent control (encadrement des loyers à Paris)
+  // Same rules as the rentcontrolfr engine of the CalcPronto AI tools (loi ELAN art. 140; orders of the prefect of the
+  // Île-de-France region of 16 June 2025 and 12 June 2026): maximum base rent = upper reference rent (tenths of € per m²)
+  // x living area (hundredths of m²), exact in tenths of a cent, truncated to the cent; lower reference rounded up,
+  // reference rounded half up. The grids come from the engine through CP.elp (build.py): no copy here.
+  var Encadrement = {
+    ERAS: ["before_1946", "1946_1970", "1971_1990", "after_1990"], MAXS: 100000, MAXR: 10000000,
+    rdiv: function (n, d) { return n < 0 ? -Encadrement.rdiv(-n, d) : Math.floor((2 * n + d) / (2 * d)); },
+    T: function () { return CP.elp || { grids: {}, latest: "2026" }; },
+    vals: function (grid, sector, rooms, era, furn) {
+      var r = Encadrement.T().grids[grid].rows[String(sector)][String(rooms)][Encadrement.ERAS.indexOf(era)];
+      return furn ? { min: r[4], ref: r[5], max: r[6], unit: r[3] } : { min: r[0], ref: r[1], max: r[2], unit: null };
+    },
+    amt: function (tenths, s) { var m = tenths * s; return { floor: Math.floor(m / 10), ceil: Math.ceil(m / 10), half: Math.floor((m + 5) / 10), milli: m }; },
+    // o: {q (1-80), rooms (1-4), era, furn (bool), s (hundredths of m²), rent (cents or null), supp (cents or null),
+    //     dpe ('' or A-G), defect (bool), grid ('2026' | '2025')}
+    compute: function (o) {
+      var E = Encadrement, g = E.T().grids[o.grid];
+      if (!g || !g.q[String(o.q)]) return null;
+      var qq = g.q[String(o.q)], sector = qq[2], v = E.vals(o.grid, sector, o.rooms, o.era, o.furn);
+      var aMax = E.amt(v.max, o.s), aRef = E.amt(v.ref, o.s), aMin = E.amt(v.min, o.s);
+      var r = { q: o.q, name: qq[0], arr: qq[1], sector: sector, v: v, max: aMax.floor, ref: aRef.half, min: aMin.ceil,
+                year: 12 * aMax.floor, check: null, supp: null };
+      if (o.rent !== null && o.rent !== undefined) {
+        var above = o.rent * 10 > aMax.milli, below = o.rent * 10 < aMin.milli;
+        r.check = { status: above ? "above" : (below ? "below" : "within"), perM2: E.rdiv(o.rent * 100, o.s),
+                    excess: above ? o.rent - aMax.floor : 0, excessYear: above ? 12 * (o.rent - aMax.floor) : 0,
+                    margin: above ? 0 : aMax.floor - o.rent };
+      }
+      if (o.supp && r.check) {
+        var reasons = [];
+        if (r.check.status === "above") reasons.push("base_above_max");
+        else if (o.rent < aMax.floor) reasons.push("base_below_max");
+        if (o.dpe === "F" || o.dpe === "G") reasons.push("energy_class_f_g");
+        if (o.defect) reasons.push("listed_defect");
+        r.supp = { allowed: !reasons.length, reasons: reasons, total: o.rent + o.supp, totalPerM2: E.rdiv((o.rent + o.supp) * 100, o.s) };
+      }
+      r.byEra = E.ERAS.map(function (e) {
+        var vu = E.vals(o.grid, sector, o.rooms, e, false), vf = E.vals(o.grid, sector, o.rooms, e, true);
+        return { era: e, vide: vu.max, meuble: vf.max, videRent: E.amt(vu.max, o.s).floor, meubleRent: E.amt(vf.max, o.s).floor };
+      });
+      r.byRooms = [1, 2, 3, 4].map(function (k) { var vk = E.vals(o.grid, sector, k, o.era, o.furn); return { rooms: k, ref: vk.ref, max: vk.max, min: vk.min }; });
+      var prev = String(+o.grid - 1);
+      if (E.T().grids[prev]) {
+        var pv = E.vals(prev, E.T().grids[prev].q[String(o.q)][2], o.rooms, o.era, o.furn), pmax = E.amt(pv.max, o.s).floor;
+        r.prev = { grid: prev, max: pv.max, rent: pmax, change: aMax.floor - pmax, pct: E.rdiv((v.max - pv.max) * 10000, pv.max) };
+      } else r.prev = null;
+      return r;
+    },
+    m2: function (tenths) { return CP.lang === "en" ? "€" + fmt(tenths / 10, 1) + "/m²" : fmt(tenths / 10, 1) + " €/m²"; },
+    m2c: function (cents) { return CP.lang === "en" ? "€" + fmt(cents / 100, 2) + "/m²" : fmt(cents / 100, 2) + " €/m²"; },
+    arrLabel: function (n) {
+      var l = CP.lang;
+      if (l === "fr") return n + (n === 1 ? "er" : "e") + " arr.";
+      if (l === "en") return n + ((n % 100 >= 10 && n % 100 <= 20) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th")) + " arr.";
+      if (l === "de") return n + ". Arr.";
+      if (l === "es") return "distrito " + n;
+      return n + "º arr.";
+    },
+    render: function () {
+      var E = Encadrement, out = $("#result");
+      var s = num($("#el-surface").value), rentIn = $("#el-rent").value.trim(), suppIn = $("#el-supp").value.trim();
+      var rent = rentIn === "" ? null : num(rentIn), supp = suppIn === "" ? null : num(suppIn);
+      if (!isFinite(s) || s <= 0 || (rent !== null && (!isFinite(rent) || rent <= 0)) || (supp !== null && (!isFinite(supp) || supp < 0))) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      var o = { q: +$("#el-quartier").value, rooms: +$("#el-rooms").value, era: $("#el-era").value, furn: $("#el-type").value === "meuble",
+                s: Math.round(s * 100), rent: rent === null ? null : Math.round(rent * 100), supp: supp === null || supp === 0 ? null : Math.round(supp * 100),
+                dpe: $("#el-dpe").value, defect: $("#el-defect").checked, grid: $("#el-grid").value };
+      if (o.s > E.MAXS || (o.rent !== null && o.rent > E.MAXR) || (o.supp !== null && o.supp > E.MAXR)) { out.innerHTML = "<p class='hint'>" + esc(t("el_max")) + "</p>"; return; }
+      var r = E.compute(o);
+      if (!r) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("el_big") + "</span><strong>" + e(r.max) + "</strong></div>";
+      h += kv(t("el_ref_max"), E.m2(r.v.max));
+      h += kv(t("el_ref"), E.m2(r.v.ref) + " · " + e(r.ref));
+      h += kv(t("el_ref_min"), E.m2(r.v.min) + " · " + e(r.min));
+      h += kv(t("el_year"), e(r.year));
+      h += kv(t("el_sector"), esc(t("el_sector_val", { s: r.sector, q: r.name, a: E.arrLabel(r.arr) })));
+      h += kv(t("el_order"), esc(t("el_order_" + o.grid)));
+      if (r.check) {
+        var st = r.check.status;
+        h += "<p class='small'><b>" + esc(t(st === "above" ? "el_status_above" : st === "below" ? "el_status_below" : "el_status_within")) + "</b></p>";
+        h += kv(t("el_your_rent"), e(o.rent) + " · " + E.m2c(r.check.perM2));
+        if (st === "above") { h += kv(t("el_excess"), e(r.check.excess)); h += kv(t("el_excess_year"), e(r.check.excessYear), "total"); }
+        else h += kv(t("el_margin"), e(r.check.margin));
+      }
+      if (r.supp) {
+        h += kv(t("el_supp_total"), e(r.supp.total) + " · " + E.m2c(r.supp.totalPerM2));
+        if (r.supp.allowed) h += "<p class='small'>" + esc(t("el_supp_ok")) + "</p>";
+        else {
+          var why = r.supp.reasons.map(function (x) {
+            return x === "base_above_max" ? t("el_supp_base_above") : x === "base_below_max" ? t("el_supp_base_below")
+                 : x === "energy_class_f_g" ? t("el_supp_dpe", { c: o.dpe }) : t("el_supp_defect");
+          });
+          h += "<p class='small'>" + esc(t("el_supp_no", { r: why.join(" ; ") })) + "</p>";
+        }
+      }
+      h += "<p class='small'><b>" + esc(t("el_by_era")) + "</b></p><div class='table-wrap'><table class='data' id='el-by-era'><thead><tr><th>" + esc(t("el_col_era")) +
+           "</th><th>" + esc(t("el_col_vide")) + "</th><th>" + esc(t("el_col_meuble")) + "</th></tr></thead><tbody>";
+      r.byEra.forEach(function (b) {
+        var cur = function (x, furn) { return (b.era === o.era && furn === o.furn) ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("el_era_" + b.era)) + "</th><td>" + cur(e(b.videRent) + " (" + E.m2(b.vide) + ")", false) + "</td><td>" + cur(e(b.meubleRent) + " (" + E.m2(b.meuble) + ")", true) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("el_by_rooms")) + "</b></p><div class='table-wrap'><table class='data' id='el-by-rooms'><thead><tr><th>" + esc(t("el_col_rooms")) +
+           "</th><th>" + esc(t("el_col_min")) + "</th><th>" + esc(t("el_col_ref")) + "</th><th>" + esc(t("el_col_max")) + "</th></tr></thead><tbody>";
+      r.byRooms.forEach(function (b) {
+        var cur = function (x) { return b.rooms === o.rooms ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("el_rooms_" + b.rooms)) + "</th><td>" + cur(fmt(b.min / 10, 1)) + "</td><td>" + cur(fmt(b.ref / 10, 1)) + "</td><td>" + cur(fmt(b.max / 10, 1)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [t("el_note_calc", { v: E.m2(r.v.max), s: fmt(o.s / 100, 2), x: e(r.max), n: r.sector })];
+      if (r.check && r.check.status === "above") notes.push(t("el_note_above"));
+      if (r.check && r.check.status === "below") notes.push(t("el_note_below"));
+      if (o.furn) notes.push(t("el_note_furn", { v: E.m2(r.v.unit) }));
+      if (r.prev) notes.push(t("el_note_prev", { v: E.m2(r.prev.max), x: e(r.prev.rent) }));
+      notes.push(t("el_note_lease"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French late payment penalties (pénalités de retard)
   // Same rules as the latepayfr engine of the CalcPronto AI tools (code de commerce L441-10 and D441-5, code de la
   // commande publique R2192-31 to D2192-35): penalties = amount (cents, including VAT) x rate (hundredths of a percent)
@@ -9541,6 +9665,12 @@
             "hs-cc1", "hs-ca1", "hs-cl1", "hs-cc2", "hs-ca2", "hs-cl2", "hs-cc3", "hs-ca3", "hs-cl3"], HomeServices.render);
       HomeServices.render();
     }
+    if (page === "encadrement") {
+      var elp = CP.prefillEncadrement;
+      if (elp) Object.keys(elp).forEach(function (k) { var el = document.getElementById("el-" + k); if (el) el.value = elp[k]; });
+      bind(["el-quartier", "el-rooms", "el-era", "el-type", "el-surface", "el-grid", "el-rent", "el-supp", "el-dpe", "el-defect"], Encadrement.render);
+      Encadrement.render();
+    }
     if (page === "irl") {
       var rvp = CP.prefillIrl;
       if (rvp) Object.keys(rvp).forEach(function (k) { var el = document.getElementById("rv-" + k); if (el) el.value = rvp[k]; });
@@ -9842,6 +9972,6 @@
     }
   }
 
-  window.CalcPronto = { Rachat: Rachat, SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
