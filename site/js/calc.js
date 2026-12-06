@@ -5413,6 +5413,145 @@
     }
   };
 
+  // ------------------------------------------------------------ Portuguese home purchase taxes (IMT, Imposto do Selo)
+  // Same rules as the imtpt engine of the CalcPronto AI tools (2026 tables of art. 17 CIMT, Ofício Circulado
+  // n.º 40129/2026, rules in force on 6 December 2026). Progressive tables: value x marginal rate - parcela a abater
+  // (exact difference with the bracket computation); above the last bracket a single rate on the whole value. Non-resident
+  // never resident: 7.5 % on any home (art. 17 n.º 10), with the IMT at the ordinary rates (refundable difference). Rustic
+  // 5 %, other urban 6.5 %. Base: the higher of price and VPT. Imposto do Selo 0.8 %, young buyers' deduction up to 0.8 % of
+  // 330 539 € (none above 660 982 €), 0.6 % on the mortgage. Cents in, cents out; to the cent, half up.
+  var ImtPt = {
+    T: {
+      "mainland|hpp": { n: "I", b: [[106346, 0], [145470, 200], [198347, 500], [330539, 700], [660982, 800]], s: [[1150853, 600], [0, 750]] },
+      "mainland|young": { n: "II", b: [[330539, 0], [660982, 800]], s: [[1150853, 600], [0, 750]] },
+      "mainland|secondary": { n: "III", b: [[106346, 100], [145470, 200], [198347, 500], [330539, 700], [633931, 800]], s: [[1150853, 600], [0, 750]] },
+      "islands|hpp": { n: "IV", b: [[132933, 0], [181838, 200], [247934, 500], [413174, 700], [826228, 800]], s: [[1438566, 600], [0, 750]] },
+      "islands|young": { n: "V", b: [[413174, 0], [826228, 800]], s: [[1438566, 600], [0, 750]] },
+      "islands|secondary": { n: "VI", b: [[132933, 100], [181838, 200], [247934, 500], [413174, 700], [792414, 800]], s: [[1438566, 600], [0, 750]] }
+    },
+    RUSTIC: 500, OTHER: 650, NR: 750, STAMP: 80, YCAP: 330539, LOAN: 60, MAXP: 100000000, MAXL: 100000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    parcelas: function (tb) {
+      var out = [], tax = 0, low = 0;
+      tb.b.forEach(function (x, i) { out.push(i ? low * x[1] / 100 - tax : 0); tax += (x[0] - low) * x[1] / 100; low = x[0]; });
+      return out;
+    },
+    table: function (base, tb) {
+      var C = ImtPt, p = C.parcelas(tb), i, j;
+      for (i = 0; i < tb.b.length; i++) {
+        if (base <= tb.b[i][0] * 100) return { imt: Math.max(C.rdiv(base * tb.b[i][1], 10000) - p[i], 0), bp: tb.b[i][1], parcela: p[i], bracket: i + 1, single: false };
+      }
+      for (j = 0; j < tb.s.length; j++) {
+        if (!tb.s[j][0] || base <= tb.s[j][0] * 100) return { imt: C.rdiv(base * tb.s[j][1], 10000), bp: tb.s[j][1], parcela: 0, bracket: tb.b.length + j + 1, single: true };
+      }
+      return null;
+    },
+    // o: {price, vpt (cents, 0 if none), use: hpp | secondary | rustic | other, region: mainland | islands, resident, young,
+    // loan (cents)}; null for the IMT Jovem in the islands (not covered)
+    compute: function (o) {
+      var C = ImtPt, vpt = o.vpt || 0, loan = o.loan || 0, base = Math.max(o.price, vpt), housing = o.use === "hpp" || o.use === "secondary";
+      var youngOk = !!o.young && o.use === "hpp" && !!o.resident;
+      if (youngOk && o.region === "islands") return null;
+      var r = { price: o.price, vpt: vpt, base: base, baseFrom: vpt > o.price ? "vpt" : "price", use: o.use, region: o.region, resident: !!o.resident,
+                young: youngOk, youngIgnored: !!o.young && !youngOk, loan: loan, ordinaryTable: null };
+      if (housing) {
+        var tb = C.T[o.region + "|" + (youngOk ? "young" : o.use)], x = C.table(base, tb);
+        if (o.resident) {
+          r.regime = "table"; r.table = tb.n; r.imt = x.imt; r.bp = x.bp; r.parcela = x.parcela; r.bracket = x.bracket; r.single = x.single; r.imtOrdinary = null; r.refund = 0;
+        } else {
+          r.regime = "non_resident"; r.table = null; r.imt = C.rdiv(base * C.NR, 10000); r.bp = C.NR; r.parcela = 0; r.bracket = null; r.single = true;
+          r.imtOrdinary = x.imt; r.ordinaryTable = tb.n; r.refund = r.imt - x.imt;
+        }
+      } else {
+        r.regime = o.use; r.table = null; r.bp = o.use === "rustic" ? C.RUSTIC : C.OTHER; r.imt = C.rdiv(base * r.bp, 10000); r.parcela = 0; r.bracket = null;
+        r.single = true; r.imtOrdinary = null; r.refund = 0;
+      }
+      var yt = C.T[o.region + "|young"];
+      r.stampGross = C.rdiv(base * C.STAMP, 10000);
+      r.stampDeduction = youngOk && base <= yt.b[yt.b.length - 1][0] * 100 ? Math.min(r.stampGross, C.rdiv(C.YCAP * 100 * C.STAMP, 10000)) : 0;
+      r.stamp = r.stampGross - r.stampDeduction;
+      r.taxes = r.imt + r.stamp;
+      r.grand = o.price + r.taxes;
+      r.share = C.rdiv(r.taxes * 10000, o.price);
+      r.effective = C.rdiv(r.imt * 10000, base);
+      r.loanBp = C.LOAN;
+      r.loanStamp = loan ? C.rdiv(loan * C.LOAN, 10000) : 0;
+      r.total = r.taxes + r.loanStamp;
+      r.youngSaving = youngOk ? C.compute({ price: o.price, vpt: vpt, use: o.use, region: o.region, resident: true, young: false, loan: loan }).total - r.total : 0;
+      return r;
+    },
+    scenarios: function (price, vpt, region, loan) {
+      var cases = [["hpp", true, false], ["secondary", true, false], ["secondary", false, false]];
+      if (region === "mainland") cases.push(["hpp", true, true]);
+      return cases.map(function (c) {
+        var r = ImtPt.compute({ price: price, vpt: vpt, use: c[0], region: region, resident: c[1], young: c[2], loan: loan });
+        return { kase: c[2] ? "young" : (c[1] ? c[0] : "non_resident"), imt: r.imt, stamp: r.stamp, taxes: r.taxes, total: r.total };
+      });
+    },
+    render: function () {
+      var C = ImtPt, out = $("#result");
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = Itp.parse($("#im-price").value), vp = Itp.parse($("#im-vpt").value), ln = Itp.parse($("#im-loan").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100 || pr.c > C.MAXP * 100) { hint("im_err_price"); return; }
+      var vpt = 0, loan = 0;
+      if (vp.s !== "") {
+        if (!isFinite(vp.c) || (vp.c !== 0 && (vp.c < 100 || vp.c > C.MAXP * 100))) { hint("im_err_vpt"); return; }
+        vpt = vp.c;
+      }
+      if (ln.s !== "") {
+        if (!isFinite(ln.c) || (ln.c !== 0 && (ln.c < 100 || ln.c > C.MAXL * 100))) { hint("im_err_loan"); return; }
+        loan = ln.c;
+      }
+      var use = $("#im-use").value, region = $("#im-region").value, res = $("#im-res").value === "1";
+      var r = C.compute({ price: pr.c, vpt: vpt, use: use, region: region, resident: res, young: $("#im-young").value === "1", loan: loan });
+      if (!r) { hint("im_err_young_islands"); return; }
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var bps = function (bp) { return fmt(bp / 100, bp % 100 ? 1 : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("im_big")) + "</span><strong>" + e(r.taxes) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("im_share", { p: fmt(r.share / 100, 2) + sp + "%" })) + "</p>";
+      h += kv(t(r.baseFrom === "vpt" ? "im_r_base_vpt" : "im_r_base_price"), e(r.base));
+      var lab;
+      if (r.regime === "table") lab = r.single ? t("im_r_imt_single", { r: bps(r.bp) }) : (r.bp === 0 ? t("im_r_imt_exempt", { t: r.table }) : t("im_r_imt_table", { t: r.table, r: bps(r.bp), d: e(r.parcela) }));
+      else if (r.regime === "non_resident") lab = t("im_r_imt_nr");
+      else lab = t("im_r_imt_flat", { r: bps(r.bp) });
+      h += kv(lab, e(r.imt));
+      h += kv(t(r.stampDeduction ? "im_r_stamp_young" : "im_r_stamp"), e(r.stamp));
+      h += kv(t("im_r_total"), e(r.taxes), "total") + kv(t("im_r_all"), e(r.grand));
+      if (loan) h += kv(t("im_r_loan"), e(r.loanStamp)) + kv(t("im_r_total_loan"), e(r.total), "total");
+      if (use === "hpp" || use === "secondary") {
+        var cur = r.young ? "young" : (r.resident ? use : "non_resident");
+        h += "<p class='small'><b>" + esc(t("im_h_scen")) + "</b></p><div class='table-wrap'><table class='data' id='im-scen'><thead><tr><th>" + esc(t("im_col_case")) +
+             "</th><th>" + esc(t("im_col_tax")) + "</th></tr></thead><tbody>";
+        C.scenarios(pr.c, vpt, region, loan).forEach(function (x) {
+          var b = function (v) { return x.kase === cur ? "<b>" + v + "</b>" : v; };
+          h += "<tr><th>" + b(esc(t("im_sc_" + x.kase))) + "</th><td>" + b(e(x.taxes)) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+      }
+      var notes = [];
+      if (r.baseFrom === "vpt") notes.push(t("im_note_vpt", { v: e(vpt) }));
+      else if (!vpt) notes.push(t("im_note_vpt_hint"));
+      if (r.regime === "non_resident") notes.push(t("im_note_nr", { t: r.ordinaryTable, o: e(r.imtOrdinary), d: e(r.refund) }));
+      else if (r.regime === "table") {
+        if (r.single) notes.push(t("im_note_single", { r: bps(r.bp), t: r.table }));
+        else if (r.bp === 0) notes.push(t("im_note_exempt", { t: r.table }));
+        else notes.push(t("im_note_table", { t: r.table, r: bps(r.bp), d: e(r.parcela) }));
+        notes.push(t("im_note_res"));
+      } else notes.push(t(r.regime === "rustic" ? "im_note_rustic" : "im_note_other"));
+      if (r.young) {
+        notes.push(r.stampDeduction ? t("im_note_young", { d: e(r.stampDeduction), s: e(r.youngSaving) }) : t("im_note_young_over"));
+        notes.push(t("im_note_young_two"));
+      } else if (r.youngIgnored) notes.push(t(use !== "hpp" ? "im_note_young_use" : "im_note_young_nr"));
+      notes.push(t("im_note_stamp"));
+      if (loan) notes.push(t("im_note_loan"));
+      notes.push(t("im_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -8545,6 +8684,12 @@
       bind(["ci-price", "ci-seller", "ci-prima", "ci-cat", "ci-rendita", "ci-loan"], CasaIt.render);
       CasaIt.render();
     }
+    if (page === "imtpt") {
+      var imp = CP.prefillIm;
+      if (imp) Object.keys(imp).forEach(function (k) { var el = document.getElementById("im-" + k); if (el) el.value = imp[k]; });
+      bind(["im-price", "im-use", "im-region", "im-res", "im-young", "im-vpt", "im-loan"], ImtPt.render);
+      ImtPt.render();
+    }
     if (page === "itpes") {
       var ipp = CP.prefillIp;
       if (ipp) Object.keys(ipp).forEach(function (k) { var el = document.getElementById("ip-" + k); if (el) el.value = ipp[k]; });
@@ -8696,6 +8841,6 @@
     }
   }
 
-  window.CalcPronto = { RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
