@@ -2997,6 +2997,124 @@
     }
   };
 
+  // ------------------------------------------------------------ Portuguese net pay (mainland, 2026)
+  // Same rules as the salarypt engine of the CalcPronto AI tools: Segurança Social 11 %, IRS withholding tables I, II and
+  // III of Despacho n.º 233-A/2026 (R x marginal rate - deduction - deduction per dependant x dependants, rate - 1 point
+  // with 3 or more dependants, never below 0, truncated to the euro as in the AT worked examples; deduction formula of
+  // the first rows rounded to the cent), IRS Jovem (effective rate of the whole pay rounded to 0.01 %, applied to the
+  // non-exempt part; exempt part at most 55 x IAS / 14 = 2,110.15 EUR), 14 payments a year.
+  // Integers: cents; withholding before truncation in 1/10,000 of a cent; rates in hundredths of a percent.
+  var SalaryPT = {
+    MIN: 92000, MAX: 100000000, SS: 1100, CAP: 211015, MAXDEPS: 15,
+    T: {
+      I: [[92000, 0, 0], [104200, 1250, [260, 127385]], [110800, 1570, [135, 155483]], [115400, 1570, 9471], [121200, 2120, 15818],
+          [181900, 2410, 19333], [211900, 3110, 32066], [249900, 3490, 40119], [330500, 3836, 48766], [554700, 3969, 53162],
+          [2022100, 4495, 82340], [null, 4717, 127231]],
+      III: [[99100, 0, 0], [104200, 1250, [260, 137215]], [110800, 1250, [135, 167785]], [111900, 1250, 9617], [143200, 1272, 9864],
+            [196200, 1570, 14132], [224000, 1938, 21353], [277300, 2277, 28947], [338900, 2570, 37072], [596500, 2881, 47612],
+            [2026500, 3843, 104996], [null, 4717, 282113]]
+    },
+    PER: { I: 2143, II: 3429, III: 4286 },
+    PCT: { 1: 100, 2: 75, 3: 75, 4: 75, 5: 50, 6: 50, 7: 50, 8: 25, 9: 25, 10: 25 },
+    SITS: ["single", "married_two", "married_one"],
+    idiv: function (n, d) { var q = Math.floor(n / d); if (q * d > n) q--; else if ((q + 1) * d <= n) q++; return q; },
+    rhu: function (n, d) { var q = SalaryPT.idiv(n, d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    table: function (sit, deps) { return sit === "married_one" ? "III" : (sit === "single" && deps > 0 ? "II" : "I"); },
+    rows: function (t) { return SalaryPT.T[t === "II" ? "I" : t]; },
+    withholding: function (g, sit, deps) {
+      var E = SalaryPT, t = E.table(sit, deps), rows = E.rows(t), i = 0;
+      while (rows[i][0] !== null && g > rows[i][0]) i++;
+      var row = rows[i], rate = row[1], reduced = deps >= 3 && rate > 0;
+      if (reduced) rate -= 100;
+      var ded = E.ded(row, g), extra = E.PER[t] * deps, a = E.apply(g, rate, ded, extra);
+      return { table: t, row: i, upper: row[0], prevUpper: i ? rows[i - 1][0] : 0, rate: rate, reduced: reduced, ded: ded, per: E.PER[t],
+               extra: extra, exact: a.exact, amount: a.amount };
+    },
+    // parcela a abater (cents): fixed, or rate x k x (C - R) rounded to the cent
+    ded: function (row, g) { return typeof row[2] === "number" ? row[2] : SalaryPT.rhu(row[1] * row[2][0] * (row[2][1] - g), 1000000); },
+    apply: function (g, rate, ded, extra) {
+      var exact = Math.max(0, g * rate - (ded + (extra || 0)) * 10000);
+      return { exact: exact, amount: SalaryPT.idiv(exact, 1000000) * 100 };
+    },
+    jovem: function (g, exact, year, cap) {
+      var E = SalaryPT, c = cap || E.CAP, pct = E.PCT[year], share = E.rhu(g * pct, 100), exempt = Math.min(share, c);
+      var rate = exact > 0 ? E.rhu(exact, g) : 0, taxed = g - exempt;
+      return { year: year, pct: pct, exempt: exempt, capped: share > c, rate: rate, taxed: taxed, amount: E.idiv(taxed * rate, 1000000) * 100 };
+    },
+    // o: {gross (cents a month), sit ("single", "married_two", "married_one"), deps (0-15), year (0 or 1-10, IRS Jovem)}
+    compute: function (o) {
+      var E = SalaryPT;
+      if (!(o.gross >= E.MIN)) return { error: "min" };
+      if (o.gross > E.MAX) return { error: "max" };
+      if (!(Math.floor(o.deps) === o.deps && o.deps >= 0 && o.deps <= E.MAXDEPS)) return { error: "deps" };
+      if (E.SITS.indexOf(o.sit) < 0 || !(o.year === 0 || E.PCT[o.year])) return { error: "input" };
+      var ss = E.rhu(o.gross * E.SS, 10000), w = E.withholding(o.gross, o.sit, o.deps);
+      var jv = o.year ? E.jovem(o.gross, w.exact, o.year) : null, irs = jv ? jv.amount : w.amount, net = o.gross - ss - irs;
+      return { gross: o.gross, sit: o.sit, deps: o.deps, year: o.year, ss: ss, wt: w, jv: jv, irs: irs, net: net,
+               eff: E.rhu(irs * 10000, o.gross), yGross: 14 * o.gross, ySs: 14 * ss, yIrs: 14 * irs, yNet: 14 * net,
+               avg: E.rhu(14 * net, 12), share10: E.rhu(net * 1000, o.gross) };
+    },
+    render: function () {
+      var E = SalaryPT, out = $("#result");
+      var gross = val("spt-gross");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("spt_err_min")) + "</p>"; return; }
+      var dv = $("#spt-deps").value.trim() === "" ? 0 : val("spt-deps");
+      if (!isFinite(dv)) { out.innerHTML = "<p class='hint'>" + esc(t("spt_err_deps")) + "</p>"; return; }
+      var r = E.compute({ gross: cents, sit: $("#spt-sit").value, deps: dv, year: parseInt($("#spt-jovem").value, 10) || 0 });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("spt_err_" + r.error)) + "</p>"; return; }
+      var g = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (bp) { return fmt(bp / 100, 2) + sp + "%"; };
+      var kv = function (k, v, cls2) { return "<div class='kv" + (cls2 ? " " + cls2 : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var w = r.wt, jv = r.jv;
+      var h = "<div class='big'><span>" + esc(t("spt_big")) + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("spt_share", { p: fmt(r.share10 / 10, 1) })) + "</p>";
+      h += "<p class='small'>" + esc(t("spt_year", { y: g(r.yNet), m: g(r.avg) })) + "</p>";
+      h += kv(t("spt_gross_l"), g(r.gross));
+      h += kv(t("spt_ss"), "− " + g(r.ss));
+      h += kv(t("spt_irs"), "− " + g(r.irs));
+      h += kv(t("spt_net_l"), g(r.net), "total");
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("spt_ch_irs"), v: r.irs }, { l: t("spt_ch_ss"), v: r.ss }]);
+      var row = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+      h += "<h3>" + esc(t("spt_wt_h")) + "</h3><div class='table-wrap'><table class='data' id='spt-wt'><tbody>";
+      h += row(t("spt_r_table"), esc(t("spt_t_" + w.table)));
+      h += row(t("spt_r_bracket"), esc(w.upper === null ? t("spt_r_above", { v: g(w.prevUpper) }) : t("spt_r_upto", { v: g(w.upper) })));
+      h += row(t("spt_r_rate"), esc(w.reduced ? t("spt_r_rate_red", { r: pct(w.rate) }) : pct(w.rate)));
+      h += row(t("spt_r_product"), g(E.rhu(r.gross * w.rate, 10000)));
+      h += row(t("spt_r_ded"), "− " + g(w.ded));
+      if (r.deps) h += row(t("spt_r_deps", { n: r.deps, v: g(w.per) }), "− " + g(w.extra));
+      h += row(t("spt_r_exact"), g(E.rhu(w.exact, 10000)));
+      h += row(t("spt_r_tables"), g(w.amount));
+      if (jv) {
+        h += row(t("spt_r_jrate"), pct(jv.rate));
+        h += row(t("spt_r_jexempt", { p: jv.pct }), "− " + g(jv.exempt));
+        h += row(t("spt_r_jtaxed"), g(jv.taxed));
+      }
+      h += "<tr><th>" + esc(t("spt_r_final")) + "</th><th>" + g(r.irs) + "</th></tr>";
+      h += row(t("spt_r_eff"), pct(r.eff));
+      h += "</tbody></table></div>";
+      h += "<h3>" + esc(t("spt_y_h")) + "</h3><div class='table-wrap'><table class='data' id='spt-yr'><thead><tr><th>" + esc(t("spt_col_item")) + "</th><th>"
+         + esc(t("spt_col_pay")) + "</th><th>" + esc(t("spt_col_year")) + "</th></tr></thead><tbody>";
+      var tr3 = function (k, a, b) { return "<tr><td>" + esc(k) + "</td><td>" + a + "</td><td>" + b + "</td></tr>"; };
+      h += tr3(t("spt_gross_l"), g(r.gross), g(r.yGross)) + tr3(t("spt_ss"), g(r.ss), g(r.ySs)) + tr3(t("spt_irs"), g(r.irs), g(r.yIrs));
+      h += "<tr><th>" + esc(t("spt_net_l")) + "</th><th>" + g(r.net) + "</th><th>" + g(r.yNet) + "</th></tr>";
+      h += tr3(t("spt_y_avg"), "", g(r.avg));
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (w.amount === 0 && !jv) notes.push(t("spt_note_zero"));
+      if (w.reduced) notes.push(t("spt_note_reduced"));
+      if (jv) { notes.push(t("spt_note_jovem", { p: jv.pct })); if (jv.capped) notes.push(t("spt_note_capped")); }
+      if (r.sit === "married_one") notes.push(t("spt_note_m1"));
+      if (r.sit === "married_two" && r.deps) notes.push(t("spt_note_m2"));
+      notes.push(t("spt_note_rules"));
+      notes.push(t("spt_note_14"));
+      notes.push(t("spt_note_mainland"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Dutch net pay (rules of 2026)
   // Same rules as the salarynl engine of the CalcPronto AI tools: monthly wage tax and national insurance contributions
   // (loonheffing) of the white monthly table 2026 of the Belastingdienst (Rekenvoorschriften 2026: annual wage = monthly
@@ -9178,6 +9296,12 @@
       bind(["lu-gross", "lu-class", "lu-deduction"], SalaryLU.render);
       SalaryLU.render();
     }
+    if (page === "salarypt") {
+      var sp2 = CP.prefillSpt;
+      if (sp2) { $("#spt-gross").value = sp2.gross; $("#spt-sit").value = sp2.sit; $("#spt-deps").value = sp2.deps; $("#spt-jovem").value = sp2.jovem; }
+      bind(["spt-gross", "spt-sit", "spt-deps", "spt-jovem"], SalaryPT.render);
+      SalaryPT.render();
+    }
     if (page === "salarynl") {
       var sl = CP.prefillNl;
       if (sl) { $("#nl-gross").value = sl.gross; $("#nl-holiday").value = sl.holiday; $("#nl-pension").value = sl.pension; $("#nl-expat").value = sl.expat; $("#nl-age").value = sl.age; }
@@ -9511,6 +9635,6 @@
     }
   }
 
-  window.CalcPronto = { NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
