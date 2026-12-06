@@ -8430,6 +8430,143 @@
     }
   };
 
+  // ------------------------------------------------------------ French usufruct and bare ownership value (CGI art. 669) and gift or inheritance tax
+  // Same rules as the usufruitfr engine of the CalcPronto AI tools. Exact integer arithmetic in cents: each value =
+  // value x % / n rounded half up to the cent, the taxable value rounded half up to the euro (CGI art. 1724), the
+  // duties by Succession.compute (same rules as the dmtgfr engine).
+  var Usufruit = {
+    SCALE: [[21, 90], [31, 80], [41, 70], [51, 60], [61, 50], [71, 40], [81, 30], [91, 20], [null, 10]],
+    RATE: 23, LEGAL_MAX: 30, MAX_YEARS: 90, HAB: 60, MAX_AGE: 130, MAX: 1000000000, MAX_N: 20,
+    lifePct: function (age) {
+      var S = Usufruit.SCALE;
+      for (var i = 0; i < S.length; i++) if (S[i][0] === null || age < S[i][0]) return S[i][1];
+    },
+    bracket: function (age) {
+      var S = Usufruit.SCALE, lo = 0;
+      for (var i = 0; i < S.length; i++) { if (S[i][0] === null || age < S[i][0]) return [lo, S[i][0] === null ? null : S[i][0] - 1]; lo = S[i][0]; }
+    },
+    nextChange: function (age) {
+      var b = Usufruit.bracket(age);
+      if (b[1] === null) return null;
+      var a = b[1] + 1, u = Usufruit.lifePct(a);
+      return { age: a, years: a - age, usufruct: u, bare: 100 - u };
+    },
+    fixedPct: function (years, age) {
+      var k = Math.floor(years / 10), raw = Usufruit.RATE * k, cap = age === null ? null : Usufruit.lifePct(age);
+      return { periods: k, raw: raw, cap: cap, capped: cap !== null && raw > cap, pct: cap === null ? raw : Math.min(raw, cap) };
+    },
+    share: function (v, pct, n) { return Math.floor((2 * v * pct + 100 * n) / (200 * n)); },
+    roundEuro: function (c) { return Math.floor((c + 50) / 100) * 100; },
+    // o: {value (euros), mode, age, years, right, transfer ("" or kind), rel, n, disabled, donors, age2}
+    compute: function (o) {
+      var U = Usufruit, vc = o.value * 100, ages = o.donors === 2 ? [o.age, o.age2 === null || o.age2 === undefined ? o.age : o.age2] : [o.age], parts = [];
+      ages.forEach(function (a) {
+        var u, fx = null;
+        if (o.mode === "life") u = U.lifePct(a); else { fx = U.fixedPct(o.years, a); u = fx.pct; }
+        var hab = o.mode === "life" ? Math.floor(U.HAB * u / 100) : null;
+        var pct = o.right === "bare_ownership" ? 100 - u : (o.right === "usufruct" ? u : hab);
+        var half = Math.floor(vc / o.donors);
+        parts.push({ age: a, value: half, usufruct: u, bare: 100 - u, habitation: hab, right: pct, fixed: fx,
+                     usufructValue: U.share(half, u, 1), bareValue: U.share(half, 100 - u, 1),
+                     habitationValue: hab === null ? null : U.share(half, hab, 1), rightValue: U.share(half, pct, 1) });
+      });
+      var r = { value: vc, parts: parts };
+      if (!o.transfer) return r;
+      var n = o.n, rows = [];
+      var succ = function (base) { return Succession.compute({ kind: o.transfer, rel: o.rel, amount: base, prior: 0, priorCash: 0, disabled: o.disabled, sibex: false, cash: false }); };
+      parts.forEach(function (p) {
+        var rec = U.share(p.value, p.right, n), base = U.roundEuro(rec), d = succ(base);
+        var full = U.share(p.value, 100, n), fbase = U.roundEuro(full), f = succ(fbase);
+        rows.push({ received: rec, base: base, duties: d.duties, allowance: d.exempt ? 0 : d.applied, taxable: d.taxable, exempt: !!d.exempt,
+                    total: d.exempt ? 0 : d.total, brackets: d.rows, full: full, fullBase: fbase, fullDuties: f.duties });
+      });
+      var per = { received: 0, base: 0, duties: 0, full: 0, fullDuties: 0 };
+      rows.forEach(function (x) { ["received", "base", "duties", "full", "fullDuties"].forEach(function (k) { per[k] += x[k]; }); });
+      per.saving = per.fullDuties - per.duties;
+      r.rows = rows; r.per = per; r.n = n;
+      r.all = { received: per.received * n, duties: per.duties * n, fullDuties: per.fullDuties * n, saving: per.saving * n };
+      return r;
+    },
+    int: function (id) {
+      var el = document.getElementById(id), v = num(el ? el.value : "");
+      return isFinite(v) && v === Math.floor(v) ? v : NaN;
+    },
+    render: function () {
+      var U = Usufruit, out = $("#result");
+      var mode = $("#uf-mode").value, legal = mode === "fixed_term" && $("#uf-legal").checked, right = $("#uf-right").value, tr = $("#uf-transfer").value;
+      var couple = tr === "donation" && !legal && $("#uf-couple").checked;
+      $("#uf-fixed-box").hidden = mode !== "fixed_term";
+      $("#uf-age-box").hidden = legal;
+      $("#uf-tr-box").hidden = !tr;
+      $("#uf-couple-box").hidden = tr !== "donation" || legal;
+      $("#uf-age2-box").hidden = !couple;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var value = U.int("uf-value"), age = legal ? null : U.int("uf-age"), years = mode === "fixed_term" ? parseInt($("#uf-years").value, 10) : null;
+      var n = tr ? U.int("uf-n") : 1, age2 = couple ? U.int("uf-age2") : null;
+      if (!(value >= 1 && value <= U.MAX)) return hint("uf_err_value");
+      if (!legal && !(age >= 0 && age <= U.MAX_AGE)) return hint("uf_err_age");
+      if (couple && !(age2 >= 0 && age2 <= U.MAX_AGE)) return hint("uf_err_age");
+      if (!(n >= 1 && n <= U.MAX_N)) return hint("uf_err_n");
+      if (right === "use_and_habitation" && mode !== "life") return hint("uf_err_hab");
+      if (legal && years > U.LEGAL_MAX) return hint("uf_err_legal");
+      var rel = $("#uf-rel").value, disabled = !!tr && $("#uf-disabled").checked;
+      var r = U.compute({ value: value, mode: mode, age: age, years: years, right: right, transfer: tr, rel: rel, n: n, disabled: disabled, donors: couple ? 2 : 1, age2: age2 });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var pc = function (x) { return fmt(x, 0) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var p0 = r.parts[0], rightValue = 0;
+      r.parts.forEach(function (p) { rightValue += p.rightValue; });
+      var h = "<div class='big'><span>" + esc(t("uf_big_" + right)) + "</span><strong>" + e(rightValue) + "</strong></div>";
+      var notes = [];
+      if (r.parts.length === 1) {
+        h += chart([{ l: t("uf_ch_usufruct"), v: p0.usufructValue }, { l: t("uf_ch_bare"), v: p0.bareValue }]);
+        h += kv(t("uf_full"), e(r.value)) + kv(esc(t("uf_usufruct_line", { p: pc(p0.usufruct) })), e(p0.usufructValue)) + kv(esc(t("uf_bare_line", { p: pc(p0.bare) })), e(p0.bareValue));
+        if (p0.habitation !== null) h += kv(esc(t("uf_hab_line", { p: pc(p0.habitation) })), e(p0.habitationValue));
+      } else {
+        h += kv(t("uf_full"), e(r.value));
+        r.parts.forEach(function (p, i) {
+          h += "<h3>" + esc(t("uf_half", { k: i + 1, a: p.age })) + "</h3>";
+          h += kv(esc(t("uf_usufruct_line", { p: pc(p.usufruct) })), e(p.usufructValue)) + kv(esc(t("uf_bare_line", { p: pc(p.bare) })), e(p.bareValue));
+          if (p.habitation !== null) h += kv(esc(t("uf_hab_line", { p: pc(p.habitation) })), e(p.habitationValue));
+        });
+      }
+      if (mode === "life") {
+        var b = U.bracket(age), nc = U.nextChange(age);
+        notes.push(b[1] === null ? t("uf_note_scale_top", { lo: b[0], u: pc(p0.usufruct), n: pc(p0.bare) }) : t("uf_note_scale", { lo: b[0], hi: b[1], u: pc(p0.usufruct), n: pc(p0.bare) }));
+        if (nc) notes.push(t("uf_note_next", { a: nc.age, y: nc.years, n: pc(nc.bare), u: pc(nc.usufruct) }));
+        notes.push(t("uf_note_hab"));
+      } else {
+        var fx = p0.fixed;
+        notes.push(t("uf_note_fixed", { y: years, k: fx.periods, raw: pc(fx.raw) }));
+        if (fx.capped) notes.push(t("uf_note_capped", { a: age, cap: pc(fx.cap) }));
+        if (legal) notes.push(t("uf_note_legal"));
+        notes.push(t("uf_note_periods"));
+      }
+      if (tr) {
+        h += "<h3>" + esc(t("uf_h_tax_" + tr)) + "</h3>";
+        var label = t("su_rel_" + rel);
+        if (CP.lang !== "de" && label.length > 1 && label.charAt(1) === label.charAt(1).toLowerCase()) label = label.charAt(0).toLowerCase() + label.slice(1);
+        r.rows.forEach(function (x, i) {
+          if (r.rows.length > 1) h += kv("<b>" + esc(t("uf_from", { k: i + 1 })) + "</b>", e(x.received));
+          else h += kv(t("uf_received"), e(x.received));
+          if (x.base !== x.received) h += kv(t("uf_base"), e(x.base));
+          if (x.exempt) { h += kv(esc(t("uf_exempt")), e(0)); return; }
+          h += kv(esc(t("uf_allow", { rel: label })), "− " + e(x.allowance));
+          x.brackets.forEach(function (bk) { h += kv(esc(t("uf_bracket", { x: e(bk.base), r: pc(bk.rate) })), e(bk.duty)); });
+        });
+        h += kv("<b>" + esc(t("uf_duties")) + "</b>", e(r.per.duties), "total");
+        h += kv(esc(t("uf_full_duties")), e(r.per.fullDuties)) + kv(esc(t("uf_saving")), e(r.per.saving));
+        if (r.n > 1) h += kv(esc(t("uf_all_duties", { n: r.n })), e(r.all.duties));
+        if (right === "bare_ownership") notes.push(t("uf_note_1133"));
+        if (couple) notes.push(t("uf_note_couple"));
+        notes.push(t("uf_note_prior"));
+      }
+      notes.push(t("uf_note_general"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ wiring
   function bind(ids, fn) {
     ids.forEach(function (id) {
@@ -9204,6 +9341,12 @@
       bind(["su-kind", "su-rel", "su-amount", "su-disabled", "su-sibex", "su-cash", "su-prior", "su-priorcash"], Succession.render);
       Succession.render();
     }
+    if (page === "usufruit") {
+      var uf = CP.prefillUsufruit;
+      if (uf) { $("#uf-value").value = uf.value; $("#uf-age").value = uf.age; $("#uf-age2").value = uf.age; $("#uf-n").value = uf.n; }
+      bind(["uf-value", "uf-mode", "uf-years", "uf-legal", "uf-age", "uf-right", "uf-transfer", "uf-rel", "uf-n", "uf-disabled", "uf-couple", "uf-age2"], Usufruit.render);
+      Usufruit.render();
+    }
     if (page === "avdeces") {
       var ld = CP.prefillAvDeces;
       if (ld) { $("#ld-rel").value = ld.rel; $("#ld-before").value = ld.before; $("#ld-after").value = ld.after; }
@@ -9256,6 +9399,6 @@
     }
   }
 
-  window.CalcPronto = { AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
