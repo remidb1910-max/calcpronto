@@ -6662,6 +6662,133 @@
     }
   };
 
+  // ------------------------------------------------------------ French tax on an assurance-vie withdrawal (rachat partiel)
+  // Same rules as the lifesurrenderfr engine of the CalcPronto AI tools (withdrawals of 2026): exact integers, amounts in
+  // cents, rates in hundredths of a percent; premium share = premiums x withdrawal / value rounded half up to the cent and
+  // capped at the withdrawal, 7.5 % share = gain x room / premiums since 2017 (BigInt: the products exceed 2^53); the
+  // progressive scale option uses IncomeTax.compute through PvMob.tax.
+  var RachatAv = {
+    MAX: 10000000000, IR: 1280, RED: 750, PS: 1720, AB: [460000, 920000], LIM: 15000000,
+    pct: function (c, r) { return Math.floor((2 * c * r + 10000) / 20000); },               // c >= 0, half up
+    div: function (a, b, d) { var n = BigInt(a) * BigInt(b), q = BigInt(d); return Number((BigInt(2) * n + q) / (BigInt(2) * q)); },
+    share: function (a, v, p) { return Math.min(a, RachatAv.div(p, a, v)); },
+    gain: function (a, v, p) { return a - RachatAv.share(a, v, p); },
+    s75: function (g, since, before) {
+      var A = RachatAv;
+      if (since + before <= A.LIM) return g;
+      var room = Math.max(0, A.LIM - before);
+      return room ? A.div(g, room, since) : 0;
+    },
+    maxFree: function (v, p, allow) {
+      var A = RachatAv;
+      if (v <= p || A.gain(v, v, p) <= allow) return v;
+      var lo = 0, hi = v;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (A.gain(mid, v, p) <= allow) lo = mid; else hi = mid; }
+      return lo;
+    },
+    // o: {amount, value, premiums, before, eight, couple, used, uc, allPrem (cents or null), allBefore, income (euros or
+    // null), children}. Returns the integers of compute_cents of the Python engine.
+    compute: function (o) {
+      var A = RachatAv, share = A.share(o.amount, o.value, o.premiums), gain = o.amount - share;
+      var abat = o.eight ? A.AB[o.couple ? 1 : 0] : 0, left = o.eight ? Math.max(0, abat - o.used) : 0, au = Math.min(left, gain);
+      var g75, g128, a75, a128, credit = 0, ir, wf, ws, since = null, before = null;
+      if (o.before) {
+        g75 = gain; g128 = 0; a75 = au; a128 = 0;
+        var pfl = A.pct(gain, A.RED); credit = A.pct(au, A.RED); ir = pfl - credit; wf = pfl; ws = 0;
+      } else if (o.eight) {
+        since = o.allPrem === null ? o.premiums : o.allPrem - o.allBefore; before = o.allPrem === null ? 0 : o.allBefore;
+        g75 = A.s75(gain, since, before); g128 = gain - g75; a75 = Math.min(au, g75); a128 = au - a75;
+        ir = A.pct(g75 - a75, A.RED) + A.pct(g128 - a128, A.IR); wf = ws = A.pct(gain, A.RED);
+      } else {
+        g75 = 0; g128 = gain; a75 = 0; a128 = 0; ir = A.pct(gain, A.IR); wf = ws = ir;
+      }
+      var ps = o.uc ? A.pct(gain, A.PS) : 0;
+      var r = { amount: o.amount, value: o.value, premiums: o.premiums, share: share, gain: gain, premiumsLeft: o.premiums - share,
+                valueLeft: o.value - o.amount, abatement: abat, abatementLeft: left, abatementUsed: au, sinceTotal: since,
+                beforeTotal: before, g75: g75, g128: g128, base75: g75 - a75, base128: g128 - a128, credit: credit, flatIr: ir,
+                ps: ps, flatTotal: ir + ps, withheldFlat: wf, withheldScale: ws, barBase: gain - au, irWithout: null, irWith: null,
+                barIr: null, barTotal: null, marginal: null, marginalWith: null, best: gain === 0 ? "none" : "flat", saving: 0,
+                maxFree: o.eight ? A.maxFree(o.value, o.premiums, left) : null };
+      if (o.income !== null) {
+        var w0 = PvMob.tax(o.income * 100, o), w1 = PvMob.tax(o.income * 100 + r.barBase, o);
+        r.irWithout = w0.due; r.irWith = w1.due; r.barIr = w1.due - w0.due; r.barTotal = r.barIr + ps;
+        r.marginal = w0.marginal; r.marginalWith = w1.marginal;
+        if (gain > 0) { r.best = r.barIr < ir ? "scale" : "flat"; r.saving = Math.abs(ir - r.barIr); }
+      }
+      var sc = r.best === "scale";
+      r.due = sc ? r.barTotal : r.flatTotal; r.withheld = sc ? ws : wf;
+      r.balance = (sc ? r.barIr : ir) - r.withheld; r.received = o.amount - ps - r.withheld; r.after = o.amount - r.due;
+      return r;
+    },
+    render: function () {
+      var A = RachatAv, out = $("#result"), before = $("#av-period").value === "before", eight = before || $("#av-age").value === "8";
+      var show = function (id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; };
+      show("av-age-box", !before); show("av-thr-box", !before && eight); show("av-used-box", eight);
+      var fill = function () { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; };
+      var bad = function (key) { out.innerHTML = "<p class='hint'>" + esc(t(key)) + "</p>"; };
+      var opt = function (id, dflt) { var s = String($(id).value || "").trim(); return s === "" ? dflt : PvMob.cents(s); };
+      var amount = opt("#av-amount", NaN), value = opt("#av-value", NaN), prem = opt("#av-prem", NaN);
+      var used = eight ? opt("#av-used", 0) : 0, allP = (!before && eight) ? opt("#av-all", null) : null, allB = (!before && eight) ? opt("#av-allb", 0) : 0;
+      if (!isFinite(amount) || !isFinite(value) || !isFinite(prem) || !isFinite(used) || (allP !== null && !isFinite(allP)) || !isFinite(allB)) return fill();
+      if (amount <= 0 || value < 0 || prem < 0 || used < 0 || allB < 0 || (allP !== null && allP < 0)) return fill();
+      if (amount > A.MAX || value > A.MAX || prem > A.MAX || (allP !== null && allP > A.MAX) || allB > A.MAX) return bad("av_err_max");
+      if (value < amount) return bad("av_err_value");
+      var couple = $("#av-sit").value === "couple";
+      if (used > A.AB[couple ? 1 : 0]) return bad("av_err_used");
+      if (allB > 0 && allP === null) return bad("av_err_all");
+      if (allP !== null && allB > allP) return bad("av_err_allb");
+      var incS = String($("#av-income").value || "").trim(), income = null;
+      if (incS !== "") {
+        var ix = num(incS);
+        if (!isFinite(ix) || ix < 0) return fill();
+        if (ix > 100000000) return bad("av_err_max");
+        income = Math.floor((2 * Math.round(ix * 100) + 100) / 200);
+      }
+      var uc = $("#av-support").value === "uc", kids = IncomeTax.int("av-children");
+      var r = A.compute({ amount: amount, value: value, premiums: prem, before: before, eight: eight, couple: couple, used: used, uc: uc,
+                          allPrem: allP, allBefore: allB, income: income, children: kids });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("av_big")) + "</span><strong>" + e(r.due) + "</strong></div>";
+      if (r.best === "scale") h += "<p class='small'>" + esc(t("av_big_scale")) + "</p>";
+      h += kv(t("av_r_amount"), e(r.amount)) + kv(t("av_r_value"), e(r.value)) + kv(t("av_r_prem"), e(r.premiums));
+      h += kv(t("av_r_share"), "− " + e(r.share)) + kv(t("av_r_gain"), e(r.gain), "total");
+      if (r.gain === 0) h += "<p><b>" + esc(t("av_nogain")) + "</b></p>";
+      else {
+        h += "<h3>" + esc(t(before ? "av_h_pfl" : eight ? "av_h_flat8" : "av_h_flat")) + "</h3>";
+        if (eight) h += kv(t("av_r_abat"), e(r.abatementLeft)) + kv(t("av_r_abat_used"), "− " + e(r.abatementUsed));
+        if (before) h += kv(t("av_r_pfl"), e(r.withheldFlat)) + kv(t("av_r_credit"), "− " + e(r.credit));
+        else if (eight) { h += kv(t("av_r_b75"), e(r.base75)); if (r.g128 > 0) h += kv(t("av_r_b128"), e(r.base128)); }
+        h += kv(t("av_r_ir"), e(r.flatIr)) + kv(t("av_r_ps"), uc ? e(r.ps) : esc(t("av_ps_paid"))) + kv(t("av_r_sum"), e(r.flatTotal), "total");
+        if (r.barIr !== null) {
+          h += "<h3>" + esc(t("av_h_scale")) + "</h3>";
+          h += kv(t("av_r_barbase"), e(r.barBase)) + kv(t("av_r_ir0"), e(r.irWithout)) + kv(t("av_r_ir1"), e(r.irWith));
+          h += kv(t("av_r_ir_scale"), e(r.barIr)) + kv(t("av_r_ps"), uc ? e(r.ps) : esc(t("av_ps_paid"))) + kv(t("av_r_sum"), e(r.barTotal), "total");
+          var pc = CP.lang === "en" ? "%" : " %";
+          h += kv(t("av_r_tmi"), r.marginal + pc + " → " + r.marginalWith + pc);
+          h += "<p><b>" + esc(r.saving === 0 ? t("av_same") : t(r.best === "scale" ? "av_best_scale" : (before ? "av_best_pfl" : "av_best_flat"), { x: e(r.saving) })) + "</b></p>";
+        }
+        h += "<h3>" + esc(t("av_h_cash")) + "</h3>";
+        h += kv(t("av_r_withheld"), e(r.withheld)) + kv(t("av_r_received"), e(r.received));
+        h += kv(t(r.balance < 0 ? "av_r_refund" : "av_r_balance"), e(Math.abs(r.balance))) + kv(t("av_r_after"), e(r.after), "total");
+        h += chart([{ l: t("av_ch_net"), v: r.after }, { l: t("av_ch_ir"), v: r.best === "scale" ? r.barIr : r.flatIr }, { l: t("av_ch_ps"), v: r.ps }]);
+      }
+      if (r.maxFree !== null) h += kv(t("av_r_max"), e(r.maxFree));
+      h += kv(t("av_r_left"), e(r.premiumsLeft));
+      var notes = [];
+      if (r.gain > 0) {
+        notes.push(t(before ? "av_note_pfl" : eight ? "av_note_8" : "av_note_lt8"));
+        if (r.g128 > 0) notes.push(t("av_note_150"));
+        notes.push(t(r.barIr === null ? "av_note_income" : "av_note_scale"));
+        if (!uc) notes.push(t("av_note_euros"));
+      } else if (r.value < r.premiums) notes.push(t("av_note_loss"));
+      if (eight) notes.push(t("av_note_max"));
+      notes.push(t("av_note_exempt"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French real estate wealth tax (IFI) of 2026
   // Same rules as the ififr engine of the CalcPronto AI tools: whole euros, rates in hundredths of a percent, every line
   // rounded half up to the euro (notice 2042-IFI 2026); the household is taken as tax-resident in France (cap).
@@ -8342,6 +8469,12 @@
       bind(["cy-acq", "cy-n", "cy-p1", "cy-v1", "cy-f1", "cy-b2", "cy-p2", "cy-v2", "cy-f2", "cy-b3", "cy-p3", "cy-v3", "cy-f3", "cy-income", "cy-sit", "cy-children"], Crypto.render);
       Crypto.render();
     }
+    if (page === "rachatav") {
+      var avp = CP.prefillRachatAv;
+      if (avp) Object.keys(avp).forEach(function (k) { var el = document.getElementById("av-" + k); if (el) el.value = avp[k]; });
+      bind(["av-amount", "av-value", "av-prem", "av-period", "av-age", "av-sit", "av-used", "av-support", "av-all", "av-allb", "av-income", "av-children"], RachatAv.render);
+      RachatAv.render();
+    }
     if (page === "seuil") {
       var srp = CP.prefillSeuil;
       if (srp) Object.keys(srp).forEach(function (k) { var el = document.getElementById("sr-" + k); if (el) el.value = srp[k]; });
@@ -8563,6 +8696,6 @@
     }
   }
 
-  window.CalcPronto = { Crypto: Crypto, CasaIt: CasaIt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
