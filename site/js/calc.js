@@ -5552,6 +5552,126 @@
     }
   };
 
+  // ------------------------------------------------------------ French development tax (taxe d'aménagement)
+  // Same rules as the devtaxfr engine of the CalcPronto AI tools: flat values of the year of the authorisation (2024 to
+  // 2026, CGI art. 1635 quater H to K), 50 % allowance (halved value rounded down) on the first 100 m² of a main home
+  // and its annexes, existing surface counted (BOI-IF-TU-10-30-20 § 190), or on all of an industrial or craft building;
+  // constructions of 5 m² or less and basins of 10 m² or less not taxed; outdoor parking spaces. Bases rounded to the
+  // nearest euro, each part rounded down to the euro. Integers: 1/100 m², thousandths of a percent, euros.
+  var Tam = {
+    V: { 2024: [914, 1036, 258, 3000, 6000], 2025: [930, 1054, 262, 3052, 6105], 2026: [892, 1011, 251, 2928, 5857] },
+    ALLOW: 100, SMALL: 5, POOLFREE: 10, SINGLE: 1500, LARGE: 3000, CMIN: 1000, CNORM: 5000, CMAX: 20000, DMAX: 2500, RMAX: 1000,
+    MAXM2: 1000000, MAXPOOL: 10000, MAXSP: 100000,
+    values: function (year, idf) {
+      var v = Tam.V[year], value = idf ? v[1] : v[0];
+      return { value: value, half: Math.floor(value / 2), pool: v[2], parking: v[3], parkingMax: v[4] };
+    },
+    rbase: function (c) { return Math.floor((c + 50) / 100); },
+    part: function (base, m) { return Math.floor(base * m / 100000); },
+    split: function (s, use, existing) {
+      if (use === "business") return [s, 0];
+      if (use === "main_residence") { var room = Math.max(0, Tam.ALLOW * 100 - existing), a = Math.min(s, room); return [a, s - a]; }
+      return [0, s];
+    },
+    // o: {surface, existing, pool (1/100 m²), spaces, spaceValue (euros or null), use, rc, rd, rr (thousandths of %), idf, year}
+    compute: function (o) {
+      var T0 = Tam, v = T0.values(o.year, o.idf), sv = o.spaceValue === null || o.spaceValue === undefined ? v.parking : o.spaceValue;
+      var small = o.surface > 0 && o.surface <= T0.SMALL * 100, taxable = small ? 0 : o.surface;
+      var sp = T0.split(taxable, o.use, o.existing || 0);
+      var construction = T0.rbase(sp[0] * v.half + sp[1] * v.value);
+      var poolFree = o.pool > 0 && o.pool <= T0.POOLFREE * 100, pool = poolFree ? 0 : T0.rbase(o.pool * v.pool);
+      var parking = o.spaces * sv, base = construction + pool + parking;
+      var rr = o.idf ? o.rr : 0;
+      var commune = T0.part(base, o.rc), department = T0.part(base, o.rd), region = T0.part(base, rr), total = commune + department + region;
+      var titles = total <= T0.SINGLE ? (total ? [total * 100] : []) : [total * 50, total * 50];
+      var noAllow = null;
+      if (sp[0]) { var b2 = T0.rbase(taxable * v.value) + pool + parking; noAllow = T0.part(b2, o.rc) + T0.part(b2, o.rd) + T0.part(b2, rr); }
+      return { values: v, spaceValue: sv, small: small, taxable: taxable, allowed: sp[0], full: sp[1], poolFree: poolFree,
+               construction: construction, pool: pool, parking: parking, base: base, commune: commune, department: department,
+               region: region, total: total, perPoint: base, titles: titles, large: o.surface >= T0.LARGE * 100,
+               noAllow: noAllow, saving: noAllow === null ? 0 : noAllow - total };
+    },
+    // a string to an integer number of 1/unit (scale 100 for m², 1000 for rates), or NaN; "" -> 0 when empty is allowed
+    scaled: function (s, scale) {
+      s = String(s || "").trim().replace(/\s*(m²|m2|%|€)$/i, "");
+      if (s === "") return 0;
+      var n = num(s);
+      if (!isFinite(n)) return NaN;
+      var c = Math.round(n * scale);
+      return Math.abs(c - n * scale) > 1e-6 ? NaN : c;
+    },
+    render: function () {
+      var T0 = Tam, out = $("#result");
+      var hint = function (k, vars) { out.innerHTML = "<p class='hint'>" + esc(t(k, vars)) + "</p>"; };
+      var year = +$("#ta-year").value, idf = $("#ta-region").value === "idf", use = $("#ta-use").value;
+      var s = T0.scaled($("#ta-surface").value, 100), ex = T0.scaled($("#ta-existing").value, 100), pc = T0.scaled($("#ta-pool").value, 100);
+      var nsp = T0.scaled($("#ta-spaces").value, 1), pvRaw = String($("#ta-pvalue").value || "").trim();
+      var rcRaw = String($("#ta-rc").value || "").trim(), rdRaw = String($("#ta-rd").value || "").trim();
+      if (rcRaw === "" || rdRaw === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(s) || s < 0 || s > T0.MAXM2 * 100) { hint("ta_err_surface"); return; }
+      if (!isFinite(ex) || ex < 0 || ex > T0.MAXM2 * 100) { hint("ta_err_existing"); return; }
+      if (!isFinite(pc) || pc < 0 || pc > T0.MAXPOOL * 100) { hint("ta_err_pool"); return; }
+      if (!isFinite(nsp) || nsp < 0 || nsp > T0.MAXSP) { hint("ta_err_spaces"); return; }
+      var v = T0.values(year, idf), e = function (n) { return money(n, "EUR"); }, e0 = function (n) {
+        return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
+      };
+      var sv = null;
+      if (pvRaw !== "" && pvRaw !== "0") {
+        sv = T0.scaled(pvRaw, 1);
+        if (!isFinite(sv) || sv < v.parking || sv > v.parkingMax) { hint("ta_err_pvalue", { a: e0(v.parking), b: e0(v.parkingMax) }); return; }
+      }
+      var rc = T0.scaled(rcRaw, 1000), rd = T0.scaled(rdRaw, 1000), rr = idf ? T0.scaled($("#ta-rr").value, 1000) : 0;
+      if (!isFinite(rc) || rc < 0 || rc > T0.CMAX || (rc > 0 && rc < T0.CMIN)) { hint("ta_err_rc"); return; }
+      if (!isFinite(rd) || rd < 0 || rd > T0.DMAX) { hint("ta_err_rd"); return; }
+      if (!isFinite(rr) || rr < 0 || rr > T0.RMAX) { hint("ta_err_rr"); return; }
+      if (s === 0 && pc === 0 && nsp === 0) { hint("ta_err_empty"); return; }
+      var r = T0.compute({ surface: s, existing: ex, pool: pc, spaces: nsp, spaceValue: sv, use: use, rc: rc, rd: rd, rr: rr, idf: idf, year: year });
+      var sp = CP.lang === "en" ? "" : " ", pct = function (m) { return fmt(m / 1000, m % 1000 === 0 ? 0 : (m % 100 === 0 ? 1 : (m % 10 === 0 ? 2 : 3))) + sp + "%"; };
+      var m2 = function (c) { return t("ta_m2", { q: fmt(c / 100, c % 100 ? 2 : 0) }); };
+      var kv = function (key, val, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + val + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("ta_big")) + "</span><strong>" + e(r.total) + "</strong></div>";
+      if (r.titles.length === 1) h += "<p class='small'>" + esc(t("ta_one")) + "</p>";
+      else if (r.titles.length === 2) h += "<p class='small'>" + esc(t("ta_two", { a: e(r.titles[0] / 100) })) + "</p>";
+      h += kv(t("ta_r_commune", { r: pct(rc) }), e(r.commune)) + kv(t("ta_r_department", { r: pct(rd) }), e(r.department));
+      if (idf) h += kv(t("ta_r_region", { r: pct(rr) }), e(r.region));
+      h += kv(t("ta_r_total"), e(r.total), "total") + kv(t("ta_r_base"), e(r.base)) + kv(t("ta_r_point"), e(r.perPoint / 100));
+      if (r.noAllow !== null) h += kv(t("ta_r_without"), e(r.noAllow));
+      h += chart([{ l: t("ta_ch_commune"), v: r.commune }, { l: t("ta_ch_department"), v: r.department }, { l: t("ta_ch_region"), v: r.region }]);
+      h += "<p class='small'><b>" + esc(t("ta_h_bases")) + "</b></p><div class='table-wrap'><table class='data' id='ta-bases'><thead><tr><th>" + esc(t("ta_col_item")) +
+           "</th><th>" + esc(t("ta_col_qty")) + "</th><th>" + esc(t("ta_col_value")) + "</th><th>" + esc(t("ta_col_base")) + "</th></tr></thead><tbody>";
+      var row = function (k, q, val, b) { h += "<tr><th>" + esc(t(k)) + "</th><td>" + q + "</td><td>" + e0(val) + "</td><td>" + e(b) + "</td></tr>"; };
+      if (r.allowed) row("ta_b_allow", m2(r.allowed), v.half, r.allowed * v.half / 100);
+      if (r.full) row("ta_b_full", m2(r.full), v.value, r.full * v.value / 100);
+      if (r.pool) row("ta_b_pool", m2(pc), v.pool, pc * v.pool / 100);
+      if (r.parking) row("ta_b_parking", esc(t("ta_sp", { q: nsp })), r.spaceValue, r.parking);
+      h += "<tr><th><b>" + esc(t("ta_b_total")) + "</b></th><td></td><td></td><td><b>" + e(r.base) + "</b></td></tr></tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("ta_h_rates")) + "</b></p><div class='table-wrap'><table class='data' id='ta-rates'><thead><tr><th>" + esc(t("ta_col_rate")) +
+           "</th><th>" + esc(t("ta_col_tax")) + "</th></tr></thead><tbody>";
+      [1000, 2000, 3000, 4000, 5000].forEach(function (m) {
+        var x = T0.compute({ surface: s, existing: ex, pool: pc, spaces: nsp, spaceValue: sv, use: use, rc: m, rd: rd, rr: rr, idf: idf, year: year });
+        var b = function (z) { return m === rc ? "<b>" + z + "</b>" : z; };
+        h += "<tr><th>" + b(pct(m)) + "</th><td>" + b(e(x.total)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.small) notes.push(t("ta_note_small", { s: m2(s) }));
+      if (use === "main_residence" && r.taxable) {
+        notes.push(r.allowed ? t("ta_note_allow", { a: m2(r.allowed), h: e0(v.half), v: e0(v.value), n: e(r.noAllow) }) : t("ta_note_no_allow", { e: m2(ex) }));
+        notes.push(t("ta_note_rp"));
+      } else if (use === "business" && r.taxable) notes.push(t("ta_note_business"));
+      if (r.poolFree) notes.push(t("ta_note_pool_free"));
+      else if (pc) notes.push(t("ta_note_pool", { s: m2(pc), v: e0(v.pool) }));
+      if (nsp) notes.push(t(sv === null ? "ta_note_parking" : "ta_note_parking_voted", { n: nsp, v: e0(r.spaceValue) }));
+      if (rc > T0.CNORM) notes.push(t("ta_note_rate_high"));
+      if (rc === 0) notes.push(t("ta_note_rate_zero"));
+      if (r.large) notes.push(t("ta_note_large"));
+      notes.push(t("ta_note_declare"));
+      notes.push(t("ta_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK Stamp Duty Land Tax (England and Northern Ireland)
   // Same rules as the sdltuk engine of the CalcPronto AI tools: thresholds and rates in force from 1 April 2025
   // (FA 2003 s. 55 Tables A and B), first-time buyers' relief to £500,000 (Sch. 6ZA), higher rates for additional
@@ -8696,6 +8816,12 @@
       bind(["ip-price", "ip-region", "ip-ref", "ip-case"], Itp.render);
       Itp.render();
     }
+    if (page === "tam") {
+      var tap = CP.prefillTa;
+      if (tap) Object.keys(tap).forEach(function (k) { var el = document.getElementById("ta-" + k); if (el) el.value = tap[k]; });
+      bind(["ta-year", "ta-region", "ta-use", "ta-surface", "ta-existing", "ta-pool", "ta-spaces", "ta-pvalue", "ta-rc", "ta-rd", "ta-rr"], Tam.render);
+      Tam.render();
+    }
     if (page === "sdlt") {
       var sdp = CP.prefillSd;
       if (sdp) Object.keys(sdp).forEach(function (k) { var el = document.getElementById("sd-" + k); if (el) el.value = sdp[k]; });
@@ -8841,6 +8967,6 @@
     }
   }
 
-  window.CalcPronto = { RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
