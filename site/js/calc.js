@@ -6599,6 +6599,205 @@
     }
   };
 
+  // ------------------------------------------------------------ French debt consolidation (rachat de crédits)
+  // Same rules as the rachatfr engine of the CalcPronto AI tools (code de la consommation art. L314-10 to L314-13,
+  // R314-18, annex to R314-20, L312-34, D312-15, R313-25; arrêté du 24 août 2006; usury thresholds 2026-Q4): money in
+  // integer cents, schedule by Prepay.pay / Prepay.amort, APR by the same bisection as the engine (IEEE doubles).
+  var Rachat = {
+    MD: 1200000, SIX: 200000, THR: 1000000, SHARE: 60, MAX: 500000000, MAX_PAY: 10000000, MAX_FEES: 50000000, STEPS: 100,
+    UC: [[300000, 2360, "rc_cat_c1"], [600000, 1576, "rc_cat_c2"], [null, 856, "rc_cat_c3"]],
+    UR: [[120, 409, "rc_cat_r1"], [240, 468, "rc_cat_r2"], [null, 540, "rc_cat_r3"]],
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    // legal maximum indemnity of a loan repaid in full (cents)
+    ira: function (kind, crd, n, interest, rm) {
+      var R = Rachat;
+      if (kind === "mortgage") {
+        var six = R.rdiv(crd * rm, R.SIX), three = R.rdiv(crd * 3, 100);
+        return { legal: Math.min(six, three), six: six, three: three, basis: six <= three ? "six" : "three" };
+      }
+      if (kind === "revolving") return { legal: 0, basis: "revolving" };
+      if (crd <= R.THR) return { legal: 0, basis: "under", pm: null, pct: 0, cap: interest };
+      var pm = n > 12 ? 10 : 5, pct = R.rdiv(crd * pm, 1000);
+      return { legal: Math.min(pct, interest), basis: pct <= interest ? "pct" : "cap", pm: pm, pct: pct, cap: interest };
+    },
+    usury: function (cat, amount, n) {
+      var list = cat === "real_estate" ? Rachat.UR : Rachat.UC, x = cat === "real_estate" ? n : amount;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i][0];
+        if (b === null || (cat === "real_estate" ? x < b : x <= b)) return { thr: list[i][1], label: list[i][2] };
+      }
+    },
+    pv: function (r, flows) {
+      var v = 1.0 / (1.0 + r), acc = 0.0;
+      for (var k = flows.length - 1; k >= 0; k--) acc = (acc + flows[k]) * v;
+      return acc;
+    },
+    apr: function (net, flows) {
+      var s = 0;
+      for (var k = 0; k < flows.length; k++) s += flows[k];
+      if (s <= net) return 0.0;
+      var lo = 0.0, hi = 1.0;
+      for (var it = 0; it < Rachat.STEPS; it++) {
+        var mid = (lo + hi) / 2;
+        if (Rachat.pv(mid, flows) > net) lo = mid; else hi = mid;
+      }
+      var r = (lo + hi) / 2, a = 1.0;
+      for (var m = 0; m < 12; m++) a *= 1.0 + r;
+      return a - 1.0;
+    },
+    flows: function (cap, rm, n, ins, inApr) {
+      var pay = Prepay.pay(cap, rm, n), am = Prepay.amort(cap, rm, pay, n), x = inApr ? ins : 0, f = [];
+      for (var k = 1; k < am.count; k++) f.push(pay + x);
+      f.push(am.last + x);
+      return { pay: pay, interest: am.interest, last: am.last, count: am.count, flows: f };
+    },
+    maxRate: function (amount, n, insm, inApr, aprFees, thr) {
+      var R = Rachat, ins = R.rdiv(amount * insm, R.MD), net = amount - aprFees;
+      var ok = function (r100) { return R.apr(net, R.flows(amount, r100 * 10, n, ins, inApr).flows) * 10000 <= thr; };
+      if (!ok(0)) return null;
+      var lo = 0, hi = 2000;
+      if (ok(hi)) return hi;
+      while (hi - lo > 1) { var mid = Math.floor((lo + hi) / 2); if (ok(mid)) lo = mid; else hi = mid; }
+      return lo;
+    },
+    // amount of the new loan (cents) and the loans with their interest left and indemnity
+    amountOf: function (o) {
+      var R = Rachat, items = o.loans.map(function (l) {
+        var total = l.pay * l.n, interest = total - l.crd, lg = null, due = 0;
+        if (l.rule === "legal_max") { lg = R.ira(l.kind, l.crd, l.n, interest, l.rm); due = lg.legal; }
+        return { kind: l.kind, crd: l.crd, pay: l.pay, n: l.n, ins: l.ins, total: total, interest: interest, legal: lg, ira: due };
+      });
+      var crd = 0, ira = 0;
+      items.forEach(function (x) { crd += x.crd; ira += x.ira; });
+      var fees = o.fapp + o.fbrk + o.fgar + o.frel, costs = ira + fees;
+      return { items: items, crd: crd, ira: ira, fees: fees, costs: costs, amount: crd + o.debts + o.cash + (o.fin ? costs : 0) };
+    },
+    // o: {loans: [{kind, crd, pay, n, ins (cents), rm (thousandths of a % or null), rule}], rm, n, insm, inApr, debts,
+    // cash, fapp, fbrk, fgar, frel (cents), fin, hyp (booleans), income (cents or null)}
+    compute: function (o) {
+      var R = Rachat, A = R.amountOf(o), items = A.items;
+      var sum = function (f) { var s = 0; items.forEach(function (x) { s += f(x); }); return s; };
+      var crd = A.crd, ira = A.ira, fees = A.fees, amount = A.amount, upfront = o.fin ? 0 : A.costs, aprFees = o.fapp + o.fbrk + o.fgar;
+      var mort = items.filter(function (x) { return x.kind === "mortgage"; });
+      var re = 0;
+      mort.forEach(function (x) { re += x.crd; });
+      if (o.fin && mort.length) { mort.forEach(function (x) { re += x.ira; }); re += o.frel; }
+      var above = 100 * re > R.SHARE * amount, exactly = 100 * re === R.SHARE * amount && mort.length > 0;
+      var onlyMort = mort.length === items.length && o.debts === 0 && o.cash === 0, regime;
+      if (!mort.length) regime = o.hyp ? "real_estate" : "consumer";
+      else if (onlyMort || above || o.hyp) regime = "real_estate";
+      else regime = "consumer";
+      var cat = above ? "real_estate" : "consumer", u = R.usury(cat, amount, o.n);
+      var ins = R.rdiv(amount * o.insm, R.MD), s = R.flows(amount, o.rm, o.n, ins, o.inApr), a = R.apr(amount - aprFees, s.flows);
+      var newDue = amount + s.interest, newIns = ins * s.count, newMonthly = s.pay + ins, newPaid = newDue + newIns + upfront;
+      var curPay = sum(function (x) { return x.pay; }), curIns = sum(function (x) { return x.ins; }), curMonthly = curPay + curIns;
+      var curDue = o.debts + crd + sum(function (x) { return x.interest; }), curInsTotal = sum(function (x) { return x.ins * x.n; });
+      var curPaid = curDue + curInsTotal, longest = Math.max.apply(null, items.map(function (x) { return x.n; }));
+      return {
+        items: items, amount: amount, crd: crd, ira: ira, fees: fees, upfront: upfront, re: re,
+        share: R.rdiv(re * 10000, amount), regime: regime, exactly: exactly, cat: cat, thr: u.thr, catLabel: u.label,
+        pay: s.pay, last: s.last, ins: ins, newMonthly: newMonthly, interest: s.interest, newIns: newIns, newDue: newDue,
+        apr: Math.floor(a * 10000 + 0.5), usurious: a * 10000 > u.thr,
+        maxRate: R.maxRate(amount, o.n, o.insm, o.inApr, aprFees, u.thr),
+        curPay: curPay, curIns: curIns, curMonthly: curMonthly, curDue: curDue, curInsTotal: curInsTotal, longest: longest,
+        save: curMonthly - newMonthly, curPaid: curPaid, newPaid: newPaid, extra: newPaid - curPaid - o.cash, termChange: o.n - longest,
+        ratioCur: o.income === null ? null : R.rdiv(curMonthly * 10000, o.income),
+        ratioNew: o.income === null ? null : R.rdiv(newMonthly * 10000, o.income)
+      };
+    },
+    read: function () {
+      var R = Rachat, cents = function (x) { return Math.round(x * 100); };
+      var opt = function (id) { var s = $("#" + id).value.trim(); if (s === "") return 0; var x = num(s); return isFinite(x) ? x : NaN; };
+      var count = +$("#rc-count").value, loans = [];
+      for (var i = 1; i <= 4; i++) {
+        var kind = $("#rc-k" + i).value;
+        $("#rc-l" + i + "-box").hidden = i > count;
+        $("#rc-r" + i + "-box").hidden = kind !== "mortgage";
+      }
+      for (var j = 1; j <= count; j++) {
+        var k = $("#rc-k" + j).value, c = num($("#rc-c" + j).value), p = num($("#rc-p" + j).value), m = num($("#rc-m" + j).value);
+        var ins = opt("rc-i" + j), rule = $("#rc-x" + j).value, rs = $("#rc-r" + j).value.trim(), rm = null;
+        if (!(c > 0) || !(p > 0) || !(m >= 1 && m <= 480 && m === Math.floor(m)) || !(ins >= 0)) return { hint: "rc_err_loan" };
+        if (cents(c) > R.MAX || cents(p) > R.MAX_PAY || cents(ins) > R.MAX_PAY) return { hint: "rc_max" };
+        if (cents(p) * m < cents(c)) return { hint: "rc_err_loan" };
+        if (k === "mortgage" && rule === "legal_max") {
+          var r = num(rs);
+          if (!(r >= 0 && r <= 30) || Math.abs(Math.round(r * 1000) - r * 1000) > 1e-6) return { hint: "rc_err_rate" };
+          rm = Math.round(r * 1000);
+        }
+        loans.push({ kind: k, crd: cents(c), pay: cents(p), n: m, ins: cents(ins), rm: rm, rule: rule });
+      }
+      var rate = num($("#rc-rate").value), years = num($("#rc-years").value), insp = opt("rc-ins");
+      if (!(rate >= 0 && rate <= 20) || !(years > 0) || !(insp >= 0 && insp <= 3)) return { hint: "rc_err_new" };
+      var n = Math.round(years * 12);
+      if (Math.abs(n - years * 12) > 1e-9 || n < 6 || n > 480) return { hint: "rc_err_new" };
+      var vals = {};
+      var ids = ["debts", "cash", "fapp", "fbrk", "fgar", "frel"];
+      for (var q = 0; q < ids.length; q++) {
+        var v = opt("rc-" + ids[q]);
+        if (!(v >= 0)) return { hint: "fill_fields" };
+        vals[ids[q]] = cents(v);
+      }
+      if (vals.debts > R.MAX || vals.cash > R.MAX) return { hint: "rc_max" };
+      if (vals.fapp > R.MAX_FEES || vals.fbrk > R.MAX_FEES || vals.fgar > R.MAX_FEES || vals.frel > R.MAX_FEES) return { hint: "rc_max" };
+      var inc = $("#rc-income").value.trim(), income = null;
+      if (inc !== "") { var iv = num(inc); if (!(iv > 0)) return { hint: "fill_fields" }; income = cents(iv); if (income > R.MAX_PAY) return { hint: "rc_max" }; }
+      var o = { loans: loans, rm: Math.round(rate * 1000), n: n, insm: Math.round(insp * 1000), inApr: true, debts: vals.debts, cash: vals.cash,
+                fapp: vals.fapp, fbrk: vals.fbrk, fgar: vals.fgar, frel: vals.frel, fin: $("#rc-fin").value === "yes",
+                hyp: $("#rc-hyp").value === "yes", income: income };
+      var am = R.amountOf(o);
+      if (am.amount > R.MAX) return { hint: "rc_max" };
+      if (o.fapp + o.fbrk + o.fgar >= am.amount) return { hint: "rc_err_fees" };
+      return { o: o };
+    },
+    render: function () {
+      var R = Rachat, out = $("#result"), rd = R.read();
+      if (rd.hint) { out.innerHTML = "<p class='hint'>" + esc(t(rd.hint)) + "</p>"; return; }
+      var o = rd.o, r = R.compute(o), e = function (c) { return money(c / 100, "EUR"); };
+      var pc = function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("rc_big")) + "</span><strong>" + e(r.newMonthly) + "</strong></div>";
+      h += "<p class='" + (r.save >= 0 ? "small" : "warn") + "' id='rc-verdict'><b>" + esc(t(r.save >= 0 ? "rc_less" : "rc_plus", { x: e(Math.abs(r.save)) })) + "</b></p>";
+      h += kv(t("rc_cur_month"), e(r.curMonthly));
+      h += kv(t("rc_new_pay"), e(r.pay));
+      if (r.ins) h += kv(t("rc_new_ins"), e(r.ins));
+      h += kv(t("rc_amount"), e(r.amount), "total");
+      if (r.ira) h += kv(t("rc_ira_kv"), e(r.ira));
+      if (r.fees) h += kv(t("rc_fees_kv"), e(r.fees));
+      if (r.upfront) h += kv(t("rc_upfront"), e(r.upfront));
+      h += kv(t("rc_term"), esc(r.termChange > 0 ? t("rc_longer", { n: o.n, d: r.termChange }) : r.termChange < 0 ? t("rc_shorter", { n: o.n, d: -r.termChange }) : t("rc_months_v", { n: o.n })));
+      h += kv(t(r.extra >= 0 ? "rc_cost" : "rc_gain"), e(Math.abs(r.extra)), "total");
+      h += kv(t("rc_apr"), pc(r.apr));
+      h += kv(t("rc_usury", { c: t(r.catLabel) }), pc(r.thr));
+      h += "<p class='" + (r.usurious ? "warn" : "small") + "' id='rc-usury'><b>" + esc(t(r.usurious ? "rc_usury_ko" : "rc_usury_ok")) + "</b></p>";
+      h += kv(t("rc_maxrate"), r.maxRate === null ? esc(t("rc_maxrate_none")) : pc(r.maxRate));
+      h += kv(t("rc_regime"), esc(t("rc_share", { r: t("rc_regime_" + r.regime), p: pc(r.share) })));
+      if (r.ratioCur !== null) h += kv(t("rc_ratio"), esc(t("rc_ratio_v", { a: pc(r.ratioCur), b: pc(r.ratioNew) })));
+      h += chart([{ l: t("ch_capital"), v: r.amount }, { l: t("rc_ch_int"), v: r.interest }, { l: t("rc_ch_ins"), v: r.newIns }]);
+      h += "<p class='small'><b>" + esc(t("rc_table")) + "</b></p><div class='table-wrap'><table class='data' id='rc-loans'><thead><tr><th>" + esc(t("rc_col_loan")) +
+           "</th><th>" + esc(t("rc_col_crd")) + "</th><th>" + esc(t("rc_col_int")) + "</th><th>" + esc(t("rc_col_ira")) + "</th></tr></thead><tbody>";
+      r.items.forEach(function (x, i) {
+        h += "<tr><th>" + esc(t("rc_loan", { n: i + 1 })) + "<br><span class='small'>" + esc(t("rc_kind_" + x.kind)) + "</span></th><td>" + e(x.crd) + "</td><td>" + e(x.interest) + "</td><td>" + e(x.ira) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("rc_tbl2")) + "</b></p><div class='table-wrap'><table class='data' id='rc-official'><tbody>";
+      h += "<tr><th>" + esc(t("rc_row_cur")) + "</th><td>" + e(r.curDue) + "</td></tr><tr><th>" + esc(t("rc_row_new")) + "</th><td>" + e(r.newDue) + "</td></tr>";
+      if (r.upfront) h += "<tr><th>" + esc(t("rc_row_add")) + "</th><td>" + e(r.upfront) + "</td></tr>";
+      h += "</tbody></table></div>";
+      var notes = [t("rc_note_cost", { n: e(r.newPaid), c: e(r.curPaid), u: r.upfront ? t("rc_note_cost_u") : "", t: o.cash ? t("rc_note_cost_t", { x: e(o.cash) }) : "", d: (r.extra < 0 ? "−" : "") + e(Math.abs(r.extra)) })];
+      notes.push(t(r.regime === "consumer" ? "rc_note_consumer" : "rc_note_real_estate"));
+      if (r.exactly) notes.push(t("rc_note_exact60"));
+      if (r.regime === "real_estate" && r.cat === "consumer") notes.push(t("rc_note_literal"));
+      if (r.items.some(function (x) { return x.kind === "revolving"; })) notes.push(t("rc_note_revolving"));
+      if (r.items.some(function (x) { return x.kind === "consumer"; })) notes.push(t("rc_note_ira"));
+      if (r.termChange > 0) notes.push(t("rc_note_longer", { d: r.termChange }));
+      notes.push(t("rc_note_usury_q"));
+      notes.push(t("rc_note_hcsf"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French notice period (préavis, délai de prévenance)
   // Same rules as the preavisfr engine of the CalcPronto AI tools (code du travail art. L1234-1 to L1234-5, L1237-1,
   // L1237-6, L1237-10, L5213-9, L1221-25, L1221-26): legal notice by seniority, longer agreement, disabled worker
@@ -9502,6 +9701,14 @@
       bind(["li-amount", "li-rate", "li-years", "li-elapsed", "li-persons", "li-q1", "li-c1", "li-n1", "li-a1", "li-q2", "li-c2", "li-n2", "li-a2", "li-cb", "li-nb", "li-cp", "li-np", "li-fees"], LoanIns.render);
       LoanIns.render();
     }
+    if (page === "rachat") {
+      var rcp = CP.prefillRachat;
+      if (rcp) Object.keys(rcp).forEach(function (k) { var el = document.getElementById("rc-" + k); if (el) el.value = rcp[k]; });
+      var rcIds = ["rc-count", "rc-rate", "rc-years", "rc-ins", "rc-debts", "rc-cash", "rc-fapp", "rc-fbrk", "rc-fgar", "rc-frel", "rc-fin", "rc-hyp", "rc-income"];
+      [1, 2, 3, 4].forEach(function (i) { ["k", "c", "p", "m", "i", "r", "x"].forEach(function (f) { rcIds.push("rc-" + f + i); }); });
+      bind(rcIds, Rachat.render);
+      Rachat.render();
+    }
     if (page === "preavis") {
       var prp = CP.prefillPreavis;
       if (prp) Object.keys(prp).forEach(function (k) { var el = document.getElementById("pr-" + k); if (el) el.value = prp[k]; });
@@ -9635,6 +9842,6 @@
     }
   }
 
-  window.CalcPronto = { SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Rachat: Rachat, SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
