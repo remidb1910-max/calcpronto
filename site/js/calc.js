@@ -5482,6 +5482,112 @@
     }
   };
 
+  // ------------------------------------------------------------ Spanish new home: VAT (IGIC) and AJD stamp duty
+  // Same rules as the ivaajdes engine of the CalcPronto AI tools (rules in force on 6 December 2026): VAT 10 % on the
+  // price (Canarias: IGIC 7 %, 5 % for a habitual residence up to 200 000 € when the buyer owns no other home); AJD on
+  // the higher of the price and the valor de referencia: flat rates (Andalucía 1,2 %, Asturias 1,2 %, Canarias 1 %,
+  // La Rioja 1 %, Comunitat Valenciana 1,4 %, Navarra 0,5 %, others 1,5 %), Illes Balears 2 % from 1 000 000 €, Madrid
+  // 0,4 / 0,5 / 0,75 % by value with the cap of art. 37, Basque territories exempt. Habitual residence: AJD 1 % in
+  // Andalucía up to 150 000 €, 1 % in Cantabria, 0,1 % in the Comunitat Valenciana, 10 % bonus in Madrid up to
+  // 250 000 €. Cents in, cents out; P cents at r basis points is P x r ten-thousandths of a cent, half a cent up.
+  var NewHome = {
+    TERR: ["AN", "AR", "AS", "IB", "CN", "CB", "CM", "CL", "CT", "VC", "EX", "GA", "RI", "MD", "MC", "NC", "VI", "BI", "SS"],
+    BASQUE: { VI: 1, BI: 1, SS: 1 },
+    FLAT: { AN: 120, AR: 150, AS: 120, IB: 150, CN: 100, CB: 150, CM: 150, CL: 150, CT: 150, VC: 140, EX: 150, GA: 150, RI: 100, MC: 150, NC: 50 },
+    VAT: 1000, IGIC: 700, IGIC_HAB: 500, IGIC_HAB_MAX: 200000, IB_HIGH: 200, IB_FROM: 1000000,
+    MD: [[120000, 40], [180000, 50], [0, 75]],
+    HAB: { AN: [100, 150000], CB: [100, 0], VC: [10, 0] }, BONUS: { MD: [10, 250000] }, MAXP: 100000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    at: function (c, bp) { return NewHome.rdiv(c * bp, 10000); },
+    mdBand: function (base) { var B = NewHome.MD; return base <= B[0][0] * 100 ? 0 : (base <= B[1][0] * 100 ? 1 : 2); },
+    // Madrid AJD in ten-thousandths of a cent: the rate of the band on the whole base, capped (art. 37) at the tax of
+    // the threshold below plus the excess of the base over it
+    mdExact: function (base) {
+      var N = NewHome, i = N.mdBand(base), plain = base * N.MD[i][1];
+      if (i === 0) return plain;
+      var th = N.MD[i - 1][0] * 100;
+      return Math.min(plain, N.mdExact(th) + (base - th) * 10000);
+    },
+    // o: {price (cents, VAT excluded), region (code), ref (cents, 0 if unknown), hab (bool), noh (bool)}
+    compute: function (o) {
+      var N = NewHome, code = o.region, ref = o.ref || 0, hab = !!o.hab, noh = !!o.noh;
+      var cn = code === "CN", vatRate = cn ? ((hab && noh && o.price <= N.IGIC_HAB_MAX * 100) ? N.IGIC_HAB : N.IGIC) : N.VAT;
+      var vat = N.at(o.price, vatRate), base = Math.max(o.price, ref);
+      var rate, gross, relief = 0, bonus = 0, habApplied = false, scheme;
+      if (N.BASQUE[code]) { scheme = "exempt"; rate = 0; gross = 0; }
+      else if (code === "MD") { scheme = "madrid"; rate = N.MD[N.mdBand(base)][1]; gross = N.rdiv(N.mdExact(base), 10000); relief = N.at(base, rate) - gross; }
+      else {
+        scheme = code === "IB" ? "flat_high" : "flat";
+        rate = N.FLAT[code];
+        if (code === "IB" && base >= N.IB_FROM * 100) rate = N.IB_HIGH;
+        if (hab && N.HAB[code] && (!N.HAB[code][1] || base <= N.HAB[code][1] * 100)) { rate = N.HAB[code][0]; habApplied = true; }
+        gross = N.at(base, rate);
+      }
+      if (hab && N.BONUS[code] && base <= N.BONUS[code][1] * 100) { bonus = N.rdiv(gross * N.BONUS[code][0], 100); habApplied = true; }
+      var ajd = gross - bonus, total = vat + ajd;
+      return { scheme: scheme, vatKind: cn ? "IGIC" : "IVA", vatRate: vatRate, vat: vat, base: base, baseFrom: ref > o.price ? "reference" : "price",
+               ajdRate: rate, ajdRelief: relief, ajdGross: gross, ajdBonus: bonus, ajd: ajd,
+               habApplied: habApplied || (cn && vatRate === N.IGIC_HAB), total: total, grand: o.price + total,
+               effective: o.price ? N.rdiv(total * 10000, o.price) : 0 };
+    },
+    compare: function (o) {
+      return NewHome.TERR.map(function (c) { var r = NewHome.compute({ price: o.price, region: c, ref: o.ref, hab: o.hab, noh: o.noh }); return { territory: c, vat: r.vat, ajd: r.ajd, total: r.total }; });
+    },
+    render: function () {
+      var N = NewHome, out = $("#result"), code = $("#nv-region").value, cn = code === "CN", bq = !!N.BASQUE[code];
+      var box = $("#nv-noh-box");
+      if (box) box.hidden = !cn;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = Itp.parse($("#nv-price").value), rf = Itp.parse($("#nv-ref").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100 || pr.c > N.MAXP * 100) { hint("nv_err_price"); return; }
+      var ref = 0;
+      if (rf.s !== "") {
+        if (!isFinite(rf.c) || (rf.c !== 0 && (rf.c < 100 || rf.c > N.MAXP * 100))) { hint("nv_err_ref"); return; }
+        ref = rf.c;
+      }
+      var hab = $("#nv-hab").checked, noh = cn && $("#nv-noh").checked;
+      var o = { price: pr.c, region: code, ref: ref, hab: hab, noh: noh }, r = N.compute(o);
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (bp) { return fmt(bp / 100, 2) + sp + "%"; };
+      var rt = function (bp) { return fmt(bp / 100, bp % 100 ? (bp % 10 ? 2 : 1) : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t(cn ? "nv_big_cn" : "nv_big")) + "</span><strong>" + e(r.total) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("nv_share", { p: pct(r.effective) })) + "</p>";
+      h += kv(t(cn ? "nv_r_igic" : "nv_r_vat", { r: rt(r.vatRate) }), e(r.vat));
+      h += kv(t(cn ? "nv_r_price_igic" : "nv_r_price_vat"), e(pr.c + r.vat));
+      h += kv(t(r.baseFrom === "reference" ? "nv_r_base_ref" : "nv_r_base_price"), e(r.base));
+      if (r.scheme === "exempt") h += kv(t("nv_r_ajd_exempt"), e(0));
+      else {
+        if (r.ajdRelief || r.ajdBonus) {
+          h += kv(t("nv_r_ajd_gross", { r: rt(r.ajdRate) }), e(r.ajd + r.ajdBonus + r.ajdRelief));
+          if (r.ajdRelief) h += kv(t("nv_r_relief"), "− " + e(r.ajdRelief));
+          if (r.ajdBonus) h += kv(t("nv_r_bonus"), "− " + e(r.ajdBonus));
+        }
+        h += kv(t("nv_r_ajd", { r: rt(r.ajdRate) }), e(r.ajd));
+      }
+      h += kv(t("nv_r_total"), e(r.total), "total") + kv(t("nv_r_all"), e(r.grand));
+      h += "<p class='small'><b>" + esc(t("nv_h_regions")) + "</b></p><div class='table-wrap'><table class='data' id='nv-regions'><thead><tr><th>" + esc(t("nv_col_region")) +
+           "</th><th>" + esc(t("nv_col_ajd")) + "</th><th>" + esc(t("nv_col_total")) + "</th></tr></thead><tbody>";
+      N.compare(o).forEach(function (x) {
+        var cur = x.territory === code, b = function (v) { return cur ? "<b>" + v + "</b>" : v; };
+        h += "<tr><th>" + b(esc(t("nv_reg_" + x.territory))) + "</th><td>" + b(e(x.ajd)) + "</td><td>" + b(e(x.total)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.baseFrom === "reference") notes.push(t("nv_note_ref_used", { r: e(ref), p: e(pr.c) }));
+      else if (!ref) notes.push(t("nv_note_ref_hint"));
+      notes.push(cn ? t(r.vatRate === N.IGIC_HAB ? "nv_note_CN5" : "nv_note_CN") : t("nv_note_vat"));
+      if (bq) notes.push(t("nv_note_basque"));
+      else if (T["nv_note_" + code]) notes.push(t("nv_note_" + code));
+      if (hab && !r.habApplied && !bq && !cn) notes.push(t("nv_note_hab_none"));
+      if (!bq) notes.push(t("nv_note_reduced"));
+      notes.push(t("nv_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Italian home purchase taxes (imposte acquisto casa)
   // Same rules as the casait engine of the CalcPronto AI tools (Agenzia delle Entrate, rules in force on 5 December
   // 2026, deeds of 2026). Sale without VAT (private seller, or company exempt): registro 9 % (2 % prima casa), at least
@@ -9236,6 +9342,12 @@
       bind(["ip-price", "ip-region", "ip-ref", "ip-case"], Itp.render);
       Itp.render();
     }
+    if (page === "ivaajd") {
+      var nvp = CP.prefillNv;
+      if (nvp) Object.keys(nvp).forEach(function (k) { var el = document.getElementById("nv-" + k); if (!el) return; if (el.type === "checkbox") el.checked = !!nvp[k]; else el.value = nvp[k]; });
+      bind(["nv-price", "nv-region", "nv-ref", "nv-hab", "nv-noh"], NewHome.render);
+      NewHome.render();
+    }
     if (page === "tam") {
       var tap = CP.prefillTa;
       if (tap) Object.keys(tap).forEach(function (k) { var el = document.getElementById("ta-" + k); if (el) el.value = tap[k]; });
@@ -9399,6 +9511,6 @@
     }
   }
 
-  window.CalcPronto = { Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
