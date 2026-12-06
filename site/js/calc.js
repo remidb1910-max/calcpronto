@@ -5939,6 +5939,98 @@
     }
   };
 
+  // ------------------------------------------------------------ Luxembourg home purchase duties (Bëllegen Akt)
+  // Same rules as the regdutieslu engine of the CalcPronto AI tools (rules in force on 6 December 2026): registration
+  // duty 6 % (5 % + 2/10) and transcription duty 1 % of the price, each rounded to the cent half up; Bëllegen Akt tax
+  // credit of 40,000 euros per buyer (amended law of 30 July 2002, art. 6 and 9) for a main residence, applied in
+  // proportion to each buyer's share (art. 8: each share of the duties rounded to the cent half up), at least 100 euros
+  // collected when a credit applies (art. 8); bill no. 8806 (45,000 euros, not voted) shown apart. Cents in, cents out.
+  var AchatLu = {
+    REG: 600, TRANS: 100, CAP: 4000000, BILL: 4500000, MIN: 10000, MINP: 10000, MAXP: 100000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    // o: {price (cents), buyers: [[share in hundredths of a percent, main residence, credit already used (cents)], ...], cap}
+    compute: function (o) {
+      var C = AchatLu, cap = o.cap || C.CAP, reg = C.rdiv(o.price * C.REG, 10000), trans = C.rdiv(o.price * C.TRANS, 10000);
+      var duties = reg + trans, credit = 0, rows = [];
+      o.buyers.forEach(function (b, i) {
+        var ds = C.rdiv(duties * b[0], 10000), av = b[1] ? Math.max(cap - b[2], 0) : 0, c = Math.min(av, ds);
+        credit += c;
+        rows.push({ buyer: i + 1, shareBp: b[0], main: !!b[1], used: b[2], dutiesShare: ds, available: av, credit: c, remaining: b[1] ? av - c : null });
+      });
+      var payable = credit > 0 ? Math.max(C.MIN, duties - credit) : duties;
+      return { price: o.price, reg: reg, trans: trans, duties: duties, buyers: rows, cap: cap, credit: credit, floor: credit > 0 && duties - credit < C.MIN,
+               payable: payable, saving: duties - payable, share: C.rdiv(payable * 10000, o.price), grand: o.price + payable };
+    },
+    scenarios: function (price, buyers) {
+      var law = AchatLu.compute({ price: price, buyers: buyers }), bill = AchatLu.compute({ price: price, buyers: buyers, cap: AchatLu.BILL });
+      return [["no_credit", law.duties], ["law", law.payable], ["bill_8806", bill.payable]];
+    },
+    render: function () {
+      var C = AchatLu, out = $("#result"), n = $("#bk-buyers").value === "2" ? 2 : 1;
+      var two = $("#bk-two");
+      if (two) two.hidden = n === 1;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = Itp.parse($("#bk-price").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < C.MINP * 100 || pr.c > C.MAXP * 100) { hint("bk_err_price"); return; }
+      var shares = [10000];
+      if (n === 2) {
+        var sh = Itp.parse($("#bk-share").value);
+        if (!isFinite(sh.c) || sh.c < 1 || sh.c > 9999) { hint("bk_err_share"); return; }
+        shares = [sh.c, 10000 - sh.c];
+      }
+      var used = [];
+      for (var i = 1; i <= n; i++) {
+        var u = Itp.parse($("#bk-used" + i).value);
+        if (u.s === "") { used.push(0); continue; }
+        if (!isFinite(u.c) || u.c < 0 || u.c > C.CAP) { hint("bk_err_used"); return; }
+        used.push(u.c);
+      }
+      var main = $("#bk-use").value === "main";
+      var buyers = shares.map(function (s, j) { return [s, main, used[j]]; });
+      var r = C.compute({ price: pr.c, buyers: buyers }), bill = C.compute({ price: pr.c, buyers: buyers, cap: C.BILL });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var e0 = function (c) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(c / 100); };
+      var pct = function (bp) { return fmt(bp / 100, bp % 100 ? 2 : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("bk_big")) + "</span><strong>" + e(r.payable) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("bk_share_of", { p: fmt(r.share / 100, 2) + sp + "%" })) + "</p>";
+      h += kv(t("bk_r_reg"), e(r.reg)) + kv(t("bk_r_trans"), e(r.trans)) + kv(t("bk_r_duties"), e(r.duties));
+      r.buyers.forEach(function (b) {
+        if (!b.main) return;
+        h += kv(n === 1 ? t("bk_r_credit") : t("bk_r_credit_n", { n: b.buyer, s: pct(b.shareBp) }), "−" + e(b.credit));
+      });
+      if (r.floor) h += kv(t("bk_r_min"), e(C.MIN));
+      h += kv(t("bk_r_pay"), e(r.payable), "total") + kv(t("bk_r_all"), e(r.grand));
+      var cur = main ? "law" : "no_credit";
+      h += "<p class='small'><b>" + esc(t("bk_h_scen")) + "</b></p><div class='table-wrap'><table class='data' id='bk-scen'><thead><tr><th>" + esc(t("bk_col_case")) +
+           "</th><th>" + esc(t("bk_col_pay")) + "</th></tr></thead><tbody>";
+      C.scenarios(pr.c, buyers.map(function (b) { return [b[0], true, b[2]]; })).forEach(function (x) {
+        var lab = t(x[0] === "bill_8806" ? "bk_sc_bill" : "bk_sc_" + x[0], { c: e0(x[0] === "bill_8806" ? C.BILL : C.CAP) });
+        var v = x[0] === "no_credit" ? r.duties : x[1];
+        var b = function (s) { return x[0] === cur ? "<b>" + s + "</b>" : s; };
+        h += "<tr><th>" + b(esc(lab)) + "</th><td>" + b(e(v)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (!main) notes.push(t("bk_note_other"));
+      else {
+        r.buyers.forEach(function (b) {
+          if (b.available === 0) notes.push(t("bk_note_used_up", { n: b.buyer }));
+          else if (n === 1) notes.push(t("bk_note_left_one", { c: e(b.credit), d: e(b.dutiesShare), l: e(b.remaining) }));
+          else notes.push(t("bk_note_left", { n: b.buyer, s: pct(b.shareBp), c: e(b.credit), d: e(b.dutiesShare), l: e(b.remaining) }));
+        });
+        if (r.floor) notes.push(t("bk_note_min"));
+        if (n === 2) notes.push(t("bk_note_shares"));
+        if (bill.payable !== r.payable) notes.push(t("bk_note_bill", { b: e(bill.payable), d: e(r.payable - bill.payable) }));
+        notes.push(t("bk_note_cond"));
+      }
+      notes.push(t("bk_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Portuguese home purchase taxes (IMT, Imposto do Selo)
   // Same rules as the imtpt engine of the CalcPronto AI tools (2026 tables of art. 17 CIMT, Ofício Circulado
   // n.º 40129/2026, rules in force on 6 December 2026). Progressive tables: value x marginal rate - parcela a abater
@@ -9783,6 +9875,12 @@
       bind(["ci-price", "ci-seller", "ci-prima", "ci-cat", "ci-rendita", "ci-loan"], CasaIt.render);
       CasaIt.render();
     }
+    if (page === "achatlu") {
+      var bkp = CP.prefillBk;
+      if (bkp) Object.keys(bkp).forEach(function (k) { var el = document.getElementById("bk-" + k); if (el) el.value = bkp[k]; });
+      bind(["bk-price", "bk-use", "bk-buyers", "bk-share", "bk-used1", "bk-used2"], AchatLu.render);
+      AchatLu.render();
+    }
     if (page === "imtpt") {
       var imp = CP.prefillIm;
       if (imp) Object.keys(imp).forEach(function (k) { var el = document.getElementById("im-" + k); if (el) el.value = imp[k]; });
@@ -9972,6 +10070,6 @@
     }
   }
 
-  window.CalcPronto = { Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
