@@ -8153,6 +8153,105 @@
     }
   };
 
+  // ------------------------------------------------------------ French tax on life insurance received on a death (assurance-vie au décès, 2026)
+  // Same rules as the lifedeathfr engine of the CalcPronto AI tools (CGI art. 990 I and 757 B). Exact integer
+  // arithmetic in cents: the levy of art. 990 I in 1/10000 of a cent, rounded half up to the euro as in the BOFiP
+  // examples; the share of the 30 500 € allowance rounded half up to the euro; the inheritance tax of the premiums paid
+  // after 70 by Succession.compute, as duties(inheritance + taxable premiums) - duties(inheritance).
+  var AvDeces = {
+    A990: 15250000, B990: 70000000, R1: 2000, R2: 3125, A757: 3050000, MAX: 1000000000,
+    levy: function (taxable) {
+      var A = AvDeces, low = Math.min(taxable, A.B990), high = taxable - low, units = low * A.R1 + high * A.R2, rows = [];
+      if (low) rows.push({ from: 0, to: A.B990, rate: A.R1, base: low, levy: Math.floor((low * A.R1 + 5000) / 10000) });
+      if (high) rows.push({ from: A.B990, to: null, rate: A.R2, base: high, levy: Math.floor((high * A.R2 + 5000) / 10000) });
+      return { rows: rows, exact: Math.floor((units + 5000) / 10000), levy: Math.floor((units + 500000) / 1000000) * 100 };
+    },
+    // share (cents, whole euros) of the 30 500 € allowance: 30 500 x own / all, rounded half up to the euro
+    share: function (own, all) {
+      if (own <= 0 || all <= 0) return 0;
+      var n = 2 * 30500 * own + all, d = 2 * all, q = Math.floor(n / d);
+      while (q * d > n) q--;
+      while ((q + 1) * d <= n) q++;
+      return q * 100;
+    },
+    // o: {rel, before, after, all (null: this beneficiary alone), inh (cents), disabled, sibex}
+    compute: function (o) {
+      var A = AvDeces, all = o.all === null || o.all === undefined ? o.after : o.all;
+      if (all < o.after) return { error: "all" };
+      var exempt = (o.rel === "spouse" || o.rel === "pacs_partner") ? "spouse" : (o.sibex && o.rel === "sibling" ? "sibling" : null);
+      var r = { exempt: exempt, before: o.before, after: o.after, afterAll: all, inheritance: o.inh };
+      if (exempt) {
+        r.allow990 = 0; r.applied990 = 0; r.taxable990 = 0; r.rows990 = []; r.levyExact = 0; r.levy = 0; r.share = 0; r.taxable757 = 0;
+        r.dutiesWith = 0; r.dutiesWithout = 0; r.duties = 0; r.personal = 0; r.rows757 = []; r.tax = 0; r.net = o.before + o.after;
+        return r;
+      }
+      var applied = Math.min(o.before, A.A990), taxable990 = o.before - applied, lv = A.levy(taxable990);
+      var share = A.share(o.after, all), taxable757 = Math.max(0, o.after - share);
+      var succ = function (amount) { return Succession.compute({ kind: "succession", rel: o.rel, amount: amount, prior: 0, priorCash: 0, disabled: o.disabled, sibex: false, cash: false }); };
+      var w = succ(o.inh + taxable757), wo = succ(o.inh);
+      r.allow990 = A.A990; r.applied990 = applied; r.taxable990 = taxable990; r.rows990 = lv.rows; r.levyExact = lv.exact; r.levy = lv.levy;
+      r.share = share; r.taxable757 = taxable757; r.dutiesWith = w.duties; r.dutiesWithout = wo.duties; r.duties = w.duties - wo.duties;
+      r.personal = w.total; r.personalLeft = w.left; r.rows757 = w.rows; r.tax = lv.levy + r.duties; r.net = o.before + o.after - r.tax;
+      return r;
+    },
+    cents: function (id, empty) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return empty;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) : NaN;
+    },
+    render: function () {
+      var A = AvDeces, out = $("#result"), rel = $("#ld-rel").value;
+      $("#ld-sibex-box").hidden = rel !== "sibling";
+      var o = { rel: rel, before: A.cents("ld-before", 0), after: A.cents("ld-after", 0), all: A.cents("ld-all", null), inh: A.cents("ld-inh", 0),
+                disabled: $("#ld-disabled").checked, sibex: rel === "sibling" && $("#ld-sibex").checked };
+      if (isNaN(o.before) || isNaN(o.after) || isNaN(o.inh) || (o.all !== null && isNaN(o.all))) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var M = A.MAX * 100;
+      if (o.before > M || o.after > M || o.inh > M || (o.all !== null && o.all > M)) { out.innerHTML = "<p class='hint'>" + esc(t("ld_max")) + "</p>"; return; }
+      var r = A.compute(o);
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("ld_err_all")) + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var pc = function (x, d) { return fmt(x, d) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + k + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("ld_big") + "</span><strong>" + e(r.tax) + "</strong></div>";
+      var notes = [];
+      if (r.exempt) {
+        h += "<p class='small'><b>" + esc(t(r.exempt === "spouse" ? "ld_ex_spouse" : "ld_ex_sibling")) + "</b></p>";
+        h += kv(t("ld_received"), e(o.before + o.after)) + kv(t("ld_net"), e(r.net));
+      } else {
+        h += chart([{ l: t("su_ch_net"), v: r.net }, { l: t("ch_tax"), v: r.tax }]);
+        if (o.before > 0) {
+          h += "<h3>" + esc(t("ld_h_before")) + "</h3>";
+          h += kv(t("ld_received"), e(o.before)) + kv(t("ld_allow990"), "− " + e(r.applied990)) + kv(t("ld_taxable990"), e(r.taxable990));
+          r.rows990.forEach(function (x) { h += kv(esc(t("ld_bracket990", { x: e(x.base), r: pc(x.rate / 100, x.rate % 100 ? 2 : 0) })), e(x.levy)); });
+          h += kv("<b>" + t("ld_levy") + "</b>", e(r.levy), "total");
+          if (r.levyExact !== r.levy) notes.push(t("ld_note_levy", { x: e(r.levyExact) }));
+          notes.push(t("ld_note_each"));
+        }
+        if (o.after > 0) {
+          h += "<h3>" + esc(t("ld_h_after")) + "</h3>";
+          h += kv(t("ld_premiums"), e(o.after)) + kv(t("ld_share"), "− " + e(Math.min(r.share, o.after))) + kv(t("ld_taxable757"), e(r.taxable757));
+          var label = t("su_rel_" + rel);
+          if (CP.lang !== "de" && label.length > 1 && label.charAt(1) === label.charAt(1).toLowerCase()) label = label.charAt(0).toLowerCase() + label.slice(1);
+          if (o.inh) h += kv(t("ld_inh_line"), e(o.inh));
+          h += kv(esc(t("ld_personal", { rel: label })), e(r.personal));
+          r.rows757.forEach(function (x) { h += kv(esc(t("su_bracket", { x: e(x.base), r: pc(x.rate, 0) })), e(x.duty)); });
+          if (o.inh) h += kv(t("ld_duties_with"), e(r.dutiesWith)) + kv(t("ld_duties_without"), "− " + e(r.dutiesWithout));
+          h += kv("<b>" + t("ld_duties") + "</b>", e(r.duties), "total");
+          notes.push(r.afterAll === o.after ? t("ld_note_sole") : t("ld_note_share", { own: e(o.after), all: e(r.afterAll), x: e(r.share) }));
+          notes.push(t("ld_note_gains"));
+          if (!o.inh) notes.push(t("ld_note_inh_hint"));
+          if (rel === "grandchild" || rel === "great_grandchild") notes.push(t("ld_note_grand"));
+        }
+        h += kv("<b>" + t("ld_total") + "</b>", e(r.tax), "total");
+        h += kv(t("ld_net"), e(r.net));
+      }
+      notes.push(t("ld_note_general"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ wiring
   function bind(ids, fn) {
     ids.forEach(function (id) {
@@ -8921,6 +9020,12 @@
       bind(["su-kind", "su-rel", "su-amount", "su-disabled", "su-sibex", "su-cash", "su-prior", "su-priorcash"], Succession.render);
       Succession.render();
     }
+    if (page === "avdeces") {
+      var ld = CP.prefillAvDeces;
+      if (ld) { $("#ld-rel").value = ld.rel; $("#ld-before").value = ld.before; $("#ld-after").value = ld.after; }
+      bind(["ld-rel", "ld-before", "ld-after", "ld-disabled", "ld-sibex", "ld-all", "ld-inh"], AvDeces.render);
+      AvDeces.render();
+    }
     if (page === "malus") {
       var ma = CP.prefillMalus;
       if (ma) { $("#ma-co2").value = ma.co2; $("#ma-mass").value = ma.mass; $("#ma-energy").value = ma.energy; $("#ma-children").value = ma.children; }
@@ -8967,6 +9072,6 @@
     }
   }
 
-  window.CalcPronto = { Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
