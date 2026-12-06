@@ -1381,7 +1381,7 @@
       for (var k = 0; k < 4; k++) if (scaled * 10 <= Ptz.LIMIT[zone][k] * 100 * 9 * c) { tranche = k + 1; break; }
       var ceiling = Ptz.CEIL[zone][i8], cap = Ptz.COST[zone][Math.min(persons, 5) - 1];
       var costTaken = Math.min(cost, cap * 100), reasons = [];
-      if (scaled > ceiling * 100 * 9) reasons.push("ceiling");
+      if (scaled >= ceiling * 100 * 9) reasons.push("ceiling");                    // strictly below (CCH L31-10-3 II)
       if (op === "old_with_works" && zone !== "B2" && zone !== "C") reasons.push("zone");
       if (op === "old_with_works" && works !== null && works * 100 < cost * 25) reasons.push("works");
       var r = { tranche: tranche, ceiling: ceiling, cap: cap, coef: c, retained: Ptz.halfUp(scaled, 9),
@@ -7333,7 +7333,7 @@
     },
     ded: function (g, sjr, rate) {
       var U = Unemployment, ret = Math.min(U.pct(sjr, 3000), Math.max(0, g - U.MIN)), after = g - ret;
-      var csg = rate ? U.pct2(g, U.BASE, rate) : 0, crds = rate ? U.pct2(g, U.BASE, U.CRDS) : 0;
+      var csg = rate ? U.pct2(after, U.BASE, rate) : 0, crds = rate ? U.pct2(after, U.BASE, U.CRDS) : 0;   // base: after the 3 %
       var full = csg + crds, room = Math.max(0, after - U.SMIC_FLOOR), reduced = csg + crds > room;
       if (reduced) { crds = Math.min(crds, room); csg = room - crds; }
       return { ret: ret, retFull: U.pct(sjr, 3000), csg: csg, crds: crds, net: after - csg - crds, after: after,
@@ -7356,7 +7356,7 @@
       if (capRc !== null && days > capRc) { days = capRc; limited = "rupture_conventionnelle"; }
       r.counted = counted; r.raw = raw; r.days = days; r.months = U.monthsOf(days); r.limited = limited;
       r.minDays = min; r.maxDays = max; r.capRc = capRc;
-      r.deg = age < 55 && gr.gross > U.DEG_FLOOR;
+      r.deg = age < 55 && gr.gross > U.DEG_FLOOR && days >= U.DEG_DAY;               // no 7th month with 182 days
       r.degReason = age >= 55 ? "age" : "threshold";
       if (r.deg) {
         var g2 = Math.max(U.pct(gr.gross, 70000), U.DEG_FLOOR), d2 = U.ded(g2, sjr, rate);
