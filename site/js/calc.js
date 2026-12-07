@@ -772,6 +772,120 @@
     }
   };
 
+  // ------------------------------------------------------------ French portage salarial (du TJM au salaire net, 2026)
+  // Same rules as the portagefr engine of the CalcPronto AI tools: turnover − management fees (contract rate, never
+  // presumed) − professional expenses = available amount (IDCC 3219 art. 21.2); the gross pay is the highest whose
+  // employer cost fits in it (Employer.compute in 'cost' mode, the employercostfr rules), split into base salary,
+  // business indemnity 5 % of base, paid leave 1/10 of base + indemnity and the CDI reserve 10 % of base (CDD: end of
+  // contract indemnity 10 % of base + indemnity, leave 1/10 of the total); the last part absorbs the rounding. Collective
+  // agreement minimums: 63 / 70 / 75 / 85 % of the 2017 monthly ceiling (3 269 €). Cents in, cents out.
+  var Portage = {
+    PASS17: 326900, TOTAL: 69, MAX_RATE: 1000000, MAX_HALVES: 62, MAX_REV: 100000000, MAX_FEE: 50,
+    LEVELS: [["premier_niveau", 63], ["junior", 70], ["senior", 75], ["expert", 85]],
+    min: function (p) { return Employer.div(Portage.PASS17 * p, 100); },
+    revenue: function (rate, halves) { return Employer.div(rate * halves, 2); },
+    split: function (g, cdd) {
+      var D = Employer.div;
+      if (cdd) {
+        var b = D(g * 10000, 12705), bi = D(b * 5, 100), eoc = D((b + bi) * 10, 100);
+        return { base: b, bi: bi, leave: g - b - bi - eoc, reserve: 0, eoc: eoc };
+      }
+      var b2 = D(g * 1000, 1255), bi2 = D(b2 * 5, 100), lv = D((b2 + bi2) * 10, 100);
+      return { base: b2, bi: bi2, leave: lv, reserve: g - b2 - bi2 - lv, eoc: 0 };
+    },
+    // o: {revenue, feeMilli, exp (cents), cdd, cadre, hc, at, vm (thousandths of %), am, empH, eeH (cents), pasMilli}
+    compute: function (o) {
+      var E = Employer, P = Portage, fees = E.pct(o.revenue, o.feeMilli), avail = o.revenue - fees - o.exp;
+      if (avail <= 0) return null;
+      var r = E.compute({ dir: "cost", amount: avail, cadre: o.cadre, hc: o.hc, at: o.at, vm: o.vm, am: o.am, ratioBp: 10000,
+                          cdd: o.cdd, ta: true, empH: o.empH, eeH: o.eeH, pasMilli: o.pasMilli, after: false });
+      if (r === null) return null;
+      var s = P.split(r.gross, o.cdd), cmp = s.base + s.bi + s.leave;
+      return { revenue: o.revenue, fees: fees, exp: o.exp, available: avail, gross: r.gross, employer: r.contrib, cost: r.cost,
+               left: avail - r.cost, employee: r.ee, net: r.netBefore, withheld: r.s.withheld, netPaid: r.netPaid,
+               received: r.netPaid + o.exp, base: s.base, bi: s.bi, leave: s.leave, reserve: s.reserve, eoc: s.eoc, compared: cmp,
+               coef: r.e.coef, red: r.e.red, s: r.s,
+               levels: P.LEVELS.map(function (l) { return { level: l[0], pct: l[1], minimum: P.min(l[1]), reached: cmp >= P.min(l[1]) }; }) };
+    },
+    opt: function (id) {
+      var el = document.getElementById(id);
+      if (!el || String(el.value).trim() === "") return null;
+      var v = num(el.value);
+      return isFinite(v) && v >= 0 ? v : NaN;
+    },
+    toggle: function () {
+      var ca = $("#pg-mode").value === "ca";
+      $("#pg-tjm-box").hidden = ca; $("#pg-ca-box").hidden = !ca;
+    },
+    render: function () {
+      var P = Portage, E = Employer, out = $("#result"), ca = $("#pg-mode").value === "ca";
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var fee = P.opt("pg-fee"), exp = P.opt("pg-exp"), at = P.opt("pg-at"), vm = P.opt("pg-vm"), mEr = P.opt("pg-mut-er"), mEe = P.opt("pg-mut-ee");
+      if ([fee, exp, at, vm, mEr, mEe].some(function (x) { return x !== null && isNaN(x); })) { hint("fill_fields"); return; }
+      var rate = null, halves = null, revenue;
+      if (ca) {
+        var c = val("pg-ca");
+        if (!isFinite(c) || c <= 0) { hint("fill_fields"); return; }
+        revenue = Math.round(c * 100);
+        if (revenue > P.MAX_REV) { hint("pg_max"); return; }
+      } else {
+        var tj = val("pg-tjm"), d = val("pg-days");
+        if (!isFinite(tj) || tj <= 0 || !isFinite(d) || d <= 0 || Math.round(d * 2) !== d * 2) { hint("fill_fields"); return; }
+        rate = Math.round(tj * 100); halves = Math.round(d * 2);
+        if (rate > P.MAX_RATE || halves > P.MAX_HALVES) { hint("pg_max"); return; }
+        revenue = P.revenue(rate, halves);
+      }
+      if (fee === null) { hint("pg_need_fee"); return; }
+      if (fee > P.MAX_FEE || (exp !== null && exp * 100 > P.MAX_REV) || (at !== null && at > 30) || (vm !== null && vm > 5) || (mEr !== null && mEr > 1000) || (mEe !== null && mEe > 1000)) { hint("pg_max"); return; }
+      var pasRaw = $("#pg-pas").value.trim(), pas = pasRaw === "" ? null : num(pasRaw);
+      if (pas !== null && (!isFinite(pas) || pas < 0 || pas > 43)) pas = null;
+      var o = { revenue: revenue, feeMilli: Math.round(fee * 1000), exp: exp === null ? 0 : Math.round(exp * 100), cdd: $("#pg-contract").value === "cdd",
+                cadre: $("#pg-status").value === "cadre", hc: +$("#pg-hc").value, at: at === null ? E.AT : Math.round(at * 1000),
+                vm: vm === null ? 0 : Math.round(vm * 1000), am: $("#pg-am").checked, empH: mEr === null ? 0 : Math.round(mEr * 100),
+                eeH: mEe === null ? 0 : Math.round(mEe * 100), pasMilli: pas === null ? null : Math.round(pas * 1000) };
+      var r = P.compute(o);
+      if (r === null) { hint("pg_low"); return; }
+      var e = function (x) { return money(x / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pc = function (bp) { return fmt(bp / 100, 2) + sp + "%"; };
+      var pf = function (m) { return fmt(m / 1000, m % 1000 ? (m % 100 ? (m % 10 ? 3 : 2) : 1) : 0) + sp + "%"; };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("pg_big")) + "</span><strong>" + e(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("pg_share", { p: pc(E.div(r.net * 10000, r.revenue)) })) + "</p>";
+      h += kv(ca ? t("pg_revenue") : t("pg_revenue_tjm", { t: e(rate), d: fmt(halves / 2, halves % 2 ? 1 : 0) }), e(r.revenue));
+      h += kv(t("pg_fees", { r: pf(o.feeMilli) }), "− " + e(r.fees));
+      if (r.exp > 0) h += kv(t("pg_expenses"), "− " + e(r.exp));
+      h += kv(t("pg_available"), e(r.available), "total");
+      h += kv(t("pg_employer"), "− " + e(r.employer));
+      h += kv(t("pg_gross"), e(r.gross), "total");
+      h += kv(t("pg_base"), e(r.base)) + kv(t("pg_bi"), e(r.bi)) + kv(t("pg_leave"), e(r.leave));
+      h += o.cdd ? kv(t("pg_eoc"), e(r.eoc)) : kv(t("pg_reserve"), e(r.reserve));
+      h += kv(t("pg_employee"), "− " + e(r.employee));
+      h += kv(t("pg_net"), e(r.net), "total");
+      var s = r.s;
+      h += kv(t("sal_withheld", { rate: fmt(s.rate / 1000, s.rate % 1000 ? (s.rate % 100 ? 2 : 1) : 0), kind: t(s.kind === "neutral" ? "sal_kind_neutral" : "sal_kind_personal") }), "− " + e(r.withheld));
+      h += kv(t("pg_net_paid"), e(r.netPaid));
+      if (r.exp > 0) h += kv(t("pg_received"), e(r.received));
+      if (r.left > 0) h += kv(t("pg_left"), e(r.left));
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("pg_ch_ee"), v: r.employee }, { l: t("pg_ch_er"), v: r.employer }, { l: t("pg_ch_fees"), v: r.fees }]);
+      h += "<p class='small'>" + esc(t("pg_year", { c: e(12 * r.revenue), g: e(12 * r.gross), n: e(12 * r.net) })) + "</p>";
+      h += "<h3>" + esc(t("pg_min_h")) + "</h3><div class='table-wrap'><table class='data' id='pg-min'><thead><tr><th>" + esc(t("pg_min_level")) + "</th><th>" + esc(t("pg_min_amount")) + "</th><th></th></tr></thead><tbody>";
+      r.levels.forEach(function (l) {
+        h += "<tr><td>" + esc(t("pg_l_" + l.level, { p: String(l.pct) })) + "</td><td>" + e(l.minimum) + "</td><td>" + esc(t(l.reached ? "pg_min_ok" : "pg_min_no")) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'>" + esc(t("pg_min_note", { x: e(r.compared), p: e(P.PASS17) })) + "</p>";
+      var notes = [t("pg_n_fee", { r: pf(o.feeMilli) }), t("pg_n_avail"), t(o.cdd ? "pg_n_cdd" : "pg_n_cdi"), t("pg_n_timing")];
+      if (r.coef > 0) notes.push(t("pg_n_rgdu", { c: fmt(r.coef / 10000, 4) }));
+      if (at === null) notes.push(t("pg_n_at"));
+      if (!o.empH && !o.eeH) notes.push(t("pg_n_mut"));
+      if (!o.vm && o.hc >= 11) notes.push(t("pg_n_vm"));
+      if (r.left > 0) notes.push(t("pg_n_left", { x: e(r.left) }));
+      if (o.pasMilli === null) notes.push(t("pg_n_pas"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Micro-entreprise or SASU, salary or dividends (2026)
   // Same rules as the sasufr engine of the CalcPronto AI tools: the président's pay by Employer.employer without the
   // unemployment, AGS, APEC and social dialogue lines and without the general reduction (assimilé salarié), the
@@ -10130,6 +10244,15 @@
       bind(["ci-price", "ci-seller", "ci-prima", "ci-cat", "ci-rendita", "ci-loan"], CasaIt.render);
       CasaIt.render();
     }
+    if (page === "portage") {
+      var pgp = CP.prefillPg;
+      if (pgp) Object.keys(pgp).forEach(function (k) { var el = document.getElementById("pg-" + k); if (el) el.value = pgp[k]; });
+      $("#pg-mode").addEventListener("change", Portage.toggle);
+      Portage.toggle();
+      bind(["pg-mode", "pg-tjm", "pg-days", "pg-ca", "pg-fee", "pg-exp", "pg-contract", "pg-status", "pg-hc", "pg-at", "pg-vm", "pg-mut-er",
+            "pg-mut-ee", "pg-pas", "pg-am"], Portage.render);
+      Portage.render();
+    }
     if (page === "retraite") {
       var xrp = CP.prefillXr;
       if (xrp) Object.keys(xrp).forEach(function (k) { var el = document.getElementById("xr-" + k); if (el) el.value = xrp[k]; });
@@ -10331,6 +10454,6 @@
     }
   }
 
-  window.CalcPronto = { Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
