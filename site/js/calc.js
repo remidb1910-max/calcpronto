@@ -5530,7 +5530,7 @@
       var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
       var h = "<div class='big'><span>" + esc(t("tf_big")) + "</span><strong>" + g(r.net) + "</strong></div>";
       h += "<p class='small'>" + esc(t(r.est ? "tf_sub_est" : "tf_sub_given", { x: g(r.gross), r: pc(r.bp) })) + "</p>";
-      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("ch_tax"), v: r.tax }]);
+      h += chart([{ l: t("sb_r_net"), v: r.net }, { l: t("ch_tax"), v: r.tax }]);
       h += kv(t("tf_r_gross"), g(r.gross));
       if (r.reval) h += kv(t("tf_r_reval"), g(r.reval));
       h += kv(t("tf_r_taxable"), g(r.taxable)) + kv(t("tf_r_service"), fmt(r.months / 12, 2)) + kv(t("tf_r_ref"), g(r.ref));
@@ -5958,6 +5958,250 @@
         if (classes && !r.energy) notes.push(t("rb_note_br_noenergy"));
       }
       notes.push(t("rb_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
+  // ------------------------------------------------------------ Belgian inheritance and gift tax (Wallonia, Brussels, Flanders)
+  // Same rules as the succbe engine of the CalcPronto AI tools (rules in force on 7 December 2026, deaths and gifts of
+  // 2026). Wallonia: per heir, direct line, spouses and legal cohabitants 3 % to 30 % after 12 500 € (25 000 € if the
+  // share is at most 125 000 €) + 2 500 € per whole year until 21 for a child; brothers and sisters 20 % to 65 %; uncles,
+  // nephews 25 % to 70 %; others (de facto cohabitants included) 30 % to 80 %. Brussels: tables I and II per heir (direct
+  // line and partners after 15 000 € + 2 500 € per year until 21; brothers and sisters), III and IV on the sum of the
+  // shares of the table, then in proportion. Flanders: direct line and partners 3 / 9 / 27 % separately on movable and
+  // immovable goods, partner abatement of 75 000 € on movable goods; brothers and sisters 25 / 30 / 55 % per heir;
+  // others 25 / 45 / 55 % on the sum of their shares; tax credit for small shares; 75 € per year until 21 for a child.
+  // The partner's share in the family home is exempt (Flanders: de facto cohabitant too). Wallonia and Brussels: heir
+  // with 3 children under 21, 2 % less per child (62 € at most; spouse 4 %, 124 €). Gifts: movable goods 3 % / 7 %
+  // (Wallonia 3.3 % / 5.5 %), real estate 3-9-18-27 % / 10-20-30-40 % with the gifts of the last 3 years.
+  // Cents in, cents out; a bracket of P cents at r per mille is P x r thousandths of a cent; each amount rounded to the
+  // cent, halves up.
+  var SuccBE = {
+    REGIONS: ["wallonia", "brussels", "flanders"],
+    SUCC: {
+      wallonia: { direct: [[12500, 30], [25000, 40], [50000, 50], [100000, 70], [150000, 100], [200000, 140], [250000, 180], [500000, 240], [null, 300]],
+                  sibling: [[12500, 200], [25000, 250], [75000, 350], [175000, 500], [null, 650]],
+                  uncle: [[12500, 250], [25000, 300], [75000, 400], [175000, 550], [null, 700]],
+                  other: [[12500, 300], [25000, 350], [75000, 600], [175000, 800], [null, 800]] },
+      brussels: { direct: [[50000, 30], [100000, 80], [175000, 90], [250000, 180], [500000, 240], [null, 300]],
+                  sibling: [[12500, 200], [25000, 250], [50000, 300], [100000, 400], [175000, 550], [250000, 600], [null, 650]],
+                  uncle: [[50000, 350], [100000, 500], [175000, 600], [null, 700]],
+                  other: [[50000, 400], [75000, 550], [175000, 650], [null, 800]] },
+      flanders: { direct: [[50000, 30], [250000, 90], [null, 270]],
+                  sibling: [[35000, 250], [75000, 300], [null, 550]],
+                  other: [[35000, 250], [75000, 450], [null, 550]] }
+    },
+    GIFT_IMM: { direct: [[150000, 30], [250000, 90], [450000, 180], [null, 270]], other: [[150000, 100], [250000, 200], [450000, 300], [null, 400]] },
+    GIFT_MOV: { wallonia: { direct: 33, other: 55 }, brussels: { direct: 30, other: 70 }, flanders: { direct: 30, other: 70 } },
+    MAXC: 10000000000,
+    rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    mulDiv: function (a, b, d) {   // a x b / d, halves up, exact (integers >= 0)
+      if (a * b < 4e15) return SuccBE.rdiv(a * b, d);
+      var n = BigInt(a) * BigInt(b), D = BigInt(d);
+      return Number((2n * n + D) / (2n * D));
+    },
+    milli: function (base, table) {
+      var t = 0, low = 0;
+      for (var i = 0; i < table.length; i++) {
+        var up = table[i][0], hi = up === null ? base : Math.min(base, up * 100);
+        if (hi > low) t += (hi - low) * table[i][1];
+        if (up === null || base <= up * 100) break;
+        low = up * 100;
+      }
+      return t;
+    },
+    cents: function (base, table) { return SuccBE.rdiv(SuccBE.milli(base, table), 1000); },
+    category: function (region, rel) {
+      if (rel === "spouse" || rel === "child" || rel === "direct") return "direct";
+      if (rel === "cohabitant") return region === "wallonia" ? "other" : "direct";
+      if (rel === "sibling") return "sibling";
+      if (rel === "uncle_nephew") return region === "flanders" ? "other" : "uncle";
+      return "other";
+    },
+    isGlobal: function (region, cat) { return (region === "brussels" && (cat === "uncle" || cat === "other")) || (region === "flanders" && cat === "other"); },
+    homeExempt: function (region, rel) { return rel === "spouse" || (rel === "cohabitant" && region === "flanders"); },
+    years: function (age) { return age === null || age === undefined || age >= 21 ? 0 : 20 - age; },
+    kidsRed: function (tax, n, spouse) {
+      if (n < 3 || tax <= 0) return 0;
+      return Math.min(tax, n * Math.min(SuccBE.rdiv(tax * (spouse ? 40 : 20), 1000), spouse ? 12400 : 6200));
+    },
+    flCredit: function (net, cat) {
+      if (cat === "direct") return net <= 5000000 ? Math.max(0, SuccBE.rdiv(5000000 - net, 100)) : 0;
+      if (net <= 1875000) return SuccBE.rdiv(net, 10);
+      if (net <= 7500000) return SuccBE.rdiv(7500000 - net, 30);
+      return 0;
+    },
+    // o: {region, rel, amount (cents), imm, home (cents, parts of the amount), age (null or completed years), kids, group (cents or null)}
+    inherit: function (o) {
+      var S = SuccBE, cat = S.category(o.region, o.rel), table = S.SUCC[o.region][cat];
+      var home = o.home || 0, imm = o.imm || 0, exempt = S.homeExempt(o.region, o.rel) ? home : 0, taxable = o.amount - exempt;
+      var movable = o.amount - home - imm, immTax = imm + home - exempt;
+      var years = o.rel === "child" ? S.years(o.age) : 0, glob = S.isGlobal(o.region, cat);
+      var g = glob ? Math.max(o.group || 0, taxable) : taxable;
+      var ab = 0, pab = 0, gross = 0, gtax = null, credit = 0, u21 = 0, split = false;
+      if (o.region === "wallonia") {
+        if (cat === "direct") {
+          ab = 1250000 + (taxable <= 12500000 ? 1250000 : 0) + years * 250000;
+          gross = S.rdiv(S.milli(taxable, table) - S.milli(Math.min(ab, taxable), table), 1000);
+        } else gross = S.cents(taxable, table);
+      } else if (o.region === "brussels") {
+        if (cat === "direct") {
+          ab = 1500000 + years * 250000;
+          gross = S.rdiv(S.milli(taxable, table) - S.milli(Math.min(ab, taxable), table), 1000);
+        } else if (glob) { gtax = S.cents(g, table); gross = g ? S.mulDiv(gtax, taxable, g) : 0; }
+        else gross = S.cents(taxable, table);
+      } else if (cat === "direct") {
+        split = true;
+        pab = Math.min(o.rel === "spouse" || o.rel === "cohabitant" ? 7500000 : 0, movable);
+        gross = S.rdiv(S.milli(movable, table) - S.milli(pab, table) + S.milli(immTax, table), 1000);
+        credit = Math.min(gross, S.flCredit(taxable, cat));
+        u21 = Math.min(gross - credit, years * 7500);
+      } else if (glob) {
+        var gg = S.cents(g, table);
+        gtax = gg - Math.min(gg, S.flCredit(g, cat));
+        gross = g ? S.mulDiv(gg, taxable, g) : 0;
+        credit = gross - (g ? S.mulDiv(gtax, taxable, g) : 0);
+      } else { gross = S.cents(taxable, table); credit = Math.min(gross, S.flCredit(taxable, cat)); }
+      var after = gross - credit - u21, kr = o.region === "flanders" ? 0 : S.kidsRed(after, o.kids || 0, o.rel === "spouse"), tax = after - kr;
+      return { category: cat, global: glob, exemptHome: exempt, taxable: taxable, movable: split ? movable : null, immovable: split ? immTax : null,
+               years: years, abatement: Math.min(ab, taxable), partnerAbatement: pab, groupTotal: glob ? g : null, groupTax: gtax, gross: gross,
+               credit: credit, u21: u21, kidsRed: kr, tax: tax, net: o.amount - tax, effective: o.amount ? S.rdiv(tax * 10000, o.amount) : 0 };
+    },
+    // o: {region, rel, amount (cents), kind: movable | immovable, prior (cents)}
+    gift: function (o) {
+      var S = SuccBE, cat = S.category(o.region, o.rel) === "direct" ? "direct" : "other", rate = null, tax, prior = 0;
+      if (o.kind === "movable") { rate = S.GIFT_MOV[o.region][cat]; tax = S.rdiv(o.amount * rate, 1000); }
+      else { prior = o.prior || 0; var tb = S.GIFT_IMM[cat]; tax = S.rdiv(S.milli(prior + o.amount, tb) - S.milli(prior, tb), 1000); }
+      return { category: cat, rate: rate, prior: prior, tax: tax, net: o.amount - tax, effective: o.amount ? S.rdiv(tax * 10000, o.amount) : 0 };
+    },
+    // "200000", "200.000", "200 000 €", "1.250.000,50", "150000.5" -> cents (NaN if invalid or more than 2 decimals)
+    parse: function (raw) {
+      var s = String(raw === undefined || raw === null ? "" : raw).trim().replace(/€|EUR/gi, "").replace(/[\s  _]/g, "");
+      if (s === "") return { s: "", c: NaN };
+      var dot = s.indexOf(".") >= 0, comma = s.indexOf(",") >= 0, groups = dot ? s.split(".") : s.split(",");
+      if (dot !== comma && groups.length > 1 && /^\d{1,3}$/.test(groups[0]) && groups.slice(1).every(function (g) { return /^\d{3}$/.test(g); })) s = groups.join("");
+      else if (dot && comma) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+      else if (comma) s = s.replace(",", ".");
+      if (!/^\d+(\.\d+)?$/.test(s)) return { s: s, c: NaN };
+      var parts = s.split("."), dec = (parts[1] || "").replace(/0+$/, "");
+      if (dec.length > 2) return { s: s, c: NaN };
+      return { s: s, c: Number(parts[0]) * 100 + Number((dec + "00").slice(0, 2)) };
+    },
+    toggle: function () {
+      var S = SuccBE, reg = $("#sb-region").value, rel = $("#sb-rel").value, inh = $("#sb-transfer").value === "inheritance", cat = S.category(reg, rel);
+      var show = function (id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; };
+      show("sb-inh-opts", inh); show("sb-gift-opts", !inh);
+      show("sb-age-row", rel === "child"); show("sb-home-row", rel === "spouse" || rel === "cohabitant");
+      show("sb-imm-row", reg === "flanders" && cat === "direct"); show("sb-group-row", S.isGlobal(reg, cat));
+      show("sb-kids-row", reg !== "flanders"); show("sb-prior-row", $("#sb-kind").value === "immovable");
+    },
+    render: function () {
+      var S = SuccBE, out = $("#result");
+      S.toggle();
+      var reg = $("#sb-region").value, rel = $("#sb-rel").value, inh = $("#sb-transfer").value === "inheritance";
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var a = S.parse($("#sb-amount").value);
+      if (a.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(a.c) || a.c < 1 || a.c > S.MAXC) { hint("sb_err_amount"); return; }
+      var bad = false, opt = function (id) {
+        var row = document.getElementById(id + "-row");
+        if (row && row.hidden) return 0;
+        var p = S.parse($("#" + id).value);
+        if (p.s === "") return 0;
+        if (!isFinite(p.c) || p.c > S.MAXC) { bad = true; return 0; }
+        return p.c;
+      };
+      var amount = a.c, e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (h) { return fmt(h / 100, 2) + sp + "%"; }, pm = function (x) { return fmt(x / 10, x % 10 ? 1 : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var table = function (rows) {
+        var h = "<p class='small'><b>" + esc(t("sb_h_regions")) + "</b></p><div class='table-wrap'><table class='data' id='sb-cmp'><thead><tr><th>" + esc(t("sb_col_region")) +
+                "</th><th>" + esc(t("sb_col_tax")) + "</th><th>" + esc(t("sb_col_net")) + "</th></tr></thead><tbody>";
+        rows.forEach(function (x) {
+          var b = function (v) { return x.region === reg ? "<b>" + v + "</b>" : v; };
+          h += "<tr><th>" + b(esc(t("sb_region_" + x.region))) + "</th><td>" + b(e(x.tax)) + "</td><td>" + b(e(x.net)) + "</td></tr>";
+        });
+        return h + "</tbody></table></div>";
+      };
+      var h, notes = [];
+      if (!inh) {
+        var kind = $("#sb-kind").value, prior = kind === "immovable" ? opt("sb-prior") : 0;
+        if (bad) { hint("sb_err_amount"); return; }
+        var gi = { region: reg, rel: rel, amount: amount, kind: kind, prior: prior }, g = S.gift(gi);
+        h = "<div class='big'><span>" + esc(t("sb_big_gift")) + "</span><strong>" + e(g.tax) + "</strong></div>";
+        h += "<p class='small'>" + esc(t("sb_share", { p: pct(g.effective) })) + "</p>";
+        h += kv(t("sb_r_value"), e(amount)) + kv(t("sb_r_table"), esc(t("sb_cat_gift_" + g.category)));
+        if (g.rate !== null) h += kv(t("sb_r_rate"), pm(g.rate));
+        if (g.prior) h += kv(t("sb_r_prior"), e(g.prior));
+        h += kv(t("sb_r_total_gift"), e(g.tax), "total") + kv(t("sb_r_net"), e(g.net));
+        h += chart([{ l: t("sb_r_net"), v: g.net }, { l: t("ch_tax"), v: g.tax }]);
+        h += table(S.REGIONS.map(function (x) { var y = S.gift({ region: x, rel: rel, amount: amount, kind: kind, prior: prior }); return { region: x, tax: y.tax, net: y.net }; }));
+        if (kind === "movable") { notes.push(t("sb_note_gift_mov", { r: pm(g.rate) })); notes.push(t("sb_note_gift_unreg")); }
+        else {
+          notes.push(t("sb_note_gift_imm"));
+          if (g.prior) notes.push(t("sb_note_gift_prior", { x: e(g.prior) }));
+          if (reg === "wallonia") notes.push(t("sb_note_gift_wa2028"));
+        }
+        if (rel === "cohabitant") notes.push(t("sb_note_gift_coh"));
+        notes.push(t("sb_note_gift_scope"));
+      } else {
+        var home = opt("sb-home"), imm = opt("sb-imm"), group = opt("sb-group");
+        if (bad) { hint("sb_err_amount"); return; }
+        if (home + imm > amount) { hint("sb_err_parts"); return; }
+        var ageRow = document.getElementById("sb-age-row"), ageV = $("#sb-age").value;
+        var age = ageRow && !ageRow.hidden && ageV !== "" ? parseInt(ageV, 10) : null;
+        var kidsRow = document.getElementById("sb-kids-row"), kids = kidsRow && !kidsRow.hidden ? parseInt($("#sb-kids").value, 10) || 0 : 0;
+        var o = { region: reg, rel: rel, amount: amount, imm: imm, home: home, age: age, kids: kids, group: group || null }, r = S.inherit(o);
+        h = "<div class='big'><span>" + esc(t("sb_big_inheritance")) + "</span><strong>" + e(r.tax) + "</strong></div>";
+        h += "<p class='small'>" + esc(t("sb_share", { p: pct(r.effective) })) + "</p>";
+        h += kv(t("sb_r_amount"), e(amount));
+        if (r.exemptHome) h += kv(t("sb_r_home"), "− " + e(r.exemptHome)) + kv(t("sb_r_taxable"), e(r.taxable));
+        h += kv(t("sb_r_table"), esc(t("sb_cat_" + (reg === "flanders" && r.category === "other" ? "other_fl" : r.category))));
+        if (r.immovable) h += kv(t("sb_r_mov"), e(r.movable)) + kv(t("sb_r_imm"), e(r.immovable));
+        if (r.abatement && reg !== "flanders") h += kv(t("sb_r_abatement"), e(r.abatement));
+        if (r.partnerAbatement) h += kv(t("sb_r_partner"), e(r.partnerAbatement));
+        if (r.global) h += kv(t("sb_r_group"), e(r.groupTotal)) + kv(t("sb_r_gtax"), e(r.groupTax));
+        if (r.credit || r.u21 || r.kidsRed) {
+          h += kv(t("sb_r_gross"), e(r.gross));
+          if (r.credit) h += kv(t("sb_r_credit"), "− " + e(r.credit));
+          if (r.u21) h += kv(t("sb_r_u21"), "− " + e(r.u21));
+          if (r.kidsRed) h += kv(t("sb_r_kids"), "− " + e(r.kidsRed));
+        }
+        h += kv(t("sb_r_total_inheritance"), e(r.tax), "total") + kv(t("sb_r_net"), e(r.net));
+        h += chart([{ l: t("sb_r_net"), v: r.net }, { l: t("ch_tax"), v: r.tax }]);
+        h += table(S.REGIONS.map(function (x) { var y = S.inherit({ region: x, rel: rel, amount: amount, imm: imm, home: home, age: age, kids: kids, group: group || null }); return { region: x, tax: y.tax, net: y.net }; }));
+        if (r.exemptHome) notes.push(t("sb_note_home_ex_" + reg, { x: e(r.exemptHome) }));
+        else if (home && (rel === "spouse" || rel === "cohabitant")) notes.push(t("sb_note_home_no"));
+        if (reg === "wallonia") {
+          if (r.category === "direct") {
+            var dw = [t("sb_ab_base_wallonia")];
+            if (r.taxable <= 12500000) dw.push(t("sb_ab_extra"));
+            if (r.years) dw.push(t("sb_ab_u21", { n: r.years }));
+            notes.push(t("sb_note_ab_wallonia", { x: e(r.abatement), d: dw.length > 1 ? " (" + dw.join(" + ") + ")" : "" }));
+          }
+          if (rel === "cohabitant") notes.push(t("sb_note_wa_coh"));
+        } else if (reg === "brussels") {
+          if (r.category === "direct") {
+            var db = [t("sb_ab_base_brussels")];
+            if (r.years) db.push(t("sb_ab_u21", { n: r.years }));
+            notes.push(t("sb_note_ab_brussels", { x: e(r.abatement), d: db.length > 1 ? " (" + db.join(" + ") + ")" : "" }));
+          }
+          if (r.global) notes.push(t("sb_note_br_glob", { g: e(r.groupTotal), t: e(r.groupTax) }));
+        } else {
+          if (r.immovable) notes.push(t("sb_note_fl_split", { m: e(r.movable), i: e(r.immovable) }));
+          if (r.partnerAbatement) notes.push(t("sb_note_fl_partner", { x: e(r.partnerAbatement) }));
+          if (r.global) notes.push(t("sb_note_fl_glob", { g: e(r.groupTotal), t: e(r.groupTax) }));
+          if (r.credit) notes.push(t("sb_note_fl_credit", { x: e(r.credit) }));
+          if (r.u21) notes.push(t("sb_note_fl_u21", { n: r.years, x: e(r.u21) }));
+          if (r.category !== "direct") notes.push(t("sb_note_fl_single"));
+        }
+        if (r.kidsRed) notes.push(t("sb_note_kids", { n: kids, x: e(r.kidsRed) }));
+        if (reg !== "flanders" && (rel === "child" || rel === "direct")) notes.push(t("sb_note_direct_home"));
+        if (rel === "spouse") notes.push(t("sb_note_spouse_half"));
+        if (reg === "wallonia") notes.push(t("sb_note_wa_2028"));
+        notes.push(t("sb_note_scope"));
+      }
       notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
       out.innerHTML = h;
     }
@@ -10238,6 +10482,12 @@
       bind(["rb-price", "rb-region", "rb-type", "rb-own", "rb-core", "rb-mon", "rb-energy"], RegBE.render);
       RegBE.render();
     }
+    if (page === "succbe") {
+      var sbp = CP.prefillSb;
+      if (sbp) Object.keys(sbp).forEach(function (k) { var el = document.getElementById("sb-" + k); if (el) el.value = sbp[k]; });
+      bind(["sb-transfer", "sb-region", "sb-rel", "sb-amount", "sb-age", "sb-home", "sb-imm", "sb-group", "sb-kids", "sb-kind", "sb-prior"], SuccBE.render);
+      SuccBE.render();
+    }
     if (page === "casait") {
       var cip = CP.prefillCi;
       if (cip) Object.keys(cip).forEach(function (k) { var el = document.getElementById("ci-" + k); if (el) el.value = cip[k]; });
@@ -10454,6 +10704,6 @@
     }
   }
 
-  window.CalcPronto = { Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
