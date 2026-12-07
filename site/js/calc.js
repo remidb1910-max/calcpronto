@@ -4763,6 +4763,130 @@
     }
   };
 
+  // ------------------------------------------------------------ Montpellier rent control (encadrement des loyers)
+  // Same rules as the rentcontrolcitiesfr engine of the CalcPronto AI tools (loi ELAN art. 140; orders of the prefect of
+  // the Hérault: n° DDTM34-2025-06-15975 of 12 June 2025 for leases from 1 July 2025 to 30 June 2026, n°
+  // DDTM34-2026-06-17135 of June 2026 for leases from 1 July 2026, in force until 30 June 2027), with the grids of annex 1
+  // of the orders: maximum base rent = upper reference rent (tenths of € per m²) x living area (hundredths of m²), exact in
+  // tenths of a cent, truncated to the cent; lower reference rounded up, reference rounded half up. Rows [ref, upper,
+  // lower, furnished increase, furnished ref, upper, lower]; five construction periods; one grid for flats and houses. The
+  // grids come from the engine through CP.emp (build.py): no copy here.
+  var EncadrementMtp = {
+    ERAS: ["before_1946", "1946_1970", "1971_1990", "1991_2005", "after_2005"], ZONES: [1, 2, 3, 4, 5], MAXS: 100000, MAXR: 10000000,
+    T: function () { return CP.emp || { grids: {}, latest: "2026" }; },
+    vals: function (grid, zone, rooms, era, furn) {
+      var r = EncadrementMtp.T().grids[grid].all[String(zone)][String(rooms)][EncadrementMtp.ERAS.indexOf(era)];
+      return furn ? { min: r[6], ref: r[4], max: r[5], unit: r[3] } : { min: r[2], ref: r[0], max: r[1], unit: null };
+    },
+    // o: {zone (1-5), rooms (1-4), era, furn (bool), s (hundredths of m²), rent (cents or null), supp (cents or null),
+    //     dpe ('' or A-G), defect (bool), grid ('2026' | '2025')}
+    compute: function (o) {
+      var E = EncadrementMtp, g = E.T().grids[o.grid];
+      if (!g || E.ZONES.indexOf(o.zone) < 0 || E.ERAS.indexOf(o.era) < 0) return null;
+      var amt = Encadrement.amt, v = E.vals(o.grid, o.zone, o.rooms, o.era, o.furn);
+      var aMax = amt(v.max, o.s), aRef = amt(v.ref, o.s), aMin = amt(v.min, o.s);
+      var r = { v: v, max: aMax.floor, ref: aRef.half, min: aMin.ceil, year: 12 * aMax.floor, check: null, supp: null };
+      if (o.rent !== null && o.rent !== undefined) {
+        var above = o.rent * 10 > aMax.milli, below = o.rent * 10 < aMin.milli;
+        r.check = { status: above ? "above" : (below ? "below" : "within"), perM2: Encadrement.rdiv(o.rent * 100, o.s),
+                    excess: above ? o.rent - aMax.floor : 0, excessYear: above ? 12 * (o.rent - aMax.floor) : 0,
+                    margin: above ? 0 : aMax.floor - o.rent };
+      }
+      if (o.supp && r.check) {
+        var reasons = [];
+        if (r.check.status === "above") reasons.push("base_above_max");
+        else if (o.rent < aMax.floor) reasons.push("base_below_max");
+        if (o.dpe === "F" || o.dpe === "G") reasons.push("energy_class_f_g");
+        if (o.defect) reasons.push("listed_defect");
+        r.supp = { allowed: !reasons.length, reasons: reasons, total: o.rent + o.supp, totalPerM2: Encadrement.rdiv((o.rent + o.supp) * 100, o.s) };
+      }
+      r.byEra = E.ERAS.map(function (e) {
+        var vu = E.vals(o.grid, o.zone, o.rooms, e, false), vf = E.vals(o.grid, o.zone, o.rooms, e, true);
+        return { era: e, vide: vu.max, meuble: vf.max, videRent: amt(vu.max, o.s).floor, meubleRent: amt(vf.max, o.s).floor };
+      });
+      r.byZone = E.ZONES.map(function (z) { var vz = E.vals(o.grid, z, o.rooms, o.era, o.furn); return { zone: z, max: vz.max, rent: amt(vz.max, o.s).floor }; });
+      r.byRooms = [1, 2, 3, 4].map(function (k) { var vk = E.vals(o.grid, o.zone, k, o.era, o.furn); return { rooms: k, ref: vk.ref, max: vk.max, min: vk.min }; });
+      var prev = String(+o.grid - 1);
+      if (E.T().grids[prev]) {
+        var pv = E.vals(prev, o.zone, o.rooms, o.era, o.furn), pmax = amt(pv.max, o.s).floor;
+        r.prev = { grid: prev, max: pv.max, rent: pmax, change: aMax.floor - pmax, pct: Encadrement.rdiv((v.max - pv.max) * 10000, pv.max) };
+      } else r.prev = null;
+      return r;
+    },
+    render: function () {
+      var E = EncadrementMtp, out = $("#result"), m2 = Encadrement.m2, m2c = Encadrement.m2c;
+      var s = num($("#em-surface").value), rentIn = $("#em-rent").value.trim(), suppIn = $("#em-supp").value.trim();
+      var rent = rentIn === "" ? null : num(rentIn), supp = suppIn === "" ? null : num(suppIn);
+      if (!isFinite(s) || s <= 0 || (rent !== null && (!isFinite(rent) || rent <= 0)) || (supp !== null && (!isFinite(supp) || supp < 0))) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      var o = { zone: +$("#em-zone").value, rooms: +$("#em-rooms").value, era: $("#em-era").value,
+                furn: $("#em-type").value === "meuble", s: Math.round(s * 100), rent: rent === null ? null : Math.round(rent * 100),
+                supp: supp === null || supp === 0 ? null : Math.round(supp * 100), dpe: $("#em-dpe").value, defect: $("#em-defect").checked,
+                grid: $("#em-grid").value };
+      if (o.s > E.MAXS || (o.rent !== null && o.rent > E.MAXR) || (o.supp !== null && o.supp > E.MAXR)) { out.innerHTML = "<p class='hint'>" + esc(t("em_max")) + "</p>"; return; }
+      var r = E.compute(o);
+      if (!r) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("em_big") + "</span><strong>" + e(r.max) + "</strong></div>";
+      h += kv(t("em_ref_max"), m2(r.v.max));
+      h += kv(t("em_ref"), m2(r.v.ref) + " · " + e(r.ref));
+      h += kv(t("em_ref_min"), m2(r.v.min) + " · " + e(r.min));
+      h += kv(t("em_year"), e(r.year));
+      h += kv(t("em_where"), esc(t("em_where_val", { z: o.zone })));
+      h += kv(t("em_order"), esc(t("em_order_" + o.grid)));
+      if (r.check) {
+        var st = r.check.status;
+        h += "<p class='small'><b>" + esc(t(st === "above" ? "em_status_above" : st === "below" ? "em_status_below" : "em_status_within")) + "</b></p>";
+        h += kv(t("em_your_rent"), e(o.rent) + " · " + m2c(r.check.perM2));
+        if (st === "above") { h += kv(t("em_excess"), e(r.check.excess)); h += kv(t("em_excess_year"), e(r.check.excessYear), "total"); }
+        else h += kv(t("em_margin"), e(r.check.margin));
+      }
+      if (r.supp) {
+        h += kv(t("em_supp_total"), e(r.supp.total) + " · " + m2c(r.supp.totalPerM2));
+        if (r.supp.allowed) h += "<p class='small'>" + esc(t("em_supp_ok")) + "</p>";
+        else {
+          var why = r.supp.reasons.map(function (x) {
+            return x === "base_above_max" ? t("em_supp_base_above") : x === "base_below_max" ? t("em_supp_base_below")
+                 : x === "energy_class_f_g" ? t("em_supp_dpe", { c: o.dpe }) : t("em_supp_defect");
+          });
+          h += "<p class='small'>" + esc(t("em_supp_no", { r: why.join(" ; ") })) + "</p>";
+        }
+      }
+      h += "<p class='small'><b>" + esc(t("em_by_era")) + "</b></p><div class='table-wrap'><table class='data' id='em-by-era'><thead><tr><th>" + esc(t("em_col_era")) +
+           "</th><th>" + esc(t("em_col_vide")) + "</th><th>" + esc(t("em_col_meuble")) + "</th></tr></thead><tbody>";
+      r.byEra.forEach(function (b) {
+        var cur = function (x, furn) { return (b.era === o.era && furn === o.furn) ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("em_era_" + b.era)) + "</th><td>" + cur(e(b.videRent) + " (" + m2(b.vide) + ")", false) + "</td><td>" + cur(e(b.meubleRent) + " (" + m2(b.meuble) + ")", true) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("em_by_zone")) + "</b></p><div class='table-wrap'><table class='data' id='em-by-zone'><thead><tr><th>" + esc(t("em_col_zone")) +
+           "</th><th>" + esc(t("em_col_max_m2")) + "</th><th>" + esc(t("em_col_max_rent")) + "</th></tr></thead><tbody>";
+      r.byZone.forEach(function (b) {
+        var cur = function (x) { return b.zone === o.zone ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("em_zone_" + b.zone)) + "</th><td>" + cur(m2(b.max)) + "</td><td>" + cur(e(b.rent)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("em_by_rooms")) + "</b></p><div class='table-wrap'><table class='data' id='em-by-rooms'><thead><tr><th>" + esc(t("em_col_rooms")) +
+           "</th><th>" + esc(t("em_col_min")) + "</th><th>" + esc(t("em_col_ref")) + "</th><th>" + esc(t("em_col_max")) + "</th></tr></thead><tbody>";
+      r.byRooms.forEach(function (b) {
+        var cur = function (x) { return b.rooms === o.rooms ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("em_rooms_" + b.rooms)) + "</th><td>" + cur(fmt(b.min / 10, 1)) + "</td><td>" + cur(fmt(b.ref / 10, 1)) + "</td><td>" + cur(fmt(b.max / 10, 1)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [t("em_note_calc", { v: m2(r.v.max), s: fmt(o.s / 100, 2), x: e(r.max), z: o.zone })];
+      if (r.check && r.check.status === "above") notes.push(t("em_note_above"));
+      if (r.check && r.check.status === "below") notes.push(t("em_note_below"));
+      if (o.furn) notes.push(t("em_note_furn", { v: m2(r.v.unit) }));
+      if (r.prev) notes.push(t("em_note_prev", { v: m2(r.prev.max), x: e(r.prev.rent) }));
+      notes.push(t("em_note_all"));
+      notes.push(t("em_note_lease"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Lille, Hellemmes and Lomme rent control (encadrement des loyers)
   // Same rules as the rentcontrolcitiesfr engine of the CalcPronto AI tools (loi ELAN art. 140; orders of the prefect of
   // the Nord: 29 January 2025 for leases from 1 April 2025 to 31 March 2026, 10 February 2026 for leases from 1 April
@@ -10763,6 +10887,12 @@
       bind(["ey-zone", "ey-rooms", "ey-era", "ey-type", "ey-surface", "ey-grid", "ey-rent", "ey-supp", "ey-dpe", "ey-defect"], EncadrementLyon.render);
       EncadrementLyon.render();
     }
+    if (page === "encadrementmtp") {
+      var emp = CP.prefillEncadrementMtp;
+      if (emp) Object.keys(emp).forEach(function (k) { var el = document.getElementById("em-" + k); if (el) el.value = emp[k]; });
+      bind(["em-zone", "em-rooms", "em-era", "em-type", "em-surface", "em-grid", "em-rent", "em-supp", "em-dpe", "em-defect"], EncadrementMtp.render);
+      EncadrementMtp.render();
+    }
     if (page === "encadrementlille") {
       var eip = CP.prefillEncadrementLille;
       if (eip) Object.keys(eip).forEach(function (k) { var el = document.getElementById("ei-" + k); if (el) el.value = eip[k]; });
@@ -11097,6 +11227,6 @@
     }
   }
 
-  window.CalcPronto = { SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
