@@ -3221,6 +3221,149 @@
     }
   };
 
+  // ------------------------------------------------------------ Irish take-home pay (tax year 2026, PAYE employee)
+  // Same rules as the salaryie engine of the CalcPronto AI tools: income tax 20 % on the standard rate band (44,000,
+  // 48,000 or 53,000 EUR) and 40 % above, each rounded to the cent, less the tax credits (personal 2,000 or 4,000 EUR,
+  // Employee 2,000 EUR capped at 20 % of pay, Single Person Child Carer 1,900 EUR, Rent at its maximum), never below 0;
+  // pension contributions relieved up to 15-40 % of pay (by age) counted up to 115,000 EUR; USC (none up to 13,000 EUR,
+  // else 0.5 %, 2 %, 3 %, 8 % on the whole income, reduced 0.5 % / 2 % with a medical card up to 60,000 EUR), each band
+  // rounded to the cent; PRSI Class A on the weekly pay (salary / 52 rounded to the cent): none up to 352 EUR, else 4.2 %
+  // (39 weeks) then 4.35 % (13 weeks) less the PRSI Credit (12 EUR less one sixth of the pay above 352.01 EUR, up to
+  // 424 EUR, exact sixth rounded half up), Class J under 38 EUR. Integers: cents; rates in hundredths of a percent.
+  var SalaryIE = {
+    MIN: 10000, MAX: 1000000000,
+    BAND: { single: 4400000, single_parent: 4800000, married_one_income: 5300000 },
+    PERSONAL: { single: 200000, single_parent: 200000, married_one_income: 400000 },
+    EMPLOYEE: 200000, SPCCC: 190000, RENT: { single: 100000, single_parent: 100000, married_one_income: 200000 },
+    PLIM: [[30, 15], [40, 20], [50, 25], [55, 30], [60, 35], [null, 40]], PCAP: 11500000,
+    USC_EXEMPT: 1300000, USC: [[1201200, 50], [2870000, 200], [7004400, 300], [null, 800]], USC_RED: [[1201200, 50], [null, 200]], USC_RED_MAX: 6000000,
+    // [label, weeks, employee rate, employer up to 552 EUR, employer above, Class J employer]
+    PERIODS: [["until_30_september", 39, 420, 900, 1125, 70], ["from_1_october", 13, 435, 915, 1140, 85]],
+    STATUSES: ["single", "single_parent", "married_one_income"],
+    idiv: function (n, d) { var q = Math.floor(n / d); if (q * d > n) q--; else if ((q + 1) * d <= n) q++; return q; },
+    rhu: function (n, d) { var q = SalaryIE.idiv(n, d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    limitPct: function (age) { var L = SalaryIE.PLIM; for (var i = 0; i < L.length; i++) if (L[i][0] === null || age < L[i][0]) return L[i][1]; },
+    usc: function (inc, card) {
+      var E = SalaryIE;
+      if (inc <= E.USC_EXEMPT) return { exempt: true, reduced: false, bands: [], total: 0 };
+      var reduced = !!card && inc <= E.USC_RED_MAX, B = reduced ? E.USC_RED : E.USC, lo = 0, total = 0, rows = [];
+      for (var i = 0; i < B.length; i++) {
+        var hi = B[i][0] === null ? inc : Math.min(inc, B[i][0]);
+        if (hi <= lo) break;
+        var ch = E.rhu((hi - lo) * B[i][1], 10000);
+        rows.push({ from: lo, to: hi, rate: B[i][1], charge: ch }); total += ch; lo = hi;
+      }
+      return { exempt: false, reduced: reduced, bands: rows, total: total };
+    },
+    credit: function (w) { return (w <= 35200 || w > 42400) ? 0 : Math.min(1200, Math.max(0, SalaryIE.rhu(7200 - (w - 35201), 6))); },
+    week: function (w, rate) {
+      if (w < 3800) return { sub: "J", prsi: 0, credit: 0, charge: 0 };
+      if (w <= 35200) return { sub: "A0", prsi: 0, credit: 0, charge: 0 };
+      var p = SalaryIE.rhu(w * rate, 10000), c = SalaryIE.credit(w);
+      return { sub: w <= 42400 ? "AX" : (w <= 55200 ? "AL" : "A1"), prsi: p, credit: c, charge: Math.max(0, p - c) };
+    },
+    prsi: function (gross) {
+      var E = SalaryIE, w = E.rhu(gross, 52), out = [], total = 0, emp = 0;
+      E.PERIODS.forEach(function (P) {
+        var x = E.week(w, P[2]), er = w < 3800 ? P[5] : (w <= 55200 ? P[3] : P[4]), ew = E.rhu(w * er, 10000);
+        out.push({ label: P[0], weeks: P[1], rate: P[2], sub: x.sub, prsi: x.prsi, credit: x.credit, charge: x.charge, total: P[1] * x.charge,
+                   erate: er, eweek: ew, etotal: P[1] * ew });
+        total += P[1] * x.charge; emp += P[1] * ew;
+      });
+      return { week: w, sub: out[0].sub, periods: out, total: total, employer: emp };
+    },
+    // o: {gross (cents a year), status, age (16-64), pct (pension, hundredths of a percent), card, rent (booleans)}
+    compute: function (o, noMarginal) {
+      var E = SalaryIE;
+      if (!(o.gross >= E.MIN)) return { error: "min" };
+      if (o.gross > E.MAX) return { error: "max" };
+      if (!(Math.floor(o.age) === o.age && o.age >= 16 && o.age <= 64)) return { error: "age" };
+      if (!(Math.floor(o.pct) === o.pct && o.pct >= 0 && o.pct <= 10000)) return { error: "pension" };
+      if (E.STATUSES.indexOf(o.status) < 0) return { error: "input" };
+      var g = o.gross, pension = E.rhu(g * o.pct, 10000), lp = E.limitPct(o.age), limit = E.idiv(Math.min(g, E.PCAP) * lp, 100);
+      var relieved = Math.min(pension, limit), taxable = g - relieved, band = E.BAND[o.status];
+      var std = Math.min(taxable, band), high = Math.max(0, taxable - band), t20 = E.rhu(std * 20, 100), t40 = E.rhu(high * 40, 100), gt = t20 + t40;
+      var cr = { personal: E.PERSONAL[o.status], employee: Math.min(E.EMPLOYEE, E.rhu(g * 20, 100)), spccc: o.status === "single_parent" ? E.SPCCC : 0,
+                 rent: o.rent ? E.RENT[o.status] : 0 };
+      cr.total = cr.personal + cr.employee + cr.spccc + cr.rent;
+      var tax = Math.max(0, gt - cr.total), u = E.usc(g, o.card), p = E.prsi(g), ded = tax + u.total + p.total, net = g - pension - ded;
+      var r = { gross: g, status: o.status, age: o.age, pct: o.pct, card: !!o.card, rent: !!o.rent, pension: pension, limitPct: lp, limit: limit,
+                relieved: relieved, notRelieved: pension - relieved, taxable: taxable, band: band, std: std, high: high, t20: t20, t40: t40, grossTax: gt,
+                cr: cr, tax: tax, usc: u, prsi: p, ded: ded, net: net, monthly: E.rhu(net, 12), weekly: E.rhu(net, 52),
+                monthlyOct: E.rhu(g - pension - tax - u.total - 52 * p.periods[1].charge, 12), eff: E.rhu(ded * 10000, g),
+                employerPrsi: p.employer, employerCost: g + p.employer };
+      if (!noMarginal) {
+        var b = E.compute({ gross: g + 10000, status: o.status, age: o.age, pct: o.pct, card: o.card, rent: o.rent }, true);
+        r.marginal = b.ded - ded;          // tax, USC and PRSI on 100 EUR more, in cents = rate in hundredths of a percent
+      }
+      return r;
+    },
+    render: function () {
+      var E = SalaryIE, out = $("#result");
+      var gross = val("sie-gross");
+      if (!isFinite(gross) || gross <= 0) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var cents = Math.round(gross * 100);
+      if (Math.abs(gross * 100 - cents) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("sie_err_min")) + "</p>"; return; }
+      var age = $("#sie-age").value.trim() === "" ? 35 : val("sie-age");
+      if (!isFinite(age)) { out.innerHTML = "<p class='hint'>" + esc(t("sie_err_age")) + "</p>"; return; }
+      var pv = $("#sie-pension").value.trim() === "" ? 0 : val("sie-pension"), pct = Math.round(pv * 100);
+      if (!isFinite(pv) || Math.abs(pv * 100 - pct) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("sie_err_pension")) + "</p>"; return; }
+      var r = E.compute({ gross: cents, status: $("#sie-status").value, age: age, pct: pct, card: $("#sie-card").checked, rent: $("#sie-rent").checked });
+      if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("sie_err_" + r.error)) + "</p>"; return; }
+      var g = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pc = function (bp) { return fmt(bp / 100, 2) + sp + "%"; };
+      var kv = function (k, v, cls2) { return "<div class='kv" + (cls2 ? " " + cls2 : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("sie_big")) + "</span><strong>" + g(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("sie_month", { m: g(r.monthly), w: g(r.weekly) })) + "</p>";
+      h += "<p class='small'>" + esc(t("sie_oct", { m: g(r.monthlyOct) })) + "</p>";
+      h += kv(t("sie_gross_l"), g(r.gross));
+      if (r.pension) h += kv(t("sie_pension_l"), "− " + g(r.pension));
+      h += kv(t("sie_tax"), "− " + g(r.tax));
+      h += kv(t("sie_usc"), "− " + g(r.usc.total));
+      h += kv(t("sie_prsi"), "− " + g(r.prsi.total));
+      h += kv(t("sie_net_l"), g(r.net), "total");
+      h += chart([{ l: t("ch_net"), v: r.net }, { l: t("sie_ch_tax"), v: r.tax }, { l: t("sie_ch_usc") + " + " + t("sie_ch_prsi"), v: r.usc.total + r.prsi.total },
+                  { l: t("sie_ch_pension"), v: r.pension }]);
+      var row = function (k, v) { return "<tr><td>" + esc(k) + "</td><td>" + v + "</td></tr>"; };
+      h += "<h3>" + esc(t("sie_it_h")) + "</h3><div class='table-wrap'><table class='data' id='sie-it'><tbody>";
+      h += row(t("sie_r_taxable"), g(r.taxable)) + row(t("sie_r_band"), g(r.band));
+      h += row(t("sie_r_20", { v: g(r.std) }), g(r.t20)) + row(t("sie_r_40", { v: g(r.high) }), g(r.t40));
+      h += row(t("sie_r_gross_tax"), g(r.grossTax));
+      h += row(t("sie_r_personal"), "− " + g(r.cr.personal)) + row(t("sie_r_employee"), "− " + g(r.cr.employee));
+      if (r.cr.spccc) h += row(t("sie_r_spccc"), "− " + g(r.cr.spccc));
+      if (r.cr.rent) h += row(t("sie_r_rent"), "− " + g(r.cr.rent));
+      h += "<tr><th>" + esc(t("sie_r_tax")) + "</th><th>" + g(r.tax) + "</th></tr></tbody></table></div>";
+      h += "<h3>" + esc(t("sie_usc_h")) + "</h3><div class='table-wrap'><table class='data' id='sie-usc'><tbody>";
+      if (r.usc.exempt) h += row(t("sie_u_exempt"), g(0));
+      r.usc.bands.forEach(function (b) { h += row(t("sie_u_band", { r: pc(b.rate), a: g(b.from), b: g(b.to) }), g(b.charge)); });
+      h += "<tr><th>" + esc(t("sie_u_total")) + "</th><th>" + g(r.usc.total) + "</th></tr></tbody></table></div>";
+      h += "<h3>" + esc(t("sie_prsi_h", { w: g(r.prsi.week) })) + "</h3><div class='table-wrap'><table class='data' id='sie-prsi'><thead><tr><th>" + esc(t("sie_col_period"))
+         + "</th><th>" + esc(t("sie_col_weekly")) + "</th><th>" + esc(t("sie_col_weeks")) + "</th><th>" + esc(t("sie_col_total")) + "</th></tr></thead><tbody>";
+      r.prsi.periods.forEach(function (x) {
+        h += "<tr><td>" + esc(t("sie_p_" + x.label, { r: pc(x.rate) })) + "</td><td>" + g(x.charge) + "</td><td>" + x.weeks + "</td><td>" + g(x.total) + "</td></tr>";
+      });
+      h += "<tr><th>" + esc(t("sie_p_total")) + "</th><th></th><th>52</th><th>" + g(r.prsi.total) + "</th></tr></tbody></table></div>";
+      h += "<h3>" + esc(t("sie_rates_h")) + "</h3><div class='table-wrap'><table class='data' id='sie-rates'><tbody>";
+      h += row(t("sie_eff"), pc(r.eff)) + row(t("sie_marg"), pc(r.marginal)) + row(t("sie_emp_prsi"), g(r.employerPrsi)) + row(t("sie_emp_cost"), g(r.employerCost));
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.tax === 0) notes.push(t("sie_note_notax"));
+      if (r.usc.exempt) notes.push(t("sie_note_nousc"));
+      if (r.usc.reduced) notes.push(t("sie_note_reduced")); else if (r.card) notes.push(t("sie_note_card_over"));
+      if (r.prsi.sub === "A0") notes.push(t("sie_note_a0"));
+      if (r.prsi.sub === "AX") notes.push(t("sie_note_ax"));
+      if (r.prsi.sub === "J") notes.push(t("sie_note_j"));
+      if (r.notRelieved) notes.push(t("sie_note_pen_cap", { v: g(r.relieved), p: r.limitPct })); else if (r.pension) notes.push(t("sie_note_pen"));
+      if (r.rent) notes.push(t("sie_note_rent"));
+      if (r.status === "single_parent") notes.push(t("sie_note_sp"));
+      if (r.status === "married_one_income") notes.push(t("sie_note_married"));
+      notes.push(t("sie_note_prsi"));
+      notes.push(t("sie_note_year"));
+      notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Dutch net pay (rules of 2026)
   // Same rules as the salarynl engine of the CalcPronto AI tools: monthly wage tax and national insurance contributions
   // (loonheffing) of the white monthly table 2026 of the Belastingdienst (Rekenvoorschriften 2026: annual wage = monthly
@@ -9823,6 +9966,12 @@
       bind(["spt-gross", "spt-sit", "spt-deps", "spt-jovem"], SalaryPT.render);
       SalaryPT.render();
     }
+    if (page === "salaryie") {
+      var si2 = CP.prefillSie;
+      if (si2) { $("#sie-gross").value = si2.gross; $("#sie-status").value = si2.status; $("#sie-age").value = si2.age; $("#sie-pension").value = si2.pension; }
+      bind(["sie-gross", "sie-status", "sie-age", "sie-pension", "sie-card", "sie-rent"], SalaryIE.render);
+      SalaryIE.render();
+    }
     if (page === "salarynl") {
       var sl = CP.prefillNl;
       if (sl) { $("#nl-gross").value = sl.gross; $("#nl-holiday").value = sl.holiday; $("#nl-pension").value = sl.pension; $("#nl-expat").value = sl.expat; $("#nl-age").value = sl.age; }
@@ -10182,6 +10331,6 @@
     }
   }
 
-  window.CalcPronto = { Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
