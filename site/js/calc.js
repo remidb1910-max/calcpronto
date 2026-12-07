@@ -4512,6 +4512,133 @@
     }
   };
 
+  // ------------------------------------------------------------ Bordeaux rent control (encadrement des loyers à Bordeaux)
+  // Same rules as the rentcontrolcitiesfr engine of the CalcPronto AI tools (loi ELAN art. 140; orders of the prefect of
+  // the Gironde of 20 June 2025 and 6 July 2026, the latter extended on 24 November 2026): maximum base rent = upper
+  // reference rent (tenths of € per m²) x living area (hundredths of m²), exact in tenths of a cent, truncated to the
+  // cent; lower reference rounded up, reference rounded half up. Rows as printed in the annexes: flats [ref, upper,
+  // lower, furnished increase, furnished ref, upper, lower], houses [house increase, flat ref, then the same 7]. The
+  // grids come from the engine through CP.ebp (build.py): no copy here.
+  var EncadrementBdx = {
+    ERAS: ["before_1946", "1946_1970", "1971_1990", "after_1990"], ZONES: [1, 2, 3, 4], MAXS: 100000, MAXR: 10000000,
+    T: function () { return CP.ebp || { grids: {}, latest: "2026" }; },
+    vals: function (grid, housing, zone, rooms, era, furn) {
+      var r = EncadrementBdx.T().grids[grid][housing][String(zone)][String(rooms)][EncadrementBdx.ERAS.indexOf(era)], hu = null;
+      if (housing === "house") { hu = r[0]; r = r.slice(2); }
+      return furn ? { min: r[6], ref: r[4], max: r[5], unit: r[3], house: hu } : { min: r[2], ref: r[0], max: r[1], unit: null, house: hu };
+    },
+    // o: {zone (1-4), housing ('apartment' | 'house'), rooms (1-4), era, furn (bool), s (hundredths of m²), rent (cents or
+    //     null), supp (cents or null), dpe ('' or A-G), defect (bool), grid ('2026' | '2025')}
+    compute: function (o) {
+      var E = EncadrementBdx, g = E.T().grids[o.grid];
+      if (!g || E.ZONES.indexOf(o.zone) < 0) return null;
+      var amt = Encadrement.amt, v = E.vals(o.grid, o.housing, o.zone, o.rooms, o.era, o.furn);
+      var aMax = amt(v.max, o.s), aRef = amt(v.ref, o.s), aMin = amt(v.min, o.s);
+      var r = { v: v, max: aMax.floor, ref: aRef.half, min: aMin.ceil, year: 12 * aMax.floor, check: null, supp: null };
+      if (o.rent !== null && o.rent !== undefined) {
+        var above = o.rent * 10 > aMax.milli, below = o.rent * 10 < aMin.milli;
+        r.check = { status: above ? "above" : (below ? "below" : "within"), perM2: Encadrement.rdiv(o.rent * 100, o.s),
+                    excess: above ? o.rent - aMax.floor : 0, excessYear: above ? 12 * (o.rent - aMax.floor) : 0,
+                    margin: above ? 0 : aMax.floor - o.rent };
+      }
+      if (o.supp && r.check) {
+        var reasons = [];
+        if (r.check.status === "above") reasons.push("base_above_max");
+        else if (o.rent < aMax.floor) reasons.push("base_below_max");
+        if (o.dpe === "F" || o.dpe === "G") reasons.push("energy_class_f_g");
+        if (o.defect) reasons.push("listed_defect");
+        r.supp = { allowed: !reasons.length, reasons: reasons, total: o.rent + o.supp, totalPerM2: Encadrement.rdiv((o.rent + o.supp) * 100, o.s) };
+      }
+      r.byEra = E.ERAS.map(function (e) {
+        var vu = E.vals(o.grid, o.housing, o.zone, o.rooms, e, false), vf = E.vals(o.grid, o.housing, o.zone, o.rooms, e, true);
+        return { era: e, vide: vu.max, meuble: vf.max, videRent: amt(vu.max, o.s).floor, meubleRent: amt(vf.max, o.s).floor };
+      });
+      r.byZone = E.ZONES.map(function (z) { var vz = E.vals(o.grid, o.housing, z, o.rooms, o.era, o.furn); return { zone: z, max: vz.max, rent: amt(vz.max, o.s).floor }; });
+      r.byRooms = [1, 2, 3, 4].map(function (k) { var vk = E.vals(o.grid, o.housing, o.zone, k, o.era, o.furn); return { rooms: k, ref: vk.ref, max: vk.max, min: vk.min }; });
+      var oh = o.housing === "apartment" ? "house" : "apartment", vo = E.vals(o.grid, oh, o.zone, o.rooms, o.era, o.furn);
+      r.other = { housing: oh, max: vo.max, rent: amt(vo.max, o.s).floor };
+      var prev = String(+o.grid - 1);
+      if (E.T().grids[prev]) {
+        var pv = E.vals(prev, o.housing, o.zone, o.rooms, o.era, o.furn), pmax = amt(pv.max, o.s).floor;
+        r.prev = { grid: prev, max: pv.max, rent: pmax, change: aMax.floor - pmax, pct: Encadrement.rdiv((v.max - pv.max) * 10000, pv.max) };
+      } else r.prev = null;
+      return r;
+    },
+    render: function () {
+      var E = EncadrementBdx, out = $("#result"), m2 = Encadrement.m2, m2c = Encadrement.m2c;
+      var s = num($("#eb-surface").value), rentIn = $("#eb-rent").value.trim(), suppIn = $("#eb-supp").value.trim();
+      var rent = rentIn === "" ? null : num(rentIn), supp = suppIn === "" ? null : num(suppIn);
+      if (!isFinite(s) || s <= 0 || (rent !== null && (!isFinite(rent) || rent <= 0)) || (supp !== null && (!isFinite(supp) || supp < 0))) {
+        out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return;
+      }
+      var o = { zone: +$("#eb-zone").value, housing: $("#eb-housing").value, rooms: +$("#eb-rooms").value, era: $("#eb-era").value,
+                furn: $("#eb-type").value === "meuble", s: Math.round(s * 100), rent: rent === null ? null : Math.round(rent * 100),
+                supp: supp === null || supp === 0 ? null : Math.round(supp * 100), dpe: $("#eb-dpe").value, defect: $("#eb-defect").checked,
+                grid: $("#eb-grid").value };
+      if (o.s > E.MAXS || (o.rent !== null && o.rent > E.MAXR) || (o.supp !== null && o.supp > E.MAXR)) { out.innerHTML = "<p class='hint'>" + esc(t("eb_max")) + "</p>"; return; }
+      var r = E.compute(o);
+      if (!r) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + t("eb_big") + "</span><strong>" + e(r.max) + "</strong></div>";
+      h += kv(t("eb_ref_max"), m2(r.v.max));
+      h += kv(t("eb_ref"), m2(r.v.ref) + " · " + e(r.ref));
+      h += kv(t("eb_ref_min"), m2(r.v.min) + " · " + e(r.min));
+      h += kv(t("eb_year"), e(r.year));
+      h += kv(t("eb_where"), esc(t("eb_where_val", { z: o.zone, h: t("eb_hw_" + o.housing) })));
+      h += kv(t("eb_order"), esc(t("eb_order_" + o.grid)));
+      if (r.check) {
+        var st = r.check.status;
+        h += "<p class='small'><b>" + esc(t(st === "above" ? "eb_status_above" : st === "below" ? "eb_status_below" : "eb_status_within")) + "</b></p>";
+        h += kv(t("eb_your_rent"), e(o.rent) + " · " + m2c(r.check.perM2));
+        if (st === "above") { h += kv(t("eb_excess"), e(r.check.excess)); h += kv(t("eb_excess_year"), e(r.check.excessYear), "total"); }
+        else h += kv(t("eb_margin"), e(r.check.margin));
+      }
+      if (r.supp) {
+        h += kv(t("eb_supp_total"), e(r.supp.total) + " · " + m2c(r.supp.totalPerM2));
+        if (r.supp.allowed) h += "<p class='small'>" + esc(t("eb_supp_ok")) + "</p>";
+        else {
+          var why = r.supp.reasons.map(function (x) {
+            return x === "base_above_max" ? t("eb_supp_base_above") : x === "base_below_max" ? t("eb_supp_base_below")
+                 : x === "energy_class_f_g" ? t("eb_supp_dpe", { c: o.dpe }) : t("eb_supp_defect");
+          });
+          h += "<p class='small'>" + esc(t("eb_supp_no", { r: why.join(" ; ") })) + "</p>";
+        }
+      }
+      h += kv(t("eb_other_" + r.other.housing), e(r.other.rent) + " · " + m2(r.other.max));
+      h += "<p class='small'><b>" + esc(t("eb_by_era")) + "</b></p><div class='table-wrap'><table class='data' id='eb-by-era'><thead><tr><th>" + esc(t("eb_col_era")) +
+           "</th><th>" + esc(t("eb_col_vide")) + "</th><th>" + esc(t("eb_col_meuble")) + "</th></tr></thead><tbody>";
+      r.byEra.forEach(function (b) {
+        var cur = function (x, furn) { return (b.era === o.era && furn === o.furn) ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("eb_era_" + b.era)) + "</th><td>" + cur(e(b.videRent) + " (" + m2(b.vide) + ")", false) + "</td><td>" + cur(e(b.meubleRent) + " (" + m2(b.meuble) + ")", true) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("eb_by_zone")) + "</b></p><div class='table-wrap'><table class='data' id='eb-by-zone'><thead><tr><th>" + esc(t("eb_col_zone")) +
+           "</th><th>" + esc(t("eb_col_max_m2")) + "</th><th>" + esc(t("eb_col_max_rent")) + "</th></tr></thead><tbody>";
+      r.byZone.forEach(function (b) {
+        var cur = function (x) { return b.zone === o.zone ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("eb_zone_" + b.zone)) + "</th><td>" + cur(m2(b.max)) + "</td><td>" + cur(e(b.rent)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("eb_by_rooms")) + "</b></p><div class='table-wrap'><table class='data' id='eb-by-rooms'><thead><tr><th>" + esc(t("eb_col_rooms")) +
+           "</th><th>" + esc(t("eb_col_min")) + "</th><th>" + esc(t("eb_col_ref")) + "</th><th>" + esc(t("eb_col_max")) + "</th></tr></thead><tbody>";
+      r.byRooms.forEach(function (b) {
+        var cur = function (x) { return b.rooms === o.rooms ? "<b>" + x + "</b>" : x; };
+        h += "<tr><th>" + esc(t("eb_rooms_" + b.rooms)) + "</th><td>" + cur(fmt(b.min / 10, 1)) + "</td><td>" + cur(fmt(b.ref / 10, 1)) + "</td><td>" + cur(fmt(b.max / 10, 1)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [t("eb_note_calc", { v: m2(r.v.max), s: fmt(o.s / 100, 2), x: e(r.max), z: o.zone })];
+      if (r.check && r.check.status === "above") notes.push(t("eb_note_above"));
+      if (r.check && r.check.status === "below") notes.push(t("eb_note_below"));
+      if (o.housing === "house") notes.push(t("eb_note_house", { v: m2(r.v.house) }));
+      if (o.furn) notes.push(t("eb_note_furn", { v: m2(r.v.unit) }));
+      if (r.prev) notes.push(t("eb_note_prev", { v: m2(r.prev.max), x: e(r.prev.rent) }));
+      notes.push(t("eb_note_lease"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French late payment penalties (pénalités de retard)
   // Same rules as the latepayfr engine of the CalcPronto AI tools (code de commerce L441-10 and D441-5, code de la
   // commande publique R2192-31 to D2192-35): penalties = amount (cents, including VAT) x rate (hundredths of a percent)
@@ -10376,6 +10503,12 @@
       bind(["el-quartier", "el-rooms", "el-era", "el-type", "el-surface", "el-grid", "el-rent", "el-supp", "el-dpe", "el-defect"], Encadrement.render);
       Encadrement.render();
     }
+    if (page === "encadrementbdx") {
+      var ebp = CP.prefillEncadrementBdx;
+      if (ebp) Object.keys(ebp).forEach(function (k) { var el = document.getElementById("eb-" + k); if (el) el.value = ebp[k]; });
+      bind(["eb-zone", "eb-housing", "eb-rooms", "eb-era", "eb-type", "eb-surface", "eb-grid", "eb-rent", "eb-supp", "eb-dpe", "eb-defect"], EncadrementBdx.render);
+      EncadrementBdx.render();
+    }
     if (page === "irl") {
       var rvp = CP.prefillIrl;
       if (rvp) Object.keys(rvp).forEach(function (k) { var el = document.getElementById("rv-" + k); if (el) el.value = rvp[k]; });
@@ -10704,6 +10837,6 @@
     }
   }
 
-  window.CalcPronto = { SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
