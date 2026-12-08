@@ -463,3 +463,8 @@ html[lang=fr] .hero-art{background-image:url(/img/hero-fr.svg)}html[lang=en] .he
 .burger span{background:#26302a}
 @media(max-width:640px){.card{padding:16px}.stay-row input{min-width:0;padding-left:8px;padding-right:8px}.grid{gap:12px}}
 .next .btn,.offer em{border-radius:16px}
+/* Offre partenaire dans le résultat (BACKLOG R1, 08/12/2026) : une ligne reliée au chiffre, encadré blanc, mention « Publicité » visible */
+.action.offer-line{margin:14px 0 18px;padding:14px 16px;gap:8px}
+.action.offer-line p{margin:0;font-size:1rem;line-height:1.45}
+.action.offer-line .cta{display:inline-block;align-self:flex-start;font-size:1rem;padding:10px 18px;text-align:left}
+.grid>.card:last-child .action.offer-line p{color:#26302a}.grid>.card:last-child .action.offer-line .partner-tag{color:#5b665f}

@@ -64,6 +64,19 @@
     list.forEach(function (x) { h += "<li><span>" + esc(x.text) + "</span><a class='btn' href='" + esc(x.url) + "'>" + esc(x.label) + "</a></li>"; });
     return h + "</ul></div>";
   }
+  // Partner offer inside the result (CP.offer, set by build.py from content/result_offers.py): ONE line that repeats the
+  // visitor's figure, the visible "advertisement" label and one sponsored link. `variant` picks the sentence, `vars`
+  // fills it ({x} amount, {n} days, {d} date). Nothing in the embedded calculators (/embed/, shown on other sites).
+  function offerLine(variant, vars) {
+    var o = CP.offer, s = o && o.text && o.text[variant];
+    if (!s || (document.body && document.body.classList.contains("embed"))) return "";
+    Object.keys(vars || {}).forEach(function (k) { s = s.split("{" + k + "}").join(vars[k]); });
+    return "<div class='action offer-line' data-offer='" + esc(o.key) + "'><small class='partner-tag'>" + esc(o.tag) + "</small><p>" + esc(s) +
+      "</p><a class='cta' href='" + esc(o.url) + "' rel='sponsored nofollow noopener' target='_blank'>" + esc(o.cta) + "</a></div>";
+  }
+  function longDate(n) {
+    return new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(n * 86400000));
+  }
   function currency() { var el = document.getElementById("currency"); return el ? el.value : (CP.currency || "EUR"); }
 
   // Dates as day numbers (UTC) to avoid time-zone and DST issues.
@@ -209,6 +222,7 @@
       var h = "<div class='kv'><span>" + t("net_amount") + "</span><b>" + money(net, c) + "</b></div>";
       h += "<div class='kv'><span>" + t("vat_amount", { rate: fmt(rate, rate % 1 ? 1 : 0) }) + "</span><b>" + money(vat, c) + "</b></div>";
       h += "<div class='big'><span>" + t("gross_amount") + "</span><strong>" + money(gross, c) + "</strong></div>";
+      if ($("#vat-country").value === "FR" && vat > 0) h += offerLine("main", { x: money(vat, c) });  // French rules: France only
       h += "<p class='small'>" + (mode === "net" ? t("vat_formula_net", { rate: fmt(rate, rate % 1 ? 1 : 0) }) : t("vat_formula_gross", { rate: fmt(rate, rate % 1 ? 1 : 0) })) + "</p>";
       h += tips({ fr: $("#vat-country").value === "FR" });              // French rules: only when France is selected
       out.innerHTML = h;
@@ -275,13 +289,14 @@
       var control = dayNum($("#sch-control").value); if (isNaN(control)) control = todayNum();
       if (data.errors.length) { out.innerHTML = "<p class='warn'>" + data.errors.map(esc).join("<br>") + "</p>"; return; }
       var used = Schengen.usedOn(data.days, control), left = Math.max(Schengen.LIMIT - used, 0);
+      var entry = dayNum($("#sch-entry").value);
       var h = "<div class='big'><span>" + t("sch_days_left", { date: showDate(control) }) + "</span><strong>" + left + " / 90</strong></div>";
+      if (isNaN(entry) && left > 0) h += offerLine(left === 1 ? "left1" : "left", { n: String(left) });
       h += "<div class='kv'><span>" + t("sch_days_used") + "</span><b>" + used + "</b></div>";
       h += "<div class='kv'><span>" + t("sch_window") + "</span><b>" + showDate(control - 179) + " " + showDate(control) + "</b></div>";
       if (used > 90) h += "<p class='warn'>" + t("sch_overstay", { n: used - 90 }) + "</p>";
       var inWin = data.days.filter(function (d) { return d >= control - 179 && d <= control; });
       if (inWin.length) h += "<div class='kv'><span>" + t("sch_next_release") + "</span><b>" + showDate(inWin[0] + 180) + "</b></div>";
-      var entry = dayNum($("#sch-entry").value);
       if (!isNaN(entry)) {
         var last = Schengen.latestExit(data.days, entry);
         if (last === null) {
@@ -289,6 +304,7 @@
           h += "<p class='warn'>" + t("sch_cannot_enter", { date: showDate(entry) }) + (nxt !== null ? " " + t("sch_earliest", { date: showDate(nxt) }) : "") + "</p>";
         } else {
           h += "<div class='big alt'><span>" + t("sch_latest_exit", { date: showDate(entry) }) + "</span><strong>" + showDate(last) + "</strong></div>";
+          h += offerLine("stay", { d: longDate(last) });
           h += "<div class='kv'><span>" + t("sch_max_days") + "</span><b>" + (last - entry + 1) + "</b></div>";
         }
       }
@@ -514,7 +530,7 @@
             (e.eligible ? money(e.amount, e.cur) + " " + t("eu_per_passenger") : t("eu_no_compensation")) + "</strong></div>";
           if (e.eligible && CP.claimUrl && !shownAction) {
             shownAction = true; stickyAmount = money(e.amount, e.cur) + " " + t("eu_per_passenger");
-            h += "<div class='action'><b>" + t("eu_claim_title") + "</b><a class='cta' href='" + esc(CP.claimUrl) + "' rel='sponsored nofollow noopener' target='_blank'>" + t("eu_claim_cta") + "</a><p class='small'>" + t("eu_claim_note") + "</p></div>";
+            h += "<div class='action'><b>" + esc(t("eu_claim_title_amt", { amount: stickyAmount })) + "</b><a class='cta' href='" + esc(CP.claimUrl) + "' rel='sponsored nofollow noopener' target='_blank'>" + t("eu_claim_cta") + "</a><p class='small'>" + t("eu_claim_note") + "</p></div>";
           }
           h += "<ul class='why'>" + e.why.map(function (k) { return "<li>" + t("eu_why_" + k) + "</li>"; }).join("") + "</ul>";
           if (e.reduction) h += "<p class='small'>" + t("eu_" + e.reduction, { min: money(e.amount / 2, e.cur) }) + "</p>";
@@ -741,6 +757,7 @@
       var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
       var co = fmt(r.e.coef / 10000, 4), s = r.s;
       var h = "<div class='big'><span>" + t("ec_big") + "</span><strong>" + e(r.cost) + "</strong></div>";
+      h += offerLine("main", { x: e(r.cost) });
       h += kv(t("ec_gross"), e(r.gross));
       h += kv(t("ec_before"), "+\u00a0" + e(r.e.total));
       if (r.e.red > 0) h += kv(t("ec_rgdu", { c: co }), "−\u00a0" + e(r.e.red));
@@ -851,6 +868,7 @@
       var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
       var h = "<div class='big'><span>" + esc(t("pg_big")) + "</span><strong>" + e(r.net) + "</strong></div>";
       h += "<p class='small'>" + esc(t("pg_share", { p: pc(E.div(r.net * 10000, r.revenue)) })) + "</p>";
+      if (r.net > 0) h += offerLine("main", { x: e(r.net) });
       h += kv(ca ? t("pg_revenue") : t("pg_revenue_tjm", { t: e(rate), d: fmt(halves / 2, halves % 2 ? 1 : 0) }), e(r.revenue));
       h += kv(t("pg_fees", { r: pf(o.feeMilli) }), "− " + e(r.fees));
       if (r.exp > 0) h += kv(t("pg_expenses"), "− " + e(r.exp));
@@ -1070,6 +1088,7 @@
       var h = "<div class='big'><span>" + esc(t("sa_big", { o: label[r.winner] })) + "</span><strong>" + e(wnet) + "</strong></div>";
       h += "<p class='small'>" + esc(t("sa_col_month")) + (CP.lang === "fr" ? " : " : ": ") + e(monthly(wnet)) + "</p>";
       if (r.err !== null) h += "<p class='warn'>" + esc(t("sa_err_salary", { g: e(r.err) })) + "</p>";
+      if (wnet > 0) h += offerLine(r.winner === "micro" ? "micro" : "company", { x: e(wnet) });
       h += "<div class='table-wrap'><table class='data' id='sa-compare'><thead><tr><th>" + t("sa_col_option") + "</th><th>" + t("sa_col_net") + "</th><th>" + t("sa_col_month") + "</th><th>" + t("sa_col_levies") + "</th><th>" + t("sa_col_q") + "</th></tr></thead><tbody>";
       function row(key, lab, x, q, off) {
         var strong = key === r.winner;
@@ -1445,6 +1464,7 @@
       var p = r.period, h = "";
       h += "<div class='big'><span>" + t(flat ? "me_net_vl" : "me_net") + "</span><strong>" + e(flat ? p.netAfter : p.net) + "</strong></div>";
       h += chart([{ l: t(flat ? "me_net_vl" : "me_net"), v: flat ? p.netAfter : p.net }, { l: t("ch_contrib"), v: p.total }, { l: t("ch_tax"), v: flat ? p.flat : 0 }]);
+      if ((flat ? p.netAfter : p.net) > 0) h += offerLine((flat ? "vl_" : "net_") + months, { x: e(flat ? p.netAfter : p.net) });
       h += "<div class='kv'><span>" + t("me_turnover") + "</span><b>" + e(p.turnover) + "</b></div>";
       if (r.acre) {
         h += "<div class='kv'><span>" + t("me_social_acre", { rate: rp(r.acre) }) + "</span><b>− " + e(Micro.pct(p.acreBase, r.acre)) + "</b></div>";
@@ -5097,6 +5117,7 @@
       h += kv(t("lp_ind"), e(r.ind));
       h += kv(t("lp_total_inv"), e(r.totalInv), "total");
       if (r.late && r.perDay !== null) h += kv(t("lp_per_day", { r: L.rate(r.periods[r.periods.length - 1].r) }), e(r.perDay));
+      if (r.total > 0) h += offerLine("main", { x: e(r.total) });     // under the figures, before the detail tables
       if (r.late) {
         h += "<p class='small'><b>" + esc(t("lp_periods")) + "</b></p><div class='table-wrap'><table class='data' id='lp-periods'><thead><tr><th>" + esc(t("lp_col_period")) +
              "</th><th>" + esc(t("lp_col_days")) + "</th><th>" + esc(t("lp_col_rate")) + "</th><th>" + esc(t("lp_col_pen")) + "</th></tr></thead><tbody>";
@@ -5272,6 +5293,7 @@
       h += kv(t("mg_r_kht"), M.coefText(r.kht));
       h += kv(t("mg_r_kttc"), M.coefText(r.kttc));
       if (r.margin >= 0) h += chart([{ l: t("mg_ch_cost"), v: r.cost }, { l: t("mg_ch_margin"), v: r.margin }, { l: t("mg_ch_vat"), v: r.vat }]);
+      if (r.margin > 0) h += offerLine("main", { x: e(r.margin) });   // under the figures (the margin per unit is one of them)
       if (r.qty > 1) {
         h += "<p class='small'><b>" + esc(t("mg_totals", { q: fmt(r.qty, 0) })) + "</b></p><div class='table-wrap'><table class='data' id='mg-totals'><thead><tr><th>" +
              esc(t("mg_col_item")) + "</th><th>" + esc(t("mg_col_total")) + "</th></tr></thead><tbody>";
@@ -5432,6 +5454,7 @@
         if (r.targetUnits !== null) h += kv(t("sr_r_target_units"), fmt(r.targetUnits, 0));
       }
       if (r.turnover !== null && r.profit >= 0) h += chart([{ l: t("sr_ch_var"), v: r.variable }, { l: t("sr_ch_fixed"), v: r.fixed }, { l: t("sr_ch_profit"), v: r.profit }]);
+      if (r.reachable && r.sr > 0) h += offerLine(per, { x: e(r.sr) });   // under the figures, before the notes
       var notes = [];
       if (!r.reachable) notes.push(t("sr_note_none"));
       else {
