@@ -56,12 +56,16 @@
     return "<div class='chart'><div class='chart-bar' aria-hidden='true'>" + bar + "</div><ul class='chart-legend'>" + legend + "</ul></div>";
   }
   // "What next" box under a result: links to the decision guides (CP.tips, set by build.py for the pages that have guides).
-  // A tip with a "when" key is shown only if flags[when] is true.
+  // A tip with a "when" key is shown only if flags[when] is true. A tip with "query": true gets flags.query appended to
+  // its link (the flight calculator passes its figures to the prefilled letter of the guide).
   function tips(flags) {
     var list = (CP.tips || []).filter(function (x) { return !x.when || (flags && flags[x.when]); });
     if (!list.length) return "";
     var h = "<div class='next'><b>" + esc(CP.tipsTitle || "") + "</b><ul>";
-    list.forEach(function (x) { h += "<li><span>" + esc(x.text) + "</span><a class='btn' href='" + esc(x.url) + "'>" + esc(x.label) + "</a></li>"; });
+    list.forEach(function (x) {
+      var url = x.url + (x.query && flags && flags.query ? "?" + flags.query : "");
+      h += "<li><span>" + esc(x.text) + "</span><a class='btn' href='" + esc(url) + "'>" + esc(x.label) + "</a></li>";
+    });
     return h + "</ul></div>";
   }
   // Partner offer inside the result (CP.offer, set by build.py from content/result_offers.py): ONE line that repeats the
@@ -425,6 +429,9 @@
       }
       list.innerHTML = exact.concat(other).slice(0, 12).map(function (it) { return "<option value='" + esc(it.label) + "'>"; }).join("");
     },
+    // "John F. Kennedy International Airport (JFK)": name and code of the airport, for the prefilled letter of the guide
+    // (notes in brackets and quotation marks dropped: the letter page accepts letters, digits and ( ) ' ’ . , - – / & only).
+    place: function (c) { return EU261.airports[c][3].replace(/\s*\[[^\]]*\]/g, "").replace(/["´]/g, "").replace(/\s+/g, " ").trim() + " (" + c + ")"; },
     code: function (v) {
       var m = /^\s*([A-Za-z]{3})\b/.exec(v || "");
       if (!m) return null;
@@ -537,6 +544,13 @@
         });
         if (res.regimes.length === 2) h += "<p class='small'>" + t("eu_both") + "</p>";
         h += "<p class='small'>" + t("eu_care_note") + "</p>";
+        // French pages: guides under the result (CP.tips); an EU261 compensation passes its figures to the letter guide.
+        var eu = res.results.EU261, q = "";
+        if (eu && eu.eligible) {
+          q = "de=" + encodeURIComponent(EU261.place(o)) + "&a=" + encodeURIComponent(EU261.place(d)) + "&km=" + Math.round(res.km) +
+            "&type=" + kind + "&montant=" + eu.amount + (kind === "delay" ? "&retard=" + p.delay : "");
+        }
+        h += tips({ eligible: !!(eu && eu.eligible), query: q, extra: kind !== "denied" && p.extraordinary, wait: kind === "delay" });
         out.innerHTML = h;
         EU261.sticky(stickyAmount);
       });

@@ -144,6 +144,9 @@ table.data td,table.data th{text-align:left;white-space:normal}
 .credit-warning{margin:10px 0 0;font-weight:700;font-size:.95rem}
 .note-box{background:var(--tint);border-left:4px solid var(--ink);padding:10px 14px}
 .guide .note-box{margin:22px 0}
+.letter textarea{display:block;width:100%;min-height:32em;margin:12px 0 0;padding:12px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:#fff;color:var(--text);font-size:.95rem;line-height:1.55;resize:vertical}
+.letter #letter-prefill{margin:12px 0 0}
+.cjeu-excuses .case-no{white-space:nowrap}
 .jump{margin:10px 0 18px}
 .flight-strip{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin:26px 0 8px;padding:14px 18px;border:2px solid var(--pen);background:#fff;text-decoration:none;color:var(--text)}
 .flight-strip .ft{flex:1 1 240px}
