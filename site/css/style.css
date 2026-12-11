@@ -252,7 +252,8 @@ body.embed.has-sticky{padding-bottom:0}
 .embed-brand{font-weight:800}
 
 /* ---- petits écrans ---- */
-@media (max-width:860px){
+/* menu replié jusqu'à 1180 px : au-delà de 860 px le menu déplié débordait (constaté le 11/12/2026, 5 langues) */
+@media (max-width:1240px){
 header.site .wrap{flex-wrap:wrap;min-height:56px}
 .burger{display:flex;flex-direction:column;gap:5px;justify-content:center;width:44px;height:44px;padding:10px;margin-left:6px;cursor:pointer;order:3}
 .burger span{display:block;height:2px;background:var(--ink);transition:transform .2s,opacity .2s}
@@ -268,8 +269,8 @@ nav.top{display:none;order:4;flex-basis:100%;width:100%;flex-direction:column;ga
 .dd[open] summary::after{border-color:var(--ink)}
 .dd-panel{position:static;border:0;padding:0 0 6px 8px;min-width:0}
 nav.top .dd-panel a{padding:10px 8px}
-.hero{padding:22px 0 4px}
 }
+@media (max-width:860px){.hero{padding:22px 0 4px}}
 @media (max-width:640px){
 body{font-size:16px}
 .card{padding:16px}
@@ -474,3 +475,39 @@ html[lang=fr] .hero-art{background-image:url(/img/hero-fr.svg)}html[lang=en] .he
 .action.offer-line p{margin:0;font-size:1rem;line-height:1.45}
 .action.offer-line .cta{display:inline-block;align-self:flex-start;font-size:1rem;padding:10px 18px;text-align:left}
 .grid>.card:last-child .action.offer-line p{color:#26302a}.grid>.card:last-child .action.offer-line .partner-tag{color:#5b665f}
+
+/* couche 3 : pays (content/countries.py) — drapeaux, choix du pays dans l'en-tête et sur l'accueil */
+.flag{border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12);flex:none;vertical-align:-2px}
+.cdd{position:relative;margin-left:10px;flex:none}
+.cdd summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#f5f5f7;font-size:.9rem;font-weight:500;color:#26302a;white-space:nowrap}
+.cdd summary::-webkit-details-marker{display:none}
+.cdd summary>span{display:inline-flex;align-items:center;gap:8px}
+.cdd summary::after{content:"";width:6px;height:6px;border-right:1.6px solid #26302a;border-bottom:1.6px solid #26302a;transform:rotate(45deg) translateY(-2px)}
+.cdd summary:focus-visible{outline:3px solid var(--cta);outline-offset:2px}
+.cdd-panel{position:absolute;top:calc(100% + 8px);left:0;z-index:40;min-width:230px;display:grid;padding:8px;background:#fff;border-radius:var(--rb);box-shadow:0 18px 50px rgba(0,0,0,.14)}
+.cdd-panel a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:#26302a;text-decoration:none;font-size:.95rem}
+.cdd-panel a:hover{background:var(--tint)}
+.cdd-panel a[aria-current]{font-weight:700}
+nav.top .dd-panel a[hidden]{display:none}
+.cbar{max-width:1040px;margin:26px auto 0;text-align:center}
+.cbar p{margin:0 0 12px;color:var(--muted);font-size:.95rem}
+.cbar .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.cbar a{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#f5f5f7;color:#26302a;font-size:.95rem;font-weight:500;text-decoration:none;white-space:nowrap}
+.cbar a small{color:#7c877f;font-weight:400}
+.cbar a:hover{background:#e9efe6}
+.cbar a.on{background:#26302a;color:#fff}
+.cbar a.on small{color:#cfe3c5}
+.cbar a:focus-visible{outline:3px solid var(--cta);outline-offset:2px}
+.hero .cbar:last-child{margin-bottom:36px}
+@media(min-width:1241px) and (max-width:1365px){html[lang=en] .cdd summary>span>span{display:none}}
+@media(min-width:1241px) and (max-width:1599px){html[lang=de] .cdd summary>span>span,html[lang=es] .cdd summary>span>span,html[lang=it] .cdd summary>span>span{display:none}}
+h2.chead{display:flex;align-items:center;justify-content:center;gap:14px}
+.topic.intl h3 .flag{margin-right:12px}
+@media(max-width:640px){
+.cdd{margin-left:auto}
+.cdd summary{padding:5px 10px;font-size:.85rem}
+.cdd-panel{left:auto;right:0}
+.cbar .row{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px}
+.cbar .row::-webkit-scrollbar{display:none}
+.cbar a{flex:none}
+}
