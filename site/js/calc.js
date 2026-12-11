@@ -7313,6 +7313,137 @@
     }
   };
 
+  // ------------------------------------------------------------ French corporate tax (impôt sur les sociétés) and net dividend
+  // Same rules as the corptaxfr engine of the CalcPronto AI tools: 15 % on the first 42 500 € of profit per twelve months
+  // (turnover brought back to twelve months at most 10 M€, capital fully paid up and held 75 % by individuals), 25 %
+  // above (CGI art. 219, BOFiP BOI-IS-LIQ-20-20); contribution sociale of 3.3 % of the tax above 763 000 € per twelve
+  // months, not due under 7 630 000 € of turnover (art. 235 ter ZC, BOI-IS-AUT-10-20); instalments: a quarter of the tax
+  // on the profit brought back to twelve months, none up to 3 000 € (BOI-IS-DECLA-20-10); dividend: 18.6 % social levies
+  // and 12.8 % flat income tax, or the progressive scale (IncomeTax) after the 40 % abatement and 6.8 % deductible CSG.
+  // Integers: euros for the company's taxes, cents for the profit and the dividend, hundredths of a percent.
+  var Isoc = {
+    CEIL: 42500, TMAX: 10000000, CSA: 763000, CSX: 7630000, IMIN: 3000, MAXP: 100000000, MAXO: 10000000, MAXT: 1000000000,
+    PS: 18600, PFU: 12800, ABAT: 40000, CSGD: 6800,
+    PROFITS: [10000, 20000, 30000, 42500, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 1000000],
+    div: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    pct: function (b, r) { return Isoc.div(b * r, 100000); },
+    ceiling: function (d30) { return Isoc.div(Isoc.CEIL * d30, 360); },
+    allowance: function (d30) { return Isoc.div(Isoc.CSA * d30, 360); },
+    parts: function (base, reduced, d30) { var low = reduced ? Math.min(base, Isoc.ceiling(d30)) : 0; return [low, base - low]; },
+    tax: function (base, reduced, d30) { var p = Isoc.parts(base, reduced, d30); return Isoc.div(p[0] * 15 + p[1] * 25, 100); },
+    cs: function (tax, d30, exempt) { if (exempt) return 0; var b = tax - Isoc.allowance(d30); return b > 0 ? Isoc.div(b * 33, 1000) : 0; },
+    inst: function (base, reduced, d30) {
+      var ref = Isoc.div(base * 360, d30), p = Isoc.parts(ref, reduced, 360), ex = p[0] * 15 + p[1] * 25;
+      return { ref: ref, tax: Isoc.div(ex, 100), each: ex > Isoc.IMIN * 100 ? Isoc.div(ex, 400) : 0 };
+    },
+    hhTax: function (c, hh) { return IncomeTax.compute(Isoc.div(c, 100), hh).due * 100; },
+    // num / den as hundredths of a percent, half up, exact (BigInt): 20.75 % -> 2075
+    ratio: function (num, den) { var N = BigInt(num) * 10000n, D = BigInt(den); return Number((2n * N + D) / (2n * D)); },
+    // o: {profit (cents), turnover (cents or null), d30 (thirtieths of a month), cap, dist, own (hundredths of a percent),
+    //     mode: flat | scale | best, couple, children, other (cents)}
+    compute: function (o) {
+      var I = Isoc, d30 = o.d30, base = I.div(o.profit, 100);
+      var tOk = o.turnover === null || o.turnover * 360 <= I.TMAX * 100 * d30;
+      var reduced = !!o.cap && tOk, exempt = !!o.cap && (o.turnover === null || o.turnover * 360 < I.CSX * 100 * d30);
+      var p = I.parts(base, reduced, d30), tax = I.tax(base, reduced, d30), cs = I.cs(tax, d30, exempt), ins = I.inst(base, reduced, d30);
+      var net = o.profit - (tax + cs) * 100, dist = I.div(net * o.dist, 10000), share = I.div(dist * o.own, 10000);
+      var ps = I.pct(share, I.PS), pfnl = I.pct(share, I.PFU), flat = I.div(share * I.PFU, 10000000) * 100;
+      var csgd = I.pct(share, I.CSGD), taxable = Math.max(0, share - I.pct(share, I.ABAT) - csgd);
+      var hh = { couple: !!o.couple, children: o.children || 0, shared: 0, alone: false, disabled: 0, veteran: false, caseL: false, dchildren: 0, dshared: 0 };
+      var tax0 = I.hhTax(o.other, hh), scale = I.hhTax(o.other + taxable, hh) - tax0, mode;
+      if (share <= 0) mode = "flat"; else if (o.mode === "best") mode = scale < flat ? "scale" : "flat"; else mode = o.mode;
+      var it = mode === "flat" ? flat : scale, nd = share - ps - it, kept = null;
+      if (o.profit > 0 && o.dist > 0 && o.own > 0) {
+        var D = BigInt(o.profit) * BigInt(o.dist) * BigInt(o.own), N = BigInt(nd) * 1000000000000n;
+        kept = Number((2n * N + D) / (2n * D));
+      }
+      return { base: base, reduced: reduced, tOk: tOk, exempt: exempt, ceiling: I.ceiling(d30), allowance: I.allowance(d30),
+               low: p[0], high: p[1], taxLow: p[0] * 15, taxHigh: p[1] * 25, tax: tax, cs: cs, inst: ins, net: net,
+               distributed: dist, share: share, ps: ps, pfnl: pfnl, flat: flat, scale: scale, csgd: csgd, taxable: taxable,
+               mode: mode, it: it, netDiv: nd, effH: base ? I.ratio(tax, base) : 0, keptH: kept,
+               t12: o.turnover === null ? null : I.div(o.turnover * 360, d30 * 100) };
+    },
+    // euros typed in a field -> cents; null when blank (if allowed), NaN when invalid
+    cents: function (id, max, blank) {
+      var s = String($(id).value || "").trim().replace(/\s*€$/, "");
+      if (s === "") return blank ? null : NaN;
+      var n = num(s);
+      if (!isFinite(n) || n < 0) return NaN;
+      var c = Math.round(n * 100);
+      return Math.abs(c - n * 100) > 1e-3 || c > max * 100 ? NaN : c;   // two decimals at most (1e-3: float error on large amounts)
+    },
+    bp: function (id) {
+      var n = num(String($(id).value || "").trim().replace(/\s*%$/, ""));
+      if (!isFinite(n) || n < 0 || n > 100) return NaN;
+      var c = Math.round(n * 100);
+      return Math.abs(c - n * 100) > 1e-3 ? NaN : c;
+    },
+    render: function () {
+      var I = Isoc, out = $("#result"), hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      if (String($("#is-profit").value || "").trim() === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var profit = I.cents("#is-profit", I.MAXP, false), turnover = I.cents("#is-turnover", I.MAXT, true);
+      if (!isFinite(profit)) { hint("is_err_profit"); return; }
+      if (turnover !== null && (!isFinite(turnover) || turnover >= I.MAXT * 100)) { hint("is_err_turnover"); return; }
+      var d30 = 30 * (+$("#is-months").value) + (+$("#is-days").value);
+      if (!(d30 >= 30 && d30 <= 720)) { hint("is_err_duration"); return; }
+      var dist = I.bp("#is-dist"), own = I.bp("#is-own");
+      if (!isFinite(dist) || !isFinite(own)) { hint("is_err_pct"); return; }
+      var other = I.cents("#is-other", I.MAXO, true);
+      if (other === null) other = 0;
+      if (!isFinite(other)) { hint("is_err_other"); return; }
+      var ch = val("is-children"); ch = isFinite(ch) && ch > 0 ? Math.min(20, Math.floor(ch)) : 0;
+      var o = { profit: profit, turnover: turnover, d30: d30, cap: $("#is-cap").checked, dist: dist, own: own, mode: $("#is-dt").value,
+                couple: $("#is-sit").value === "couple", children: ch, other: other };
+      var r = I.compute(o), sp = CP.lang === "en" ? "" : "\u00a0";   // no line break before the percent sign
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n); };
+      var ph = function (hp) { return fmt(hp / 100, 2) + sp + "%"; }, pin = function (hp) { return fmt(hp / 100, hp % 100 ? 2 : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("is_big")) + "</span><strong>" + e(r.tax * 100) + "</strong></div>";
+      if (r.tax > 0) h += offerLine("main", { x: e(r.tax * 100) });
+      h += "<p class='small'>" + esc(r.reduced ? t("is_reduced_yes", { c: e0(r.ceiling) }) : (!o.cap ? t("is_reduced_cap") : t("is_reduced_turnover", { t: e0(r.t12) }))) + "</p>";
+      h += "<div class='table-wrap'><table class='data' id='is-bands'><thead><tr><th>" + esc(t("is_col_band")) + "</th><th>" + esc(t("is_col_profit")) + "</th><th>" +
+           esc(t("is_col_rate")) + "</th><th>" + esc(t("is_col_tax")) + "</th></tr></thead><tbody>";
+      if (r.reduced) {
+        h += "<tr><th>" + esc(t("is_band_low", { c: e0(r.ceiling) })) + "</th><td>" + e0(r.low) + "</td><td>15" + sp + "%</td><td>" + e(r.taxLow) + "</td></tr>";
+        h += "<tr><th>" + esc(t("is_band_high", { c: e0(r.ceiling) })) + "</th><td>" + e0(r.high) + "</td><td>25" + sp + "%</td><td>" + e(r.taxHigh) + "</td></tr>";
+      } else {
+        h += "<tr><th>" + esc(t("is_band_all")) + "</th><td>" + e0(r.base) + "</td><td>25" + sp + "%</td><td>" + e(r.taxHigh) + "</td></tr>";
+      }
+      h += "<tr><th><b>" + esc(t("is_band_total")) + "</b></th><td>" + e0(r.base) + "</td><td>" + ph(r.effH) + "</td><td><b>" + e(r.tax * 100) + "</b></td></tr></tbody></table></div>";
+      if (r.cs) h += kv(t("is_r_cs"), e(r.cs * 100)) + kv(t("is_r_total"), e((r.tax + r.cs) * 100), "total");
+      h += kv(t("is_r_eff"), ph(r.effH)) + kv(t("is_r_net"), e(r.net), "total");
+      h += kv(t("is_r_inst"), r.inst.each ? esc(t("is_r_inst_val", { a: e(r.inst.each * 100) })) : esc(t("is_r_inst_none")));
+      h += "<p class='small'><b>" + esc(t("is_h_div")) + "</b></p>";
+      h += kv(t("is_r_distributed", { p: pin(o.dist) }), e(r.distributed)) + kv(t("is_r_gross", { p: pin(o.own) }), e(r.share));
+      h += kv(t("is_r_ps"), e(r.ps)) + kv(t(r.mode === "flat" ? "is_r_ir_flat" : "is_r_ir_scale"), e(r.it)) + kv(t("is_r_net_div"), e(r.netDiv), "total");
+      if (r.share > 0) h += kv(t("is_r_withheld"), e(r.ps + r.pfnl)) + kv(t("is_r_alt_flat"), e(r.flat)) + kv(t("is_r_alt_scale"), e(r.scale));
+      if (r.keptH !== null) h += kv(t("is_r_kept"), e(r.keptH)) + kv(t("is_r_overall"), ph(10000 - r.keptH));
+      h += chart([{ l: t("is_ch_is"), v: r.tax * 100 }, { l: t("is_ch_cs"), v: r.cs * 100 }, { l: t("is_ch_ps"), v: r.ps }, { l: t("is_ch_ir"), v: r.it },
+                  { l: t("is_ch_net"), v: r.netDiv }, { l: t("is_ch_kept"), v: r.net - r.share }]);
+      h += "<p class='small'><b>" + esc(t("is_h_profits")) + "</b></p><div class='table-wrap'><table class='data' id='is-profits'><thead><tr><th>" + esc(t("is_col_p")) +
+           "</th><th>" + esc(t("is_col_is")) + "</th><th>" + esc(t("is_col_eff")) + "</th><th>" + esc(t("is_col_div")) + "</th></tr></thead><tbody>";
+      I.PROFITS.forEach(function (pr) {
+        var x = I.compute({ profit: pr * 100, turnover: o.turnover, d30: o.d30, cap: o.cap, dist: o.dist, own: o.own, mode: o.mode, couple: o.couple, children: o.children, other: o.other });
+        var b = function (z) { return pr * 100 === o.profit ? "<b>" + z + "</b>" : z; };
+        h += "<tr><th>" + b(e0(pr)) + "</th><td>" + b(e(x.tax * 100)) + "</td><td>" + b(ph(x.effH)) + "</td><td>" + b(e(x.netDiv)) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [];
+      notes.push(turnover === null ? t("is_note_no_turnover") : t("is_note_turnover12", { t: e0(r.t12) }));
+      notes.push(t("is_note_group"));
+      if (d30 !== 360) notes.push(t("is_note_duration", { m: t("is_m_fmt", { n: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(d30 / 30) }), c: e0(r.ceiling), a: e0(r.allowance) }));
+      if (r.cs) notes.push(t("is_note_cs", { is: e0(r.tax), a: e0(r.allowance), cs: e0(r.cs) }));
+      else if (r.tax > r.allowance && r.exempt) notes.push(t("is_note_cs_exempt"));
+      notes.push(r.inst.each ? t("is_note_inst", { a: e0(r.inst.each), p: e0(r.inst.ref) }) : t("is_note_inst_none"));
+      notes.push(t("is_note_balance"));
+      if (r.share > 0) { notes.push(t("is_note_pfnl")); notes.push(t("is_note_scale")); }
+      notes.push(t("is_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ French development tax (taxe d'aménagement)
   // Same rules as the devtaxfr engine of the CalcPronto AI tools: flat values of the year of the authorisation (2024 to
   // 2026, CGI art. 1635 quater H to K), 50 % allowance (halved value rounded down) on the first 100 m² of a main home
@@ -11093,6 +11224,12 @@
       bind(["nv-price", "nv-region", "nv-ref", "nv-hab", "nv-noh"], NewHome.render);
       NewHome.render();
     }
+    if (page === "isoc") {
+      var isp = CP.prefillIs;
+      if (isp) Object.keys(isp).forEach(function (k) { var el = document.getElementById("is-" + k); if (el) el.value = isp[k]; });
+      bind(["is-profit", "is-turnover", "is-months", "is-days", "is-cap", "is-dist", "is-own", "is-dt", "is-sit", "is-children", "is-other"], Isoc.render);
+      Isoc.render();
+    }
     if (page === "tam") {
       var tap = CP.prefillTa;
       if (tap) Object.keys(tap).forEach(function (k) { var el = document.getElementById("ta-" + k); if (el) el.value = tap[k]; });
@@ -11264,6 +11401,6 @@
     }
   }
 
-  window.CalcPronto = { SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
