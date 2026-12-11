@@ -3,7 +3,8 @@
 (function () {
   "use strict";
   var CP = window.CP || {};
-  var T = CP.t || {};
+  var T = CP.t || window.CPT || {};   // strings: /js/t-<lang>.js, loaded just before this file
+  CP.t = T;
   var LOCALE = CP.locale || "en-US";
 
   // ------------------------------------------------------------ helpers
