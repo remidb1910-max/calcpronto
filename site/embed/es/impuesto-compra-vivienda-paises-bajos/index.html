@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comprar en Países Bajos: calcula el impuesto de transmisiones — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=519a3924">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Comprar en Países Bajos: calcula el impuesto de transmisiones</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ob-price">Valor del inmueble (€)</label>
+  <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">El precio y los gastos pagados al vendedor, con el jardín, el garaje o el trastero comprados a la vez.</p>
+  <label for="ob-type">Inmueble</label>
+  <select id="ob-type"><option value="home" selected>Vivienda (casa o piso)</option><option value="non_residential">Otro (local, terreno edificable, garaje independiente)</option></select>
+  <label for="ob-vat">Venta sujeta a IVA</label>
+  <select id="ob-vat"><option value="no" selected>No (vivienda usada)</option><option value="yes">Sí (vivienda nueva comprada al promotor, IVA incluido)</option></select>
+  <label for="ob-buyers">Compradores</label>
+  <select id="ob-buyers"><option value="1" selected>Un comprador</option><option value="2">Dos compradores</option></select>
+  <p class="small"><b>Usted</b></p>
+  <label for="ob-use">Vivirá en ella</label>
+  <select id="ob-use"><option value="main" selected>Sí, como vivienda habitual</option><option value="other">No (segunda vivienda, alquiler, inversión)</option></select>
+  <label for="ob-age">Edad el día de la firma de la escritura</label>
+  <input id="ob-age" inputmode="numeric" autocomplete="off" value="30">
+  <p class="small">Exención para jóvenes compradores: de 18 a 34 años. Déjelo vacío si no quiere comprobarla.</p>
+  <label for="ob-used">Exención ya utilizada</label>
+  <select id="ob-used"><option value="no" selected>No</option><option value="yes">Sí</option></select>
+  <div id="ob-co" hidden>
+    <p class="small"><b>Cocomprador</b></p>
+    <label for="ob-share2">Parte del cocomprador (%)</label>
+    <input id="ob-share2" inputmode="decimal" autocomplete="off" value="50">
+    <p class="small">Normalmente un 50 % cada uno.</p>
+    <label for="ob-use2">Vivirá en ella</label>
+    <select id="ob-use2"><option value="main" selected>Sí, como vivienda habitual</option><option value="other">No (segunda vivienda, alquiler, inversión)</option></select>
+    <label for="ob-age2">Edad el día de la firma de la escritura</label>
+    <input id="ob-age2" inputmode="numeric" autocomplete="off" value="30">
+    <label for="ob-used2">Exención ya utilizada</label>
+    <select id="ob-used2"><option value="no" selected>No</option><option value="yes">Sí</option></select>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-compra-vivienda-paises-bajos/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-compra-vivienda-paises-bajos/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo del impuesto de transmisiones neerlandés para una compra por una o dos personas, reglas verificadas el 12/12/2026 para escrituras firmadas en 2026: 2 % por la vivienda en la que vive el comprador, exención para jóvenes compradores, 8 % por otras viviendas, 10,4 % por otros inmuebles, exención cuando la venta está sujeta al IVA. No incluye: edificios mixtos o alquilados en parte, compras vinculadas en 6 meses, reventa en 6 meses, derecho de superficie (erfpacht). Prevalecen las reglas de la Belastingdienst y tu notario.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
+<script src="/js/t-es.js?v=519a3924" defer></script>
+<script src="/js/calc.js?v=519a3924" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

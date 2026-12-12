@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netherlands Transfer Tax Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=519a3924">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Netherlands Transfer Tax Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ob-price">Value of the property (€)</label>
+  <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">The purchase price plus any charges paid to the seller, with a garden, garage or shed bought at the same time.</p>
+  <label for="ob-type">Property</label>
+  <select id="ob-type"><option value="home" selected>Home (house or flat)</option><option value="non_residential">Other (business premises, building land, separate garage)</option></select>
+  <label for="ob-vat">Sale subject to VAT</label>
+  <select id="ob-vat"><option value="no" selected>No (existing home)</option><option value="yes">Yes (new build bought from the developer, VAT included)</option></select>
+  <label for="ob-buyers">Buyers</label>
+  <select id="ob-buyers"><option value="1" selected>One buyer</option><option value="2">Two buyers</option></select>
+  <p class="small"><b>You</b></p>
+  <label for="ob-use">Will live in it</label>
+  <select id="ob-use"><option value="main" selected>Yes, as main residence</option><option value="other">No (second home, rental, investment)</option></select>
+  <label for="ob-age">Age on the day the deed is signed</label>
+  <input id="ob-age" inputmode="numeric" autocomplete="off" value="30">
+  <p class="small">Starter exemption: 18 to 34. Leave empty if you do not want to check it.</p>
+  <label for="ob-used">Starter exemption already used</label>
+  <select id="ob-used"><option value="no" selected>No</option><option value="yes">Yes</option></select>
+  <div id="ob-co" hidden>
+    <p class="small"><b>Co-buyer</b></p>
+    <label for="ob-share2">Co-buyer&#39;s share (%)</label>
+    <input id="ob-share2" inputmode="decimal" autocomplete="off" value="50">
+    <p class="small">Usually 50 % each.</p>
+    <label for="ob-use2">Will live in it</label>
+    <select id="ob-use2"><option value="main" selected>Yes, as main residence</option><option value="other">No (second home, rental, investment)</option></select>
+    <label for="ob-age2">Age on the day the deed is signed</label>
+    <input id="ob-age2" inputmode="numeric" autocomplete="off" value="30">
+    <label for="ob-used2">Starter exemption already used</label>
+    <select id="ob-used2"><option value="no" selected>No</option><option value="yes">Yes</option></select>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/netherlands-transfer-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/netherlands-transfer-tax-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation of the Dutch property transfer tax for one purchase by one or two individuals, rules checked on 12/12/2026 for deeds signed in 2026: 2% for a home the buyer lives in, starter exemption, 8% for other homes, 10.4% for other property, exemption when the sale is subject to VAT. Not covered: mixed or partly rented buildings, purchases linked within 6 months, resale within 6 months, leasehold. The Belastingdienst&#39;s rules and your notary prevail.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
+<script src="/js/t-en.js?v=519a3924" defer></script>
+<script src="/js/calc.js?v=519a3924" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

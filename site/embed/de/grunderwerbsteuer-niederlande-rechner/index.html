@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Immobilienkauf in den Niederlanden: Grunderwerbsteuer berechnen — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=519a3924">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Immobilienkauf in den Niederlanden: Grunderwerbsteuer berechnen</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ob-price">Wert der Immobilie (€)</label>
+  <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">Kaufpreis zuzüglich der an den Verkäufer gezahlten Kosten, mit Garten, Garage oder Schuppen, die gleichzeitig gekauft werden.</p>
+  <label for="ob-type">Immobilie</label>
+  <select id="ob-type"><option value="home" selected>Wohnung oder Haus</option><option value="non_residential">Andere (Gewerbe, Bauland, einzelne Garage)</option></select>
+  <label for="ob-vat">Kauf mit Mehrwertsteuer</label>
+  <select id="ob-vat"><option value="no" selected>Nein (Bestandsimmobilie)</option><option value="yes">Ja (Neubau vom Bauträger, inklusive Mehrwertsteuer)</option></select>
+  <label for="ob-buyers">Käufer</label>
+  <select id="ob-buyers"><option value="1" selected>Ein Käufer</option><option value="2">Zwei Käufer</option></select>
+  <p class="small"><b>Sie</b></p>
+  <label for="ob-use">Zieht selbst ein</label>
+  <select id="ob-use"><option value="main" selected>Ja, als Hauptwohnsitz</option><option value="other">Nein (Zweitwohnung, Vermietung, Kapitalanlage)</option></select>
+  <label for="ob-age">Alter am Tag der Beurkundung</label>
+  <input id="ob-age" inputmode="numeric" autocomplete="off" value="30">
+  <p class="small">Befreiung für Erstkäufer: 18 bis 34 Jahre. Leer lassen, um sie nicht zu prüfen.</p>
+  <label for="ob-used">Befreiung schon genutzt</label>
+  <select id="ob-used"><option value="no" selected>Nein</option><option value="yes">Ja</option></select>
+  <div id="ob-co" hidden>
+    <p class="small"><b>Mitkäufer</b></p>
+    <label for="ob-share2">Anteil des Mitkäufers (%)</label>
+    <input id="ob-share2" inputmode="decimal" autocomplete="off" value="50">
+    <p class="small">Meist je 50 %.</p>
+    <label for="ob-use2">Zieht selbst ein</label>
+    <select id="ob-use2"><option value="main" selected>Ja, als Hauptwohnsitz</option><option value="other">Nein (Zweitwohnung, Vermietung, Kapitalanlage)</option></select>
+    <label for="ob-age2">Alter am Tag der Beurkundung</label>
+    <input id="ob-age2" inputmode="numeric" autocomplete="off" value="30">
+    <label for="ob-used2">Befreiung schon genutzt</label>
+    <select id="ob-used2"><option value="no" selected>Nein</option><option value="yes">Ja</option></select>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/grunderwerbsteuer-niederlande-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/grunderwerbsteuer-niederlande-rechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung der niederländischen Grunderwerbsteuer für einen Kauf durch eine oder zwei Personen, Regeln geprüft am 12/12/2026 für Beurkundungen im Jahr 2026: 2 % für die selbst bewohnte Wohnung, Befreiung für Erstkäufer, 8 % für andere Wohnungen, 10,4 % für andere Immobilien, Befreiung bei Kauf mit Mehrwertsteuer. Nicht berücksichtigt: gemischt genutzte oder teilweise vermietete Gebäude, verbundene Käufe innerhalb von 6 Monaten, Weiterverkauf innerhalb von 6 Monaten, Erbpacht. Maßgeblich sind die Regeln der Belastingdienst und Ihr Notar.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
+<script src="/js/t-de.js?v=519a3924" defer></script>
+<script src="/js/calc.js?v=519a3924" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

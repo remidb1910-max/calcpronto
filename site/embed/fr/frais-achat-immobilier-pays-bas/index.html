@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acheter aux Pays-Bas : calcul des droits de mutation — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=519a3924">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Acheter aux Pays-Bas : calcul des droits de mutation</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ob-price">Valeur du bien (€)</label>
+  <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">Le prix d&#39;achat et les charges payées au vendeur, avec le jardin, le garage ou la remise achetés en même temps.</p>
+  <label for="ob-type">Bien</label>
+  <select id="ob-type"><option value="home" selected>Logement (maison ou appartement)</option><option value="non_residential">Autre (local professionnel, terrain à bâtir, garage séparé)</option></select>
+  <label for="ob-vat">Vente soumise à la TVA</label>
+  <select id="ob-vat"><option value="no" selected>Non (logement ancien)</option><option value="yes">Oui (logement neuf acheté au promoteur, TVA comprise)</option></select>
+  <label for="ob-buyers">Acheteurs</label>
+  <select id="ob-buyers"><option value="1" selected>Un acheteur</option><option value="2">Deux acheteurs</option></select>
+  <p class="small"><b>Vous</b></p>
+  <label for="ob-use">Habitera le logement</label>
+  <select id="ob-use"><option value="main" selected>Oui, en résidence principale</option><option value="other">Non (résidence secondaire, location, investissement)</option></select>
+  <label for="ob-age">Âge le jour de la signature de l&#39;acte</label>
+  <input id="ob-age" inputmode="numeric" autocomplete="off" value="30">
+  <p class="small">Exonération des primo-accédants : de 18 à 34 ans. Laissez vide pour ne pas la vérifier.</p>
+  <label for="ob-used">Exonération déjà utilisée</label>
+  <select id="ob-used"><option value="no" selected>Non</option><option value="yes">Oui</option></select>
+  <div id="ob-co" hidden>
+    <p class="small"><b>Coacheteur</b></p>
+    <label for="ob-share2">Part du coacheteur (%)</label>
+    <input id="ob-share2" inputmode="decimal" autocomplete="off" value="50">
+    <p class="small">En général 50 % chacun.</p>
+    <label for="ob-use2">Habitera le logement</label>
+    <select id="ob-use2"><option value="main" selected>Oui, en résidence principale</option><option value="other">Non (résidence secondaire, location, investissement)</option></select>
+    <label for="ob-age2">Âge le jour de la signature de l&#39;acte</label>
+    <input id="ob-age2" inputmode="numeric" autocomplete="off" value="30">
+    <label for="ob-used2">Exonération déjà utilisée</label>
+    <select id="ob-used2"><option value="no" selected>Non</option><option value="yes">Oui</option></select>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/frais-achat-immobilier-pays-bas/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/frais-achat-immobilier-pays-bas/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif de l&#39;overdrachtsbelasting pour un achat par une ou deux personnes, règles vérifiées le 12/12/2026 pour les actes signés en 2026 : 2 % pour le logement que l&#39;acheteur habite, exonération des primo-accédants, 8 % pour les autres logements, 10,4 % pour les autres biens, exonération quand la vente est soumise à la TVA. Hors calcul : bâtiments mixtes ou loués en partie, achats liés dans les 6 mois, revente dans les 6 mois, bail emphytéotique (erfpacht). Les règles de la Belastingdienst et votre notaire font foi.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
+<script src="/js/t-fr.js?v=519a3924" defer></script>
+<script src="/js/calc.js?v=519a3924" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
