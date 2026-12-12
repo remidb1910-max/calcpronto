@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stamp Duty Rechner Irland — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=504e2da8">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Stamp Duty Rechner Irland</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="sx-price">Kaufpreis (€)</label>
+  <input id="sx-price" inputmode="decimal" autocomplete="off" value="400000">
+  <label for="sx-vat">Immobilie</label>
+  <select id="sx-vat"><option value="none" selected>Bestand (keine Mehrwertsteuer im Preis)</option><option value="reduced">Neubau, 13,5 % Mehrwertsteuer inbegriffen</option><option value="second_reduced">Begünstigte neue Wohnung, 9 % Mehrwertsteuer inbegriffen</option></select>
+  <p class="small">Die Stamp Duty wird auf den Preis ohne Mehrwertsteuer erhoben. Neue Wohnungen haben nur 9 % Mehrwertsteuer, wenn sie die Bedingungen von Revenue erfüllen (seit dem 8. Oktober 2025).</p>
+  <label for="sx-buyer">Sie sind</label>
+  <select id="sx-buyer"><option value="first_time" selected>Erstkäufer</option><option value="second_subsequent">Bereits Eigentümer (Umzug)</option><option value="buy_to_let">Anleger (Vermietung)</option></select>
+  <label for="sx-income">Jährliches Bruttoeinkommen aller Kreditnehmer (€, optional)</label>
+  <input id="sx-income" inputmode="decimal" autocomplete="off" value="100000">
+  <p class="small">Für die Grenze des 4-Fachen (Erstkäufer) oder 3,5-Fachen (andere) des Einkommens.</p>
+  <label for="sx-mortgage">Geplantes Darlehen (€, optional)</label>
+  <input id="sx-mortgage" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Leer lassen, um das höchste Darlehen nach den Regeln der Zentralbank anzusetzen.</p>
+  <label for="sx-tax">In 4 Jahren gezahlte Einkommensteuer und DIRT (€, optional)</label>
+  <input id="sx-tax" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Help to Buy kann diesen Betrag nicht übersteigen (USC und PRSI zählen nicht). Leer lassen, wenn unbekannt.</p>
+  <label for="sx-type">Objekt</label>
+  <select id="sx-type"><option value="residential" selected>Wohnimmobilie</option><option value="non_residential">Nichtwohnimmobilie (Gewerbe, Grundstück)</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/stamp-duty-rechner-irland/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/stamp-duty-rechner-irland/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung für einen Immobilienkauf in Irland durch Privatpersonen, Regeln geprüft am 12/12/2026: Stamp Duty zu den Sätzen für Urkunden ab dem 2. Oktober 2024 auf den Preis ohne Mehrwertsteuer, auf volle Euro abgerundet; Darlehensgrenzen der Central Bank of Ireland ohne die Ausnahmen der Banken; Help to Buy für Verträge ab dem 7. Oktober 2026. Nicht erfasst: drei oder mehr Wohnungen in einem Gebäude, zehn oder mehr Häuser in 12 Monaten, Pacht, Schenkungen, Eigenbau, staatliche Eigenkapitalbeteiligungen, Anwalts- und Grundbuchkosten. Maßgeblich sind die Regeln von Revenue, Ihr Anwalt und Ihre Bank. Keine Rechts-, Steuer- oder Finanzberatung.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "achatie", "base": "/"};</script>
+<script src="/js/t-de.js?v=504e2da8" defer></script>
+<script src="/js/calc.js?v=504e2da8" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

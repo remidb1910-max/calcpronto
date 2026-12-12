@@ -7673,6 +7673,136 @@
     }
   };
 
+  // ------------------------------------------------------------ Buying a home in Ireland (Stamp Duty, Central Bank limits, Help to Buy)
+  // Same rules as the stampdutyie engine of the CalcPronto AI tools (rules in force on 12 December 2026): residential
+  // Stamp Duty 1 % up to 1 million euros, 2 % to 1.5 million, 6 % above, non-residential 7.5 %, on the VAT-exclusive
+  // price (cents kept, the rest dropped: 400,000 / 1.135 = 352,422.90), rounded down to the euro; Central Bank limits
+  // (4 or 3.5 times gross income, 90 % or 70 % of the value); Help to Buy (lesser of 35,000 euros, 10 % of the price and
+  // the tax paid: first-time buyers of a new home of 500,000 euros or less, mortgage of 70 % or more). Integer cents.
+  var AchatIE = {
+    RES: [[1000000, 100], [1500000, 200], [0, 600]],   // [upper limit in euros (0: remainder), rate in basis points]
+    NONRES: [[0, 750]],
+    VAT: { none: 0, reduced: 135, second_reduced: 90 },     // tenths of a percent
+    LIMITS: { first_time: [40, 10], second_subsequent: [35, 10], buy_to_let: [0, 30] },   // [LTI in tenths (0: none), minimum deposit %]
+    ALLOW: { first_time: 15, second_subsequent: 15, buy_to_let: 10 },
+    HTB_CAP: 3500000, HTB_RATE: 10, HTB_MAX: 50000000, HTB_LTV: 70, MAXP: 100000000,
+    idiv: function (n, d) { var q = Math.floor(n / d); while (q * d > n) q--; while ((q + 1) * d <= n) q++; return q; },
+    excl: function (p, vt) { return AchatIE.idiv(p * 1000, 1000 + vt); },
+    bands: function (cons, table) {
+      var out = [], low = 0;
+      for (var i = 0; i < table.length; i++) {
+        var up = table[i][0], bp = table[i][1], lowc = low * 100;
+        if (cons <= lowc) break;
+        var top = up ? Math.min(cons, up * 100) : cons, portion = top - lowc;
+        out.push({ from: low, to: up || null, bp: bp, portion: portion, tx: portion * bp });
+        if (!up) break;
+        low = up;
+      }
+      return out;
+    },
+    // o: {price (cents), type: residential | non_residential, vat: none | reduced | second_reduced,
+    //     buyer: first_time | second_subsequent | buy_to_let, income, mortgage, tax (cents or null)}
+    compute: function (o) {
+      var A = AchatIE, res = o.type !== "non_residential", vt = A.VAT[o.vat], cons = A.excl(o.price, vt);
+      var table = res ? A.RES : A.NONRES, b = A.bands(cons, table), tx = b.reduce(function (s, x) { return s + x.tx; }, 0);
+      var duty = A.idiv(tx, 1000000) * 100;
+      var r = { price: o.price, res: res, vt: vt, cons: cons, vatAmt: o.price - cons, bands: b, tx: tx, duty: duty,
+                effective: A.idiv(duty * 10000 + Math.floor(o.price / 2), o.price), marginal: b.length ? b[b.length - 1].bp : table[0][1] };
+      if (!res) return r;
+      var lim = A.LIMITS[o.buyer], lti = lim[0], dep = lim[1];
+      var ltv = A.idiv(o.price * (100 - dep), 100);
+      var lt = (o.income !== null && lti) ? A.idiv(o.income * lti, 10) : null;
+      var max = lt === null ? ltv : Math.min(ltv, lt);
+      r.limits = { lti: lti, dep: dep, ltv: ltv, lt: lt, max: max, binding: lt === null || ltv <= lt ? "ltv" : "lti",
+                   minDep: o.price - ltv, depNeeded: o.price - max, full: lti ? A.idiv(ltv * 10 + lti - 1, lti) : null, allow: A.ALLOW[o.buyer] };
+      var used = o.mortgage === null ? max : o.mortgage, reasons = [];
+      if (o.buyer !== "first_time") reasons.push("not_first_time");
+      if (o.vat === "none") reasons.push("not_new");
+      if (o.price > A.HTB_MAX) reasons.push("value_above_500000");
+      if (used * 100 < A.HTB_LTV * o.price) reasons.push("mortgage_below_70");
+      var tenth = A.idiv(o.price * A.HTB_RATE, 100), base = Math.min(A.HTB_CAP, tenth);
+      var amount = o.tax === null ? base : Math.min(base, o.tax), ok = reasons.length === 0;
+      r.htb = { eligible: ok, reasons: reasons, amount: ok ? amount : 0, ten: tenth, max: base,
+                by: o.tax !== null && o.tax < base ? "tax_paid" : (A.HTB_CAP <= tenth ? "cap" : "ten_pct"),
+                pct: A.idiv(used * 10000 + Math.floor(o.price / 2), o.price) };
+      var deposit = o.price - used, own = Math.max(0, deposit - r.htb.amount);
+      r.mortgage = used; r.given = o.mortgage !== null; r.above = used > max;
+      r.cash = { deposit: deposit, htb: r.htb.amount, ownDep: own, duty: duty, own: own + duty };
+      return r;
+    },
+    compare: function (price) {
+      return ["none", "reduced", "second_reduced"].map(function (v) {
+        var r = AchatIE.compute({ price: price, type: "residential", vat: v, buyer: "second_subsequent", income: null, mortgage: null, tax: null });
+        return { vat: v, cons: r.cons, duty: r.duty };
+      });
+    },
+    render: function () {
+      var A = AchatIE, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = P($("#sx-price").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100 || pr.c > A.MAXP * 100) { hint("sx_err_price"); return; }
+      var opt = function (id, max) { var x = P($(id).value); if (x.s === "") return null; return isFinite(x.c) && x.c >= 0 && x.c <= max ? x.c : NaN; };
+      var inc = opt("#sx-income", A.MAXP * 100), mort = opt("#sx-mortgage", pr.c), tax = opt("#sx-tax", A.MAXP * 100);
+      if (inc !== null && isNaN(inc)) { hint("sx_err_income"); return; }
+      if (mort !== null && isNaN(mort)) { hint("sx_err_mortgage"); return; }
+      if (tax !== null && isNaN(tax)) { hint("sx_err_tax"); return; }
+      var vat = $("#sx-vat").value, buyer = $("#sx-buyer").value, type = $("#sx-type").value;
+      if (vat === "second_reduced" && type === "non_residential") { hint("sx_err_apt"); return; }
+      var r = A.compute({ price: pr.c, type: type, vat: vat, buyer: buyer, income: inc, mortgage: mort, tax: tax });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var e0 = function (c) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100); };
+      var pct = function (h) { return fmt(h / 100, 2) + sp + "%"; }, rate = function (bp) { return fmt(bp / 100, bp % 100 ? 1 : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var head = function (k) { return "<p class='small'><b>" + esc(t(k)) + "</b></p>"; };
+      var h = "<div class='big'><span>" + esc(t("sx_big")) + "</span><strong>" + e(r.duty) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("sx_share", { p: pct(r.effective) })) + "</p>";
+      if (r.vt) h += kv(t("sx_r_excl"), e(r.cons)) + kv(t("sx_r_vat"), e(r.vatAmt));
+      h += head("sx_h_bands") + "<div class='table-wrap'><table class='data' id='sx-bands'><thead><tr><th>" + esc(t("sx_col_portion")) +
+           "</th><th>" + esc(t("sx_col_rate")) + "</th><th>" + esc(t("sx_col_duty")) + "</th></tr></thead><tbody>";
+      r.bands.forEach(function (b) {
+        var label = b.from === 0 ? (b.to ? t("sx_first", { a: e0(b.portion) }) : t("sx_all", { a: e0(b.portion) })) : t("sx_range", { a: e0(b.from * 100), b: e0(b.from * 100 + b.portion) });
+        h += "<tr><th>" + esc(label) + "</th><td>" + rate(b.bp) + "</td><td>" + money(b.tx / 1000000, "EUR") + "</td></tr>";
+      });
+      h += "<tr><th>" + esc(t("sx_r_exact")) + "</th><td></td><td>" + money(r.tx / 1000000, "EUR") + "</td></tr>";
+      h += "<tr><th><b>" + esc(t("sx_r_total")) + "</b></th><td></td><td><b>" + e(r.duty) + "</b></td></tr></tbody></table></div>";
+      h += kv(t("sx_r_all"), e(r.price + r.duty));
+      var notes = [];
+      if (r.vt) notes.push(t("sx_note_vat", { p: e(r.price), d: fmt(1 + r.vt / 1000, r.vt % 10 ? 3 : 2), x: e(r.cons), v: e(r.vatAmt) }));
+      if (r.res) {
+        var L = r.limits, ltvp = (100 - L.dep) + sp + "%", m = fmt(L.lti / 10, L.lti % 10 ? 1 : 0);
+        h += head("sx_h_loan");
+        if (L.lti) h += kv(t("sx_r_lti", { m: m }), L.lt === null ? "—" : e(L.lt));
+        h += kv(t("sx_r_ltv", { p: ltvp }), e(L.ltv)) + kv(t("sx_r_max"), e(L.max), "total") + kv(t("sx_r_mindep", { p: L.dep + sp + "%" }), e(L.minDep));
+        if (L.lti) h += kv(t("sx_r_income_full", { p: ltvp }), e(L.full));
+        h += head("sx_h_htb");
+        if (r.htb.eligible) h += kv(t("sx_r_htb"), e(r.htb.amount), "total");
+        else h += "<p class='small' id='sx-htb-no'>" + esc(t("sx_htb_no") + " " + r.htb.reasons.map(function (x) { return t("sx_reason_" + x); }).join(CP.lang === "fr" ? " ; " : "; ")) + "</p>";
+        h += head("sx_h_cash") + kv(t("sx_r_mortgage"), e(r.mortgage)) + kv(t("sx_r_deposit"), e(r.cash.deposit));
+        if (r.cash.htb) h += kv(t("sx_r_htb_dep"), "−" + e(r.cash.htb)) + kv(t("sx_r_own_dep"), e(r.cash.ownDep));
+        h += kv(t("sx_r_duty"), e(r.cash.duty)) + kv(t("sx_r_own"), e(r.cash.own), "total");
+        h += head("sx_h_vat") + "<div class='table-wrap'><table class='data' id='sx-vat-cases'><thead><tr><th>" + esc(t("sx_col_case")) +
+             "</th><th>" + esc(t("sx_col_excl")) + "</th><th>" + esc(t("sx_col_sd")) + "</th></tr></thead><tbody>";
+        A.compare(r.price).forEach(function (x) {
+          var cell = function (v) { return x.vat === vat ? "<b>" + v + "</b>" : v; };
+          h += "<tr><th>" + esc(t("sx_case_" + x.vat)) + "</th><td>" + cell(e(x.cons)) + "</td><td>" + cell(e(x.duty)) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+        notes.push(t("sx_note_rates"));
+        if (L.lti && L.lt === null) notes.push(t("sx_note_noincome", { p: ltvp, m: m }));
+        if (!L.lti) notes.push(t("sx_note_btl"));
+        if (r.above) notes.push(t("sx_note_above", { m: e(r.mortgage), x: e(L.max) }));
+        if (r.htb.eligible) {
+          notes.push(t(tax === null ? "sx_note_htb_up" : "sx_note_htb_tax", { h: e(r.htb.amount) }));
+          notes.push(t("sx_note_htb_cond"));
+        }
+      } else notes.push(t("sx_note_nonres"));
+      notes.push(t("sx_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
   // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
   // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
@@ -11243,6 +11373,10 @@
       bind(["sd-price", "sd-buyer", "sd-res", "sd-type"], Sdlt.render);
       Sdlt.render();
     }
+    if (page === "achatie") {
+      bind(["sx-price", "sx-vat", "sx-buyer", "sx-income", "sx-mortgage", "sx-tax", "sx-type"], AchatIE.render);
+      AchatIE.render();
+    }
     if (page === "grunderwerb") {
       var gwp = CP.prefillGw;
       if (gwp) Object.keys(gwp).forEach(function (k) { var el = document.getElementById("gw-" + k); if (el) el.value = gwp[k]; });
@@ -11402,6 +11536,6 @@
     }
   }
 
-  window.CalcPronto = { Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
