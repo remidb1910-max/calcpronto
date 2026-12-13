@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acheter au Canada : calcul des droits de mutation — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=07091b23">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Acheter au Canada : calcul des droits de mutation</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="hc-price">Prix d&#39;achat ($CA)</label>
+  <input id="hc-price" inputmode="decimal" autocomplete="off" value="650000">
+  <p class="small">Le prix du logement (terrain avec une ou deux maisons unifamiliales, ou condo).</p>
+  <label for="hc-prov">Province</label>
+  <select id="hc-prov"><option value="ON" selected>Ontario</option><option value="BC">Colombie-Britannique</option><option value="QC">Québec</option></select>
+  <label for="hc-city">Ville</label>
+  <select id="hc-city"><option value="toronto" selected>Toronto (taxe municipale en plus)</option><option value="montreal">Montréal (taux de la ville)</option><option value="other">Ailleurs dans la province</option></select>
+  <label for="hc-year">Année du transfert</label>
+  <select id="hc-year"><option value="2026" selected>2026</option><option value="2027">2027</option></select>
+  <p class="small">Les tranches du Québec sont indexées chaque année ; la taxe québécoise sur la prime d&#39;assurance augmente le 1er janvier 2027.</p>
+  <label for="hc-ftb">Premier achat</label>
+  <select id="hc-ftb"><option value="no" selected>Non</option><option value="yes">Oui, pour chaque acheteur</option></select>
+  <p class="small">Jamais propriétaire d&#39;un logement nulle part dans le monde, 18 ans ou plus, citoyen canadien ou résident permanent, vous y habiterez.</p>
+  <div id="hc-new-wrap" hidden>
+    <label for="hc-new">Logement neuf</label>
+    <select id="hc-new"><option value="no" selected>Non</option><option value="yes">Oui, jamais occupé, résidence principale</option></select>
+  </div>
+  <label for="hc-down">Mise de fonds ($CA)</label>
+  <input id="hc-down" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Laissez vide pour retenir la mise de fonds minimale.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/frais-achat-immobilier-canada/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/frais-achat-immobilier-canada/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif des droits de mutation à l&#39;achat d&#39;un logement en Ontario (avec Toronto), en Colombie-Britannique ou au Québec (avec Montréal), remboursement des premiers acheteurs quand tous les acheteurs y ont droit, mise de fonds minimale et prime d&#39;assurance prêt hypothécaire, règles vérifiées le 13/12/2026. Hors calcul : taxes des non-résidents et des acheteurs étrangers, remboursement partagé avec un acheteur qui n&#39;y a pas droit, taux des autres municipalités du Québec au-delà de 500 000 $, surprime des amortissements de plus de 25 ans, frais d&#39;avocat ou de notaire. Les règles provinciales et municipales, votre avocat ou notaire et votre prêteur font foi.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "CAD", "page": "achatca", "base": "/"};</script>
+<script src="/js/t-fr.js?v=07091b23" defer></script>
+<script src="/js/calc.js?v=07091b23" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

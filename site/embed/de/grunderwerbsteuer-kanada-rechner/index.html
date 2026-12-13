@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Immobilienkauf in Kanada: Grunderwerbsteuer berechnen — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=07091b23">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Immobilienkauf in Kanada: Grunderwerbsteuer berechnen</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="hc-price">Kaufpreis (CA$)</label>
+  <input id="hc-price" inputmode="decimal" autocomplete="off" value="650000">
+  <p class="small">Der Preis der Wohnung (Grundstück mit ein oder zwei Einfamilienhäusern oder Eigentumswohnung).</p>
+  <label for="hc-prov">Provinz</label>
+  <select id="hc-prov"><option value="ON" selected>Ontario</option><option value="BC">British Columbia</option><option value="QC">Québec</option></select>
+  <label for="hc-city">Stadt</label>
+  <select id="hc-city"><option value="toronto" selected>Toronto (zusätzliche Stadtsteuer)</option><option value="montreal">Montreal (Sätze der Stadt)</option><option value="other">Anderswo in der Provinz</option></select>
+  <label for="hc-year">Jahr der Übertragung</label>
+  <select id="hc-year"><option value="2026" selected>2026</option><option value="2027">2027</option></select>
+  <p class="small">Die Stufen in Québec werden jedes Jahr angepasst; die Steuer von Québec auf die Versicherungsprämie steigt am 1. Januar 2027.</p>
+  <label for="hc-ftb">Erstkäufer</label>
+  <select id="hc-ftb"><option value="no" selected>Nein</option><option value="yes">Ja, alle Käufer</option></select>
+  <p class="small">Nirgendwo auf der Welt je Wohneigentum besessen, mindestens 18 Jahre, kanadischer Staatsbürger oder Permanent Resident, Sie ziehen selbst ein.</p>
+  <div id="hc-new-wrap" hidden>
+    <label for="hc-new">Neubau</label>
+    <select id="hc-new"><option value="no" selected>Nein</option><option value="yes">Ja, nie bewohnt, Hauptwohnsitz</option></select>
+  </div>
+  <label for="hc-down">Anzahlung (CA$)</label>
+  <input id="hc-down" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Leer lassen, um die Mindestanzahlung zu verwenden.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/grunderwerbsteuer-kanada-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/grunderwerbsteuer-kanada-rechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung der Grunderwerbsteuer beim Kauf einer Wohnung in Ontario (mit Toronto), British Columbia oder Québec (mit Montreal), Erstkäufer-Vergünstigung, wenn alle Käufer berechtigt sind, Mindestanzahlung und Prämie der Hypothekenversicherung, Regeln geprüft am 13/12/2026. Nicht berücksichtigt: Steuern für Nichtansässige und ausländische Käufer, geteilte Vergünstigung mit einem nicht berechtigten Käufer, Sätze anderer Gemeinden in Québec über 500.000 $, Prämienzuschlag bei Laufzeiten über 25 Jahren, Anwaltskosten. Maßgeblich sind die Regeln der Provinzen und Städte, Ihr Anwalt oder Notar und Ihr Kreditgeber.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "CAD", "page": "achatca", "base": "/"};</script>
+<script src="/js/t-de.js?v=07091b23" defer></script>
+<script src="/js/calc.js?v=07091b23" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

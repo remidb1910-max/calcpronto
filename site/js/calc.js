@@ -7900,6 +7900,166 @@
     }
   };
 
+  // ------------------------------------------------------------ Canadian home purchase (land transfer tax, down payment, CMHC)
+  // Same rules as the homebuyca engine of the CalcPronto AI tools (rules read on 13 December 2026): land transfer tax
+  // bracket by bracket in Ontario (and Toronto's municipal tax, rates as of April 1, 2026), British Columbia and Quebec
+  // (and Montreal), each bracket rounded to the nearest cent (halves up); Ontario refund up to 4 000 $, Toronto rebate
+  // up to 4 475 $, BC first time home buyers' and newly built home exemptions (the larger one); minimum down payment
+  // (rounded up to the cent), CMHC premium below 20 % down (2.80 / 3.10 / 4.00 %) and the provincial sales tax on it
+  // (Ontario 8 %, Quebec 9 %, 9.975 % in 2027). Integer cents.
+  var AchatCA = {
+    ON: [[55000, 50], [250000, 100], [400000, 150], [2000000, 200], [null, 250]],
+    TOR: [[55000, 50], [250000, 100], [400000, 150], [2000000, 200], [3000000, 250], [4000000, 440], [5000000, 545], [10000000, 650], [20000000, 755], [null, 860]],
+    BC: [[200000, 100], [2000000, 200], [3000000, 300], [null, 500]],
+    QC: { 2026: [[62900, 50], [315000, 100], [null, 150]], 2027: [[64400, 50], [322600, 100], [null, 150]] },
+    MTL_UP: [[552300, 150], [1104700, 200], [2136500, 250], [3113000, 350], [null, 400]],
+    CITIES: { ON: ["toronto", "other"], BC: ["other"], QC: ["montreal", "other"] },
+    PREMIUM: [[85, 280], [90, 310], [95, 400]],
+    PTAX: { ON: { 2026: 8000, 2027: 8000 }, QC: { 2026: 9000, 2027: 9975 }, BC: { 2026: 0, 2027: 0 } },   // per 100 000
+    MAXP: 100000000,
+    rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    ceil: function (n, d) { return Math.floor((n + d - 1) / d); },
+    scales: function (prov, city, year) {
+      var A = AchatCA;
+      if (prov === "ON") return city === "toronto" ? [["provincial", A.ON], ["municipal", A.TOR]] : [["provincial", A.ON]];
+      if (prov === "BC") return [["provincial", A.BC]];
+      return [["provincial", city === "montreal" ? A.QC[year].slice(0, 2).concat(A.MTL_UP) : A.QC[year]]];
+    },
+    brackets: function (p, br) {
+      var lines = [], low = 0, sum = 0;
+      for (var i = 0; i < br.length; i++) {
+        var up = br[i][0], hi = up === null ? p : Math.min(p, up * 100);
+        if (hi > low) {
+          var part = hi - low, tax = AchatCA.rhu(part * br[i][1], 10000);
+          lines.push({ from: low, to: up === null ? null : up * 100, bp: br[i][1], part: part, tax: tax });
+          sum += tax;
+        }
+        if (up === null || p <= up * 100) break;
+        low = up * 100;
+      }
+      return { lines: lines, tax: sum };
+    },
+    bcFirst: function (p, tax) {
+      if (p <= 50000000) return tax;
+      if (p <= 83500000) return Math.min(tax, 800000);
+      if (p < 86000000) return AchatCA.rhu(800000 * (86000000 - p), 2500000);
+      return 0;
+    },
+    bcNew: function (p, tax) {
+      if (p <= 110000000) return tax;
+      if (p < 115000000) return AchatCA.rhu(tax * (115000000 - p), 5000000);
+      return 0;
+    },
+    minDown: function (p) {
+      if (p <= 50000000) return AchatCA.ceil(p * 5, 100);
+      if (p < 150000000) return 2500000 + AchatCA.ceil((p - 50000000) * 10, 100);
+      return AchatCA.ceil(p * 20, 100);
+    },
+    insurance: function (p, down, prov, year) {
+      var A = AchatCA, loan = p - down, min = A.minDown(p);
+      var o = { min: min, down: down, loan: loan, bp: 0, premium: 0, ptr: A.PTAX[prov][year], ptax: 0, mortgage: loan, status: "" };
+      if (down < min) { o.status = "below_minimum"; return o; }
+      if (down * 5 >= p) { o.status = "not_required"; return o; }
+      for (var i = 0; i < A.PREMIUM.length; i++) if (loan * 100 <= p * A.PREMIUM[i][0]) { o.bp = A.PREMIUM[i][1]; break; }
+      o.status = "required"; o.premium = A.rhu(loan * o.bp, 10000); o.ptax = A.rhu(o.premium * o.ptr, 100000); o.mortgage = loan + o.premium;
+      return o;
+    },
+    // o: {price (cents), prov: ON | BC | QC, city: toronto | montreal | other, year: 2026 | 2027, ft, nb (bool), down (cents or null)}
+    compute: function (o) {
+      var A = AchatCA, parts = A.scales(o.prov, o.city, o.year).map(function (s) {
+        var b = A.brackets(o.price, s[1]);
+        return { level: s[0], lines: b.lines, tax: b.tax, relief: 0, kind: null };
+      });
+      var pr = parts[0];
+      if (o.prov === "ON") {
+        if (o.ft) {
+          pr.relief = Math.min(pr.tax, 400000); pr.kind = "first_time";
+          if (o.city === "toronto") { parts[1].relief = Math.min(parts[1].tax, 447500); parts[1].kind = "first_time"; }
+        }
+      } else if (o.prov === "BC") {
+        var ft = o.ft ? A.bcFirst(o.price, pr.tax) : 0, nb = o.nb ? A.bcNew(o.price, pr.tax) : 0;
+        if (ft || nb) { if (nb > ft) { pr.relief = nb; pr.kind = "newly_built"; } else { pr.relief = ft; pr.kind = "first_time"; } }
+      }
+      var gross = 0, relief = 0;
+      parts.forEach(function (x) { gross += x.tax; relief += x.relief; });
+      var ins = A.insurance(o.price, o.down === null ? A.minDown(o.price) : o.down, o.prov, o.year);
+      return { price: o.price, parts: parts, gross: gross, relief: relief, net: gross - relief, ins: ins, cash: ins.down + gross - relief + ins.ptax };
+    },
+    parse: function (raw) { return Itp.parse(String(raw || "").replace(/CA\$|C\$|CAD|\$/gi, "")); },
+    render: function () {
+      var A = AchatCA, out = $("#result"), prov = $("#hc-prov").value, sel = $("#hc-city"), allowed = A.CITIES[prov];
+      [].forEach.call(sel.options, function (op) { var ok = allowed.indexOf(op.value) >= 0; op.disabled = !ok; op.hidden = !ok; });
+      if (allowed.indexOf(sel.value) < 0) sel.value = "other";
+      var nw = $("#hc-new-wrap");
+      if (nw) nw.hidden = prov !== "BC";
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = A.parse($("#hc-price").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100 || pr.c > A.MAXP * 100) { hint("hc_err_price"); return; }
+      var dw = A.parse($("#hc-down").value), down = null;
+      if (dw.s !== "") {
+        if (!isFinite(dw.c) || dw.c < 0 || dw.c > pr.c) { hint("hc_err_down"); return; }
+        down = dw.c;
+      }
+      var city = sel.value, year = +$("#hc-year").value, ft = $("#hc-ftb").value === "yes", nb = prov === "BC" && $("#hc-new").value === "yes";
+      var r = A.compute({ price: pr.c, prov: prov, city: city, year: year, ft: ft, nb: nb, down: down }), ins = r.ins;
+      var e = function (c) { return money(c / 100, "CAD"); }, sp = CP.lang === "en" ? "" : " ";
+      var e0 = function (c) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CAD", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(c / 100); };
+      var rate = function (bp) { return fmt(bp / 100, bp % 100 === 0 ? 0 : bp % 10 === 0 ? 1 : 2) + sp + "%"; };
+      var ptr = function (x) { return fmt(x / 1000, x % 1000 === 0 ? 0 : 3) + sp + "%"; };
+      var share = function (n) { return fmt(A.rhu(n * 10000, r.price) / 100, 2) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var head = function (s) { return "<p class='small'><b>" + esc(s) + "</b></p>"; };
+      var h = "<div class='big'><span>" + esc(t("hc_big")) + "</span><strong>" + e(r.net) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("hc_share", { p: share(r.net) })) + "</p>";
+      h += head(t("hc_h_brackets"));
+      r.parts.forEach(function (part, i) {
+        var name = part.level === "municipal" ? "hc_tax_toronto" : prov === "QC" && city === "montreal" ? "hc_tax_montreal" : "hc_tax_" + prov;
+        h += "<p class='small'>" + esc(t(name)) + "</p><div class='table-wrap'><table class='data' id='hc-br-" + i + "'><thead><tr><th>" + esc(t("hc_col_bracket")) + "</th><th>" + esc(t("hc_col_rate")) +
+             "</th><th>" + esc(t("hc_col_tax")) + "</th></tr></thead><tbody>";
+        part.lines.forEach(function (x) {
+          var label = x.from === 0 ? t("hc_upto", { b: e0(x.to) }) : x.to === null ? t("hc_above", { a: e0(x.from) }) : t("hc_from_to", { a: e0(x.from), b: e0(x.to) });
+          h += "<tr><th>" + esc(label) + "</th><td>" + rate(x.bp) + "</td><td>" + e(x.tax) + "</td></tr>";
+        });
+        h += "<tr><th>" + esc(t("hc_sub")) + "</th><td></td><td>" + e(part.tax) + "</td></tr></tbody></table></div>";
+      });
+      if (r.relief) {
+        var kind = r.parts.some(function (x) { return x.kind === "newly_built"; }) ? "newly_built" : "first_time";
+        h += kv(t("hc_r_gross"), e(r.gross)) + kv(t("hc_r_relief_" + kind), "−" + e(r.relief));
+      }
+      h += kv(t("hc_r_net"), e(r.net), "total");
+      h += head(t("hc_h_down"));
+      h += kv(t("hc_r_min"), e(ins.min)) + kv(t("hc_r_down", { p: share(ins.down) }), e(ins.down));
+      if (ins.status === "below_minimum") h += "<p class='small hc-warn'>" + esc(t("hc_below_min", { m: e(ins.min) })) + "</p>";
+      else if (ins.status === "not_required") h += "<p class='small'>" + esc(t(r.price >= 150000000 ? "hc_cap" : "hc_ins_not_required")) + "</p>";
+      else {
+        h += kv(t("hc_r_loan"), e(ins.loan)) + kv(t("hc_r_prem", { r: rate(ins.bp) }), e(ins.premium));
+        if (ins.ptax) h += kv(t("hc_r_pst", { r: ptr(ins.ptr) }), e(ins.ptax));
+        h += kv(t("hc_r_mortgage"), e(ins.mortgage));
+      }
+      h += kv(t("hc_r_cash"), e(r.cash), "total");
+      var notes = [];
+      if (prov === "ON") {
+        notes.push(t("hc_note_on"));
+        if (ft) notes.push(t("hc_note_on_ftb"));
+        if (city === "toronto") { notes.push(t("hc_note_toronto")); if (ft) notes.push(t("hc_note_toronto_ftb")); }
+      } else if (prov === "BC") {
+        if (r.price > 300000000) notes.push(t("hc_note_bc_further"));
+        if (ft) notes.push(t("hc_note_bc_ftb"));
+        if (nb) notes.push(t("hc_note_bc_new"));
+        if (ft && nb) notes.push(t("hc_note_bc_both"));
+      } else {
+        notes.push(t("hc_note_qc", { y: String(year) }));
+        if (city === "other" && r.price > 50000000) notes.push(t("hc_note_qc_other"));
+        if (ft) notes.push(t("hc_note_qc_ftb"));
+      }
+      if (ins.status === "required") notes.push(t("hc_note_ins"));
+      notes.push(t("hc_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small hc-note'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
   // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
   // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
@@ -11474,6 +11634,10 @@
       bind(["sx-price", "sx-vat", "sx-buyer", "sx-income", "sx-mortgage", "sx-tax", "sx-type"], AchatIE.render);
       AchatIE.render();
     }
+    if (page === "achatca") {
+      bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
+      AchatCA.render();
+    }
     if (page === "achatnl") {
       bind(["ob-price", "ob-type", "ob-vat", "ob-buyers", "ob-use", "ob-age", "ob-used", "ob-share2", "ob-use2", "ob-age2", "ob-used2"], AchatNL.render);
       AchatNL.render();
@@ -11637,6 +11801,6 @@
     }
   }
 
-  window.CalcPronto = { AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

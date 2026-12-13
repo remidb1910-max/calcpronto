@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comprar en Canadá: calcula el impuesto de transmisiones — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=07091b23">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Comprar en Canadá: calcula el impuesto de transmisiones</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="hc-price">Precio de compra (CAD)</label>
+  <input id="hc-price" inputmode="decimal" autocomplete="off" value="650000">
+  <p class="small">El precio de la vivienda (terreno con una o dos casas unifamiliares, o piso).</p>
+  <label for="hc-prov">Provincia</label>
+  <select id="hc-prov"><option value="ON" selected>Ontario</option><option value="BC">Columbia Británica</option><option value="QC">Quebec</option></select>
+  <label for="hc-city">Ciudad</label>
+  <select id="hc-city"><option value="toronto" selected>Toronto (impuesto municipal adicional)</option><option value="montreal">Montreal (tipos de la ciudad)</option><option value="other">Otro lugar de la provincia</option></select>
+  <label for="hc-year">Año de la compra</label>
+  <select id="hc-year"><option value="2026" selected>2026</option><option value="2027">2027</option></select>
+  <p class="small">Los tramos de Quebec se actualizan cada año; el impuesto de Quebec sobre la prima del seguro sube el 1 de enero de 2027.</p>
+  <label for="hc-ftb">Primera vivienda</label>
+  <select id="hc-ftb"><option value="no" selected>No</option><option value="yes">Sí, para todos los compradores</option></select>
+  <p class="small">Nunca ha tenido una vivienda en ningún país, 18 años o más, ciudadano canadiense o residente permanente, vivirá en ella.</p>
+  <div id="hc-new-wrap" hidden>
+    <label for="hc-new">Vivienda nueva</label>
+    <select id="hc-new"><option value="no" selected>No</option><option value="yes">Sí, nunca ocupada, vivienda habitual</option></select>
+  </div>
+  <label for="hc-down">Entrada (CAD)</label>
+  <input id="hc-down" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Déjalo vacío para usar la entrada mínima.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-compra-vivienda-canada/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-compra-vivienda-canada/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo del impuesto de transmisiones en la compra de una vivienda en Ontario (con Toronto), Columbia Británica o Quebec (con Montreal), devolución por primera vivienda cuando todos los compradores tienen derecho, entrada mínima y prima del seguro hipotecario, reglas verificadas el 13/12/2026. No incluye: impuestos para no residentes y compradores extranjeros, devolución compartida con un comprador sin derecho, tipos de otros municipios de Quebec por encima de 500.000 $, recargo de la prima por amortizaciones de más de 25 años, honorarios de abogado. Prevalecen las normas provinciales y municipales, tu abogado o notario y tu prestamista.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "CAD", "page": "achatca", "base": "/"};</script>
+<script src="/js/t-es.js?v=07091b23" defer></script>
+<script src="/js/calc.js?v=07091b23" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

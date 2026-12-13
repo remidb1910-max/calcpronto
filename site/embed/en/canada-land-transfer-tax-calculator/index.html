@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Land Transfer Tax Calculator: Ontario, Toronto, BC, Quebec — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=07091b23">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Land Transfer Tax Calculator: Ontario, Toronto, BC, Quebec</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="hc-price">Purchase price (CA$)</label>
+  <input id="hc-price" inputmode="decimal" autocomplete="off" value="650000">
+  <p class="small">The price of the home (land with one or two single-family homes, or a condo).</p>
+  <label for="hc-prov">Province</label>
+  <select id="hc-prov"><option value="ON" selected>Ontario</option><option value="BC">British Columbia</option><option value="QC">Quebec</option></select>
+  <label for="hc-city">City</label>
+  <select id="hc-city"><option value="toronto" selected>Toronto (municipal tax on top)</option><option value="montreal">Montreal (city rates)</option><option value="other">Elsewhere in the province</option></select>
+  <label for="hc-year">Year of the transfer</label>
+  <select id="hc-year"><option value="2026" selected>2026</option><option value="2027">2027</option></select>
+  <p class="small">Quebec brackets are indexed each year; the Quebec tax on the insurance premium rises on January 1, 2027.</p>
+  <label for="hc-ftb">First-time buyer</label>
+  <select id="hc-ftb"><option value="no" selected>No</option><option value="yes">Yes, every buyer qualifies</option></select>
+  <p class="small">Never owned a home anywhere in the world, 18 or older, Canadian citizen or permanent resident, will live in it.</p>
+  <div id="hc-new-wrap" hidden>
+    <label for="hc-new">Newly built home</label>
+    <select id="hc-new"><option value="no" selected>No</option><option value="yes">Yes, never occupied, principal residence</option></select>
+  </div>
+  <label for="hc-down">Down payment (CA$)</label>
+  <input id="hc-down" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Leave empty to use the minimum down payment.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/canada-land-transfer-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/canada-land-transfer-tax-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation of the land transfer tax on a home purchase in Ontario (with Toronto), British Columbia or Quebec (with Montreal), first-time buyer relief when every buyer qualifies, minimum down payment and mortgage loan insurance premium, rules checked on 13/12/2026. Not covered: non-resident and foreign buyer taxes, relief shared with a buyer who does not qualify, other Quebec towns&#39; rates above $500,000, the premium surcharge for amortizations over 25 years, legal fees. The provincial and municipal rules, your lawyer or notary and your lender prevail.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "CAD", "page": "achatca", "base": "/"};</script>
+<script src="/js/t-en.js?v=07091b23" defer></script>
+<script src="/js/calc.js?v=07091b23" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
