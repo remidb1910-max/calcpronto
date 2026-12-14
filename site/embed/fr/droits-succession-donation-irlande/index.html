@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Droits de succession et de donation en Irlande (CAT) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=af6de6e9">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Droits de succession et de donation en Irlande (CAT)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ct-type">Vous recevez</label>
+  <select id="ct-type"><option value="inheritance" selected>Une succession</option><option value="gift">Une donation</option></select>
+  <label for="ct-rel">De votre</label>
+  <select id="ct-rel"><option value="child" selected>Parent (vous êtes l&#39;enfant, l&#39;enfant du conjoint ou l&#39;enfant adopté)</option><option value="minor_child_of_deceased_child">Grand-parent, votre parent étant décédé (vous avez moins de 18 ans)</option><option value="parent">Enfant (vous êtes le parent)</option><option value="sibling">Frère ou sœur</option><option value="niece_nephew">Oncle ou tante (vous êtes la nièce ou le neveu)</option><option value="grandchild">Grand-parent (vous êtes le petit-enfant)</option><option value="grandparent">Petit-enfant (vous êtes le grand-parent)</option><option value="other">Quelqu&#39;un d&#39;autre (cousin, belle-famille, ami, concubin, neveu ou nièce qui donne à son oncle ou sa tante)</option><option value="spouse">Époux ou partenaire civil</option></select>
+  <div id="ct-par" hidden>
+    <label for="ct-lim">Ce dont vous héritez</label>
+    <select id="ct-lim"><option value="no" selected>En pleine propriété</option><option value="yes">Un usufruit ou un autre droit limité</option></select>
+    <label for="ct-pex">Votre enfant avait-il reçu une donation ou une succession de vous ou de l&#39;autre parent dans les 5 ans avant son décès ?</label>
+    <select id="ct-pex"><option value="no" selected>Non</option><option value="yes">Oui</option></select>
+  </div>
+  <label for="ct-period">Date de la donation, ou du décès pour une succession</label>
+  <select id="ct-period"><option value="7" selected>À partir du 7 octobre 2026</option><option value="6">Du 2 octobre 2024 au 6 octobre 2026</option><option value="5">Du 9 octobre 2019 au 1er octobre 2024</option><option value="4">Du 10 octobre 2018 au 8 octobre 2019</option><option value="3">Du 12 octobre 2016 au 9 octobre 2018</option><option value="2">Du 14 octobre 2015 au 11 octobre 2016</option><option value="1">Du 6 décembre 2012 au 13 octobre 2015</option><option value="0">Du 7 décembre 2011 au 5 décembre 2012</option></select>
+  <label for="ct-value">Valeur reçue (€)</label>
+  <input id="ct-value" inputmode="decimal" autocomplete="off" value="500000">
+  <p class="small">Valeur vénale moins les dettes, les frais d&#39;obsèques et ce que vous payez en contrepartie ; pour un usufruit, sa valeur imposable.</p>
+  <label for="ct-prior">Donations et successions déjà reçues dans le même groupe depuis le 5 décembre 1991 (€)</label>
+  <input id="ct-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Leur valeur imposable, reçue de toute personne du même groupe (ex. de l&#39;un ou l&#39;autre parent pour le groupe A). 0 si aucune.</p>
+  <div id="ct-gift" hidden>
+    <label for="ct-earlier">Donations déjà reçues de la même personne cette année civile (€)</label>
+    <input id="ct-earlier" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Elles utilisent d&#39;abord l&#39;exonération des petits dons de 3 000 €.</p>
+  </div>
+  <label for="ct-group">Groupe</label>
+  <select id="ct-group"><option value="auto" selected>Selon le lien de parenté</option><option value="A">Groupe A (un allégement s&#39;applique, ex. neveu ou nièce préféré)</option><option value="B">Groupe B</option><option value="C">Groupe C</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/droits-succession-donation-irlande/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/droits-succession-donation-irlande/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif de la Capital Acquisitions Tax irlandaise sur une donation ou une succession, règles vérifiées le 14/12/2026 : abattements des groupes A, B et C à la date de la donation ou du décès, cumul des donations et successions du même groupe depuis le 5 décembre 1991, exonération des petits dons de 3 000 €, taux de 33 %. Hors calcul : allégements agricole et professionnel, exonération de la résidence, régime du neveu ou de la nièce préféré (choisissez le groupe), valeur d&#39;un usufruit, crédit de l&#39;impôt sur les plus-values payé sur le même événement, taxe des trusts discrétionnaires. Les règles de Revenue et votre conseiller ou votre notaire (solicitor) font foi.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "catie", "base": "/"};</script>
+<script src="/js/t-fr.js?v=af6de6e9" defer></script>
+<script src="/js/calc.js?v=af6de6e9" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

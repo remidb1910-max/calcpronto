@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impuesto de sucesiones y donaciones en Irlanda (CAT) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=af6de6e9">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impuesto de sucesiones y donaciones en Irlanda (CAT)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ct-type">Recibes</label>
+  <select id="ct-type"><option value="inheritance" selected>Una herencia</option><option value="gift">Una donación</option></select>
+  <label for="ct-rel">De tu</label>
+  <select id="ct-rel"><option value="child" selected>Padre o madre (eres el hijo, hijastro o hijo adoptivo)</option><option value="minor_child_of_deceased_child">Abuelo o abuela, habiendo fallecido tu padre o madre (tienes menos de 18 años)</option><option value="parent">Hijo o hija (eres el padre o la madre)</option><option value="sibling">Hermano o hermana</option><option value="niece_nephew">Tío o tía (eres el sobrino o la sobrina)</option><option value="grandchild">Abuelo o abuela (eres el nieto)</option><option value="grandparent">Nieto o nieta (eres el abuelo)</option><option value="other">Otra persona (primo, familia política, amigo, pareja, sobrino que dona a su tío)</option><option value="spouse">Cónyuge o pareja civil</option></select>
+  <div id="ct-par" hidden>
+    <label for="ct-lim">Lo que heredas</label>
+    <select id="ct-lim"><option value="no" selected>En plena propiedad</option><option value="yes">Un usufructo u otro derecho limitado</option></select>
+    <label for="ct-pex">¿Recibió tu hijo una donación o herencia tuya o del otro progenitor en los 5 años anteriores a su fallecimiento?</label>
+    <select id="ct-pex"><option value="no" selected>No</option><option value="yes">Sí</option></select>
+  </div>
+  <label for="ct-period">Fecha de la donación, o del fallecimiento en una herencia</label>
+  <select id="ct-period"><option value="7" selected>Desde el 7 de octubre de 2026</option><option value="6">Del 2 de octubre de 2024 al 6 de octubre de 2026</option><option value="5">Del 9 de octubre de 2019 al 1 de octubre de 2024</option><option value="4">Del 10 de octubre de 2018 al 8 de octubre de 2019</option><option value="3">Del 12 de octubre de 2016 al 9 de octubre de 2018</option><option value="2">Del 14 de octubre de 2015 al 11 de octubre de 2016</option><option value="1">Del 6 de diciembre de 2012 al 13 de octubre de 2015</option><option value="0">Del 7 de diciembre de 2011 al 5 de diciembre de 2012</option></select>
+  <label for="ct-value">Valor recibido (€)</label>
+  <input id="ct-value" inputmode="decimal" autocomplete="off" value="500000">
+  <p class="small">Valor de mercado menos las deudas, los gastos de entierro y lo que pagas a cambio; para un usufructo, su valor imponible.</p>
+  <label for="ct-prior">Donaciones y herencias ya recibidas en el mismo grupo desde el 5 de diciembre de 1991 (€)</label>
+  <input id="ct-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Su valor imponible, de cualquier persona del mismo grupo (p. ej. de cualquiera de los padres en el grupo A). 0 si ninguna.</p>
+  <div id="ct-gift" hidden>
+    <label for="ct-earlier">Donaciones ya recibidas de la misma persona este año natural (€)</label>
+    <input id="ct-earlier" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Usan primero la exención de pequeñas donaciones de 3000 €.</p>
+  </div>
+  <label for="ct-group">Grupo</label>
+  <select id="ct-group"><option value="auto" selected>Según el parentesco</option><option value="A">Grupo A (se aplica una reducción, p. ej. sobrino favorito)</option><option value="B">Grupo B</option><option value="C">Grupo C</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-sucesiones-donaciones-irlanda/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-sucesiones-donaciones-irlanda/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo de la Capital Acquisitions Tax irlandesa sobre una donación o una herencia, reglas verificadas el 14/12/2026: mínimos de los grupos A, B y C en la fecha de la donación o del fallecimiento, acumulación de lo recibido en el mismo grupo desde el 5 de diciembre de 1991, exención de pequeñas donaciones de 3000 €, tipo del 33 %. No incluye: reducciones agrarias y empresariales, exención de la vivienda, Favourite Nephew or Niece Relief (elige el grupo), valor de un usufructo, crédito del impuesto sobre plusvalías pagado por el mismo hecho, impuesto de los trusts discrecionales. Prevalecen las reglas de Revenue y tu asesor fiscal o solicitor.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "catie", "base": "/"};</script>
+<script src="/js/t-es.js?v=af6de6e9" defer></script>
+<script src="/js/calc.js?v=af6de6e9" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

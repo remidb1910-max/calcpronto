@@ -8060,6 +8060,107 @@
     }
   };
 
+  // ------------------------------------------------------------ Irish Capital Acquisitions Tax (gift and inheritance tax)
+  // Same rules as the catie engine of the CalcPronto AI tools (rules in force on 14 December 2026): Group A, B and C
+  // thresholds of the date of the gift or death (period index of TH), the unused balance of the threshold after the
+  // prior benefits of the same group since 5 December 1991, 33 % of the excess (30 % in the first period), rounded to
+  // the nearest cent (halves up); first 3 000 € of gifts from each person in a calendar year exempt (gifts only); IT38
+  // above 80 % of the threshold; spouses and civil partners exempt; parent's inheritance from a child exempt under the
+  // five-year rule. Integer cents.
+  var CatIE = {
+    TH: [[250000, 33500, 16750], [225000, 30150, 15075], [280000, 30150, 15075], [310000, 32500, 16250],
+         [320000, 32500, 16250], [335000, 32500, 16250], [400000, 40000, 20000], [420000, 44000, 22000]],   // euros, A B C
+    GROUPS: ["A", "B", "C"], SGE: 3000, FILING: 80, MAXV: 1000000000,
+    REL: { child: "A", minor_child_of_deceased_child: "A", sibling: "B", niece_nephew: "B", grandchild: "B", grandparent: "B", other: "C" },
+    rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    rate: function (p) { return p === 0 ? 30 : 33; },
+    groupOf: function (rel, type, lim) {
+      if (rel === "spouse") return null;
+      if (rel === "parent") return type === "inheritance" && !lim ? "A" : "B";
+      return CatIE.REL[rel];
+    },
+    // o: {type: gift | inheritance, period (index of TH), group: "A" | "B" | "C", value, earlier, prior (cents), exemption: null | "spouse" | "parent"}
+    core: function (o) {
+      var C = CatIE, sge = o.type === "gift" ? Math.min(o.value, Math.max(0, C.SGE * 100 - o.earlier)) : 0, taxable = o.value - sge, rate = C.rate(o.period);
+      if (o.exemption) {
+        var sp = o.exemption === "spouse";
+        return { exempt: true, exemption: o.exemption, group: o.group, threshold: null, rate: rate, value: o.value, sge: sp ? 0 : sge, taxable: sp ? 0 : taxable,
+                 prior: o.prior, unused_before: null, excess: 0, tax: 0, unused_after: null, aggregate: o.prior, filing: sp ? "exempt" : "claim", eff: 0 };
+      }
+      var t = C.TH[o.period][C.GROUPS.indexOf(o.group)] * 100, before = Math.max(0, t - o.prior), excess = Math.max(0, taxable - before);
+      var tax = C.rhu(excess * rate, 100), agg = o.prior + taxable;
+      return { exempt: false, exemption: null, group: o.group, threshold: t, rate: rate, value: o.value, sge: sge, taxable: taxable, prior: o.prior,
+               unused_before: before, excess: excess, tax: tax, unused_after: Math.max(0, t - agg), aggregate: agg,
+               filing: agg * 100 > C.FILING * t ? "required" : "not_required", eff: o.value ? C.rhu(tax * 1000000, o.value) : 0 };
+    },
+    compare: function (type, period, value, earlier) {
+      return CatIE.GROUPS.map(function (g) { var r = CatIE.core({ type: type, period: period, group: g, value: value, earlier: earlier, prior: 0, exemption: null }); return { group: g, threshold: r.threshold, excess: r.excess, tax: r.tax }; });
+    },
+    render: function () {
+      var C = CatIE, out = $("#result"), P = Itp.parse;
+      var type = $("#ct-type").value, rel = $("#ct-rel").value, gsel = $("#ct-group").value, period = +$("#ct-period").value;
+      var gift = $("#ct-gift"), par = $("#ct-par"), isPar = rel === "parent" && type === "inheritance";
+      if (gift) gift.hidden = type !== "gift";
+      if (par) par.hidden = !isPar;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var amt = function (id, req) {
+        var p = P($(id).value);
+        if (p.s === "") return req ? null : 0;
+        return isFinite(p.c) && p.c >= 0 && p.c <= C.MAXV * 100 ? p.c : NaN;
+      };
+      var v = amt("#ct-value", true);
+      if (v === null) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (isNaN(v)) { hint("ct_err_value"); return; }
+      var prior = amt("#ct-prior", false);
+      if (isNaN(prior)) { hint("ct_err_prior"); return; }
+      var earlier = type === "gift" ? amt("#ct-earlier", false) : 0;
+      if (isNaN(earlier)) { hint("ct_err_earlier"); return; }
+      if (rel === "spouse" && gsel !== "auto") { hint("ct_err_spouse_group"); return; }
+      var lim = isPar && $("#ct-lim").value === "yes", pex = isPar && $("#ct-pex").value === "yes";
+      var exemption = rel === "spouse" ? "spouse" : (pex ? "parent" : null);
+      var g = gsel !== "auto" ? gsel : C.groupOf(rel, type, lim);
+      var r = C.core({ type: type, period: period, group: g, value: v, earlier: earlier, prior: prior, exemption: exemption });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (h) { return fmt(h / 10000, 2) + sp + "%"; };
+      var row = function (k, val, cls) { return "<tr" + (cls ? " class='" + cls + "'" : "") + "><th>" + esc(k) + "</th><td>" + val + "</td></tr>"; };
+      var head = function (k) { return "<p class='small'><b>" + esc(t(k)) + "</b></p>"; };
+      var h = "<div class='big'><span>" + esc(t("ct_big")) + "</span><strong>" + e(r.tax) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ct_share", { p: pct(r.eff) })) + "</p>";
+      var notes = [];
+      if (r.exempt) {
+        h += "<p class='ct-exempt'>" + esc(t("ct_ex_" + r.exemption)) + "</p>";
+      } else {
+        h += head("ct_h_calc") + "<div class='table-wrap'><table class='data' id='ct-calc'><tbody>";
+        h += row(t("ct_r_threshold", { g: g }), e(r.threshold));
+        h += row(t("ct_r_value"), e(r.value));
+        if (type === "gift") h += row(t("ct_r_sge"), r.sge ? "−" + e(r.sge) : e(0));
+        h += row(t("ct_r_taxable"), e(r.taxable));
+        h += row(t("ct_r_prior", { g: g }), e(r.prior));
+        h += row(t("ct_r_left"), e(r.unused_before));
+        h += row(t("ct_r_excess"), e(r.excess));
+        h += row(t("ct_r_tax", { r: r.rate }), e(r.tax), "total");
+        h += row(t("ct_r_after"), e(r.unused_after));
+        h += "</tbody></table></div>";
+        notes.push(t("ct_note_group", { g: g, t: e(r.threshold) }));
+        if (r.filing === "required") notes.push(t("ct_note_it38", { g: g, a: e(r.aggregate), f: e(r.threshold * C.FILING / 100) }));
+      }
+      h += "<div class='kv'><span>" + esc(t("ct_r_it38")) + "</span><b id='ct-it38'>" + esc(t("ct_it38_" + r.filing)) + "</b></div>";
+      if (rel !== "spouse") {
+        h += head("ct_h_groups") + "<div class='table-wrap'><table class='data' id='ct-groups'><thead><tr><th>" + esc(t("ct_col_group")) + "</th><th>" + esc(t("ct_col_threshold")) +
+             "</th><th>" + esc(t("ct_col_tax")) + "</th></tr></thead><tbody>";
+        C.compare(type, period, v, earlier).forEach(function (x) { h += "<tr><th>" + x.group + "</th><td>" + e(x.threshold) + "</td><td>" + e(x.tax) + "</td></tr>"; });
+        h += "</tbody></table></div>";
+      }
+      if (type === "gift" && rel !== "spouse") notes.push(t("ct_note_sge"));
+      if (rel === "niece_nephew" && g === "B") notes.push(t("ct_note_niece"));
+      if (rel === "parent" && !r.exempt) notes.push(t("ct_note_parent"));
+      notes.push(t("ct_note_pay"));
+      notes.push(t("ct_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
   // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
   // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
@@ -11638,6 +11739,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "catie") {
+      bind(["ct-type", "ct-rel", "ct-lim", "ct-pex", "ct-period", "ct-value", "ct-prior", "ct-earlier", "ct-group"], CatIE.render);
+      CatIE.render();
+    }
     if (page === "achatnl") {
       bind(["ob-price", "ob-type", "ob-vat", "ob-buyers", "ob-use", "ob-age", "ob-used", "ob-share2", "ob-use2", "ob-age2", "ob-used2"], AchatNL.render);
       AchatNL.render();
@@ -11801,6 +11906,6 @@
     }
   }
 
-  window.CalcPronto = { AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
