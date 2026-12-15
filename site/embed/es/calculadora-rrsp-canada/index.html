@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora RRSP Canadá: ahorro de impuestos — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=58fafaa1">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Calculadora RRSP Canadá: ahorro de impuestos</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rs-prov">Provincia o territorio</label>
+  <select id="rs-prov"><option value="AB">Alberta</option><option value="BC">Columbia Británica</option><option value="MB">Manitoba</option><option value="NB">Nuevo Brunswick</option><option value="NL">Terranova y Labrador</option><option value="NS">Nueva Escocia</option><option value="NT">Territorios del Noroeste</option><option value="NU">Nunavut</option><option value="ON" selected>Ontario</option><option value="PE">Isla del Príncipe Eduardo</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukón</option></select>
+  <label for="rs-salary">Salario de 2026 (CAD)</label>
+  <input id="rs-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Ingresos brutos del trabajo de 2026, tu único ingreso.</p>
+  <label for="rs-contrib">Aportación al RRSP a deducir en 2026 (CAD)</label>
+  <input id="rs-contrib" inputmode="decimal" autocomplete="off" value="10000">
+  <p class="small">Aportaciones hechas hasta el 1 de marzo de 2027 y no deducidas ya en 2025.</p>
+  <label for="rs-limit">Límite de tu notificación de liquidación (CAD, opcional)</label>
+  <input id="rs-limit" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">El « RRSP deduction limit for 2026 » de tu notificación de 2025 o de My Account. Déjalo vacío para estimarlo abajo.</p>
+  <label for="rs-earned">Renta ganada en 2025 (CAD, opcional)</label>
+  <input id="rs-earned" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Vacío: igual que el salario de 2026.</p>
+  <label for="rs-pa">Pension adjustment de 2025 (CAD, opcional)</label>
+  <input id="rs-pa" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Casilla 52 de tu T4 de 2025 si tienes un plan de pensiones.</p>
+  <label for="rs-unused">Margen de deducción no usado a finales de 2025 (CAD, opcional)</label>
+  <input id="rs-unused" inputmode="decimal" autocomplete="off" value="">
+  <label for="rs-age">18 años o más en 2026</label>
+  <select id="rs-age"><option value="yes" selected>Sí</option><option value="no">No</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/calculadora-rrsp-canada/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/calculadora-rrsp-canada/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo, normas verificadas el 15/12/2026 (canada.ca, revenuquebec.ca), para un asalariado cuyo único ingreso es este salario y que solo aplica los mínimos personales. Otras rentas, créditos, prestaciones que dependen de la renta neta, el Home Buyers&#39; Plan o un RRSP del cónyuge pueden cambiar el resultado. No es asesoramiento fiscal ni de inversión.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "CAD", "page": "rrsp", "base": "/"};</script>
+<script src="/js/t-es.js?v=58fafaa1" defer></script>
+<script src="/js/calc.js?v=58fafaa1" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

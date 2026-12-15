@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcul REER : économie d&#39;impôt et plafond de déduction — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=58fafaa1">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Calcul REER : économie d&#39;impôt et plafond de déduction</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rs-prov">Province ou territoire</label>
+  <select id="rs-prov"><option value="AB">Alberta</option><option value="BC">Colombie-Britannique</option><option value="MB">Manitoba</option><option value="NB">Nouveau-Brunswick</option><option value="NL">Terre-Neuve-et-Labrador</option><option value="NS">Nouvelle-Écosse</option><option value="NT">Territoires du Nord-Ouest</option><option value="NU">Nunavut</option><option value="ON">Ontario</option><option value="PE">Île-du-Prince-Édouard</option><option value="QC" selected>Québec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select>
+  <label for="rs-salary">Salaire de 2026 ($)</label>
+  <input id="rs-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Revenu d&#39;emploi brut de 2026, votre seul revenu.</p>
+  <label for="rs-contrib">Cotisation REER à déduire pour 2026 ($)</label>
+  <input id="rs-contrib" inputmode="decimal" autocomplete="off" value="10000">
+  <p class="small">Cotisations versées jusqu&#39;au 1er mars 2027 et pas déjà déduites pour 2025.</p>
+  <label for="rs-limit">Plafond indiqué sur votre avis de cotisation ($, facultatif)</label>
+  <input id="rs-limit" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Le « maximum déductible au titre des REER pour 2026 » de votre avis de cotisation de 2025 ou de Mon dossier. Laissez vide pour l&#39;estimer ci-dessous.</p>
+  <label for="rs-earned">Revenu gagné de 2025 ($, facultatif)</label>
+  <input id="rs-earned" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Vide : le même que le salaire de 2026.</p>
+  <label for="rs-pa">Facteur d&#39;équivalence de 2025 ($, facultatif)</label>
+  <input id="rs-pa" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Case 52 de votre T4 de 2025 si vous participez à un régime de retraite.</p>
+  <label for="rs-unused">Droits de cotisation inutilisés à la fin de 2025 ($, facultatif)</label>
+  <input id="rs-unused" inputmode="decimal" autocomplete="off" value="">
+  <label for="rs-age">18 ans ou plus en 2026</label>
+  <select id="rs-age"><option value="yes" selected>Oui</option><option value="no">Non</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/calcul-reer-economie-impot/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/calcul-reer-economie-impot/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif, règles vérifiées le 15/12/2026 (canada.ca, revenuquebec.ca), pour un salarié dont ce salaire est le seul revenu et qui ne demande que les montants personnels de base. D&#39;autres revenus, crédits ou prestations qui dépendent du revenu net (allocation canadienne pour enfants, crédit pour la TPS/TVH, crédit de solidarité), le Régime d&#39;accession à la propriété ou un REER de conjoint peuvent changer le résultat. Ce n&#39;est ni un conseil fiscal ni un conseil en placement.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "CAD", "page": "rrsp", "base": "/"};</script>
+<script src="/js/t-fr.js?v=58fafaa1" defer></script>
+<script src="/js/calc.js?v=58fafaa1" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

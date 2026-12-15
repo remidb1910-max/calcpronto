@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RRSP Tax Savings Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=58fafaa1">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">RRSP Tax Savings Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rs-prov">Province or territory</label>
+  <select id="rs-prov"><option value="AB">Alberta</option><option value="BC">British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Newfoundland and Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Northwest Territories</option><option value="NU">Nunavut</option><option value="ON" selected>Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select>
+  <label for="rs-salary">Salary for 2026 (CA$)</label>
+  <input id="rs-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Gross employment income of 2026, your only income.</p>
+  <label for="rs-contrib">RRSP contribution to deduct for 2026 (CA$)</label>
+  <input id="rs-contrib" inputmode="decimal" autocomplete="off" value="10000">
+  <p class="small">Contributions made up to March 1, 2027 and not already deducted for 2025.</p>
+  <label for="rs-limit">Deduction limit from your notice of assessment (CA$, optional)</label>
+  <input id="rs-limit" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">The « RRSP deduction limit for 2026 » printed on your 2025 notice of assessment or in My Account. Leave empty to estimate it below.</p>
+  <label for="rs-earned">2025 earned income (CA$, optional)</label>
+  <input id="rs-earned" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Empty: same as the 2026 salary.</p>
+  <label for="rs-pa">2025 pension adjustment (CA$, optional)</label>
+  <input id="rs-pa" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Box 52 of your 2025 T4 if you belong to a pension plan.</p>
+  <label for="rs-unused">Unused deduction room at the end of 2025 (CA$, optional)</label>
+  <input id="rs-unused" inputmode="decimal" autocomplete="off" value="">
+  <label for="rs-age">18 or older in 2026</label>
+  <select id="rs-age"><option value="yes" selected>Yes</option><option value="no">No</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/rrsp-tax-savings-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/rrsp-tax-savings-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation, rules checked on 15/12/2026 (canada.ca, revenuquebec.ca) for an employee whose only income is this salary and who claims only the basic personal amounts. Other income, credits, benefits that depend on net income (Canada child benefit, GST/HST credit), the Home Buyers&#39; Plan or a spousal RRSP can change the result. This is neither tax nor investment advice.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "CAD", "page": "rrsp", "base": "/"};</script>
+<script src="/js/t-en.js?v=58fafaa1" defer></script>
+<script src="/js/calc.js?v=58fafaa1" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

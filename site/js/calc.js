@@ -6170,11 +6170,13 @@
       }
       return { pension: c, pension2: c2, ei: ei, qpip: qpip };
     };
-    // o: {prov, salary: cents (BigInt)} -> every amount in cents (BigInt)
-    M.core = function (prov, s) {
+    // prov, s: salary in cents (BigInt), f: RRSP deduction in cents (BigInt, factor F of T4127 and TP-1015.F; 0 if
+    // absent) -> every amount in cents (BigInt)
+    M.core = function (prov, s, f) {
+      f = f || Z;
       var qc = prov === "QC", con = M.contributions(prov, s);
       var f5 = rdiv(con.pension * B(100), B(qc ? 630 : 595)) + con.pension2;
-      var A = mx(Z, s - f5), bpaf = M.bpaf(A);
+      var A = mx(Z, s - f - f5), bpaf = M.bpaf(A);
       var base = qc ? mn(u(con.pension) * B(53) / B(63), u(376830)) : mn(u(con.pension) * B(99) / B(119), u(351945));
       var credits = base + u(con.ei);
       if (qc) credits += mn(mul(u(s), "0.0043"), u(44290));
@@ -6182,7 +6184,7 @@
       var t3 = mx(Z, btax(M.FED, A) - k1 - k2 - k4), ab = qc ? mul(t3, "0.165") : Z, t1 = t3 - ab;
       var r = { con: con, f5: f5, A: A, bpaf: bpaf, t3: cent(t3), abatement: cent(ab), fed: cent(t1) };
       if (qc) {
-        var h = mn(rdiv(s * B(6), B(100)), B(145000)), I = mx(Z, s - h - f5);
+        var h = mn(rdiv(s * B(6), B(100)), B(145000)), I = mx(Z, s - f - h - f5);
         var y = mx(Z, btax(M.QCT, I) - mul(u(M.QCT.bpa * 100), "0.14"));
         r.H = h; r.I = I; r.prov = cent(y); r.tcp = B(M.QCT.bpa * 100);
       } else {
@@ -6269,6 +6271,100 @@
     };
     return M;
   })();
+
+  // ------------------------------------------------------------ Canadian RRSP: 2026 deduction limit and tax saved
+  // Same rules as the rrspca engine of the CalcPronto AI tools (CRA pages read on 15 December 2026): limit = unused room
+  // + the lesser of 18 % of the 2025 earned income (to the cent, half up) and 33,810 $, minus the 2025 pension adjustment
+  // (new room never below 0), or the limit of the notice of assessment; amount deducted = lesser of the contribution and
+  // the limit; excess above the limit + 2,000 $ (18 or older) taxed 1 % a month; income tax without and with the
+  // deduction by SalaryCA.core (the deduction is the factor F of T4127 and TP-1015.F). Amounts in cents.
+  var Rrsp = {
+    LIMIT: 33810, CUSHION: 2000, MAX: 10000000, TABLE: [1000, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 25000, 30000],
+    rdiv: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return q + (2 * r >= d ? 1 : 0); },
+    newRoom: function (ei, pa) { return Math.max(0, Math.min(Rrsp.rdiv(ei * 18, 100), Rrsp.LIMIT * 100) - pa); },
+    tax: function (prov, s, d) {
+      var r = SalaryCA.core(prov, BigInt(s), BigInt(d));
+      return { fed: Number(r.fed), prov: Number(r.prov), total: Number(r.tax), A: Number(r.A), I: r.I !== undefined ? Number(r.I) : null };
+    },
+    saving: function (prov, s, d) { return Rrsp.tax(prov, s, 0).total - Rrsp.tax(prov, s, d).total; },
+    useful: function (prov, s, d) {          // smallest whole-dollar deduction that saves as much as d (bisection)
+      var target = Rrsp.tax(prov, s, d).total, lo = 0, hi = Math.ceil(d / 100);
+      while (lo < hi) { var mid = Math.floor((lo + hi) / 2); if (Rrsp.tax(prov, s, Math.min(mid * 100, d)).total === target) hi = mid; else lo = mid + 1; }
+      return Math.min(lo * 100, d);
+    },
+    pct: function (part, whole) { return whole <= 0 || part <= 0 ? 0 : Rrsp.rdiv(part * 10000, whole); },   // hundredths of a %
+    // o: {prov, salary, contrib, limit (cents or null), earned (cents or null), pa, unused, adult}
+    compute: function (o) {
+      var R = Rrsp, s = o.salary, c = o.contrib, limit, det = null;
+      if (o.limit !== null) limit = o.limit;
+      else {
+        var ei = o.earned !== null ? o.earned : s, room = R.newRoom(ei, o.pa);
+        det = { ei: ei, eighteen: R.rdiv(ei * 18, 100), pa: o.pa, room: room, unused: o.unused, assumed: o.earned === null };
+        limit = o.unused + room;
+      }
+      var ded = Math.min(c, limit), excess = Math.max(0, c - limit - (o.adult ? R.CUSHION * 100 : 0));
+      var t0 = R.tax(o.prov, s, 0), t1 = R.tax(o.prov, s, ded), saved = t0.total - t1.total, rows = [];
+      R.TABLE.forEach(function (a) { if (a * 100 < limit) { var v = R.saving(o.prov, s, a * 100); rows.push({ d: a * 100, v: v, rate: R.pct(v, a * 100) }); } });
+      if (limit > 0) { var lv = R.saving(o.prov, s, limit); rows.push({ d: limit, v: lv, rate: R.pct(lv, limit), lim: true }); }
+      return { limit: limit, det: det, ded: ded, carried: c - ded, excess: excess, monthly: R.rdiv(excess, 100), t0: t0, t1: t1,
+               saved: saved, fedSaved: t0.fed - t1.fed, provSaved: t0.prov - t1.prov, rate: R.pct(saved, ded), cost: ded - saved,
+               next: R.saving(o.prov, s, ded + 100000) - saved, useful: ded ? R.useful(o.prov, s, ded) : 0, rows: rows };
+    },
+    amount: function (id, optional) {         // cents, null if empty and optional, NaN if invalid
+      var p = SalaryCA.parse($(id).value);
+      if (p.s === "") return optional ? null : NaN;
+      var c = Math.round(p.v * 100);
+      if (!isFinite(p.v) || p.v < 0 || p.v > Rrsp.MAX || Math.abs(p.v * 100 - c) > 1e-6) return NaN;
+      return c;
+    },
+    render: function () {
+      var R = Rrsp, out = $("#result"), prov = $("#rs-prov").value;
+      if (SalaryCA.ORDER.indexOf(prov) < 0) prov = "ON";
+      if ($("#rs-salary").value.trim() === "" || $("#rs-contrib").value.trim() === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var o = { prov: prov, salary: R.amount("#rs-salary"), contrib: R.amount("#rs-contrib"), limit: R.amount("#rs-limit", true),
+                earned: R.amount("#rs-earned", true), pa: R.amount("#rs-pa", true), unused: R.amount("#rs-unused", true), adult: $("#rs-age").value !== "no" };
+      if (o.pa === null) o.pa = 0;
+      if (o.unused === null) o.unused = 0;
+      var bad = [o.salary, o.contrib, o.pa, o.unused, o.limit === null ? 0 : o.limit, o.earned === null ? 0 : o.earned].some(function (v) { return !isFinite(v); });
+      if (bad) { out.innerHTML = "<p class='hint'>" + esc(t("rs_err_amount")) + "</p>"; return; }
+      var r = R.compute(o), qc = prov === "QC", name = t("ca_p_" + prov);
+      var CAD = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CAD" });
+      var g = function (c) { return CAD.format(c / 100); }, neg = function (c) { return "− " + g(c); };
+      var pc = function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("rs_big")) + "</span><strong>" + g(r.saved) + "</strong></div>";
+      if (r.ded > 0) h += "<p class='small' id='rs-share'>" + esc(t("rs_share", { p: pc(r.rate), c: g(r.cost) })) + "</p>";
+      h += kv("limit", t("rs_r_limit"), g(r.limit)) + kv("ded", t("rs_r_deducted"), g(r.ded));
+      if (r.carried) h += kv("carried", t("rs_r_carried"), g(r.carried));
+      h += kv("fed", t(qc ? "rs_r_fed_qc" : "rs_r_fed"), g(r.fedSaved));
+      h += kv("prov", t(qc ? "rs_r_prov_qc" : "rs_r_prov", { p: name }), g(r.provSaved));
+      h += kv("saved", t("rs_r_total"), g(r.saved), "total");
+      h += kv("before", t("rs_r_before"), g(r.t0.total)) + kv("after", t("rs_r_after"), g(r.t1.total));
+      h += kv("cost", t("rs_r_cost"), g(r.cost)) + kv("next", t("rs_r_next"), g(r.next));
+      h += chart([{ l: t("rs_ch_cost"), v: r.cost }, { l: t("rs_ch_saved"), v: r.saved }]);
+      if (r.useful < r.ded) h += "<p class='small' id='rs-useful'>" + esc(t("rs_useful", { u: g(r.useful), r: g(r.ded - r.useful) })) + "</p>";
+      if (r.excess) h += "<p class='small' id='rs-excess'>" + esc(t(o.adult ? "rs_excess" : "rs_excess_minor", { x: g(r.excess), m: g(r.monthly) })) + "</p>";
+      var row = function (cells, th) { var tag = th ? "th" : "td"; return "<tr>" + cells.map(function (c) { return "<" + tag + ">" + c + "</" + tag + ">"; }).join("") + "</tr>"; };
+      if (r.det) {
+        var d = r.det;
+        h += "<h3>" + esc(t("rs_h_limit")) + "</h3><div class='table-wrap'><table class='data' id='rs-limit-tab'><tbody>";
+        h += row([esc(t("rs_l_eighteen", { x: g(d.ei) })), g(d.eighteen)]) + row([esc(t("rs_l_cap")), g(R.LIMIT * 100)]);
+        h += row([esc(t("rs_l_pa")), neg(d.pa)]) + row([esc(t("rs_l_new")), g(d.room)]) + row([esc(t("rs_l_unused")), g(d.unused)]);
+        h += row(["<b>" + esc(t("rs_l_total")) + "</b>", "<b>" + g(r.limit) + "</b>"]) + "</tbody></table></div>";
+      }
+      if (r.rows.length) {
+        h += "<h3>" + esc(t("rs_h_table")) + "</h3><div class='table-wrap'><table class='data' id='rs-tab'><thead>";
+        h += row([esc(t("rs_col_amount")), esc(t("rs_col_saved")), esc(t("rs_col_rate"))], true) + "</thead><tbody>";
+        r.rows.forEach(function (x) { h += row([g(x.d) + (x.lim ? " (" + esc(t("rs_col_limit")) + ")" : ""), g(x.v), pc(x.rate)]); });
+        h += "</tbody></table></div>";
+      }
+      var notes = [t("rs_note_deadline"), t("rs_note_method"), t("rs_note_refund")];
+      if (r.det) notes.push(t("rs_note_noa"));
+      notes.push(t("rs_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
 
   // ------------------------------------------------------------ Swiss AHV/IV/EO contributions of self-employed persons
   // Same rules as the ahvselfch engine of the CalcPronto AI tools (texts read on 5 December 2026): 10 % (AHV 8.1, IV
@@ -11844,6 +11940,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "rrsp" && SalaryCA.ok) {
+      bind(["rs-prov", "rs-salary", "rs-contrib", "rs-limit", "rs-earned", "rs-pa", "rs-unused", "rs-age"], Rrsp.render);
+      Rrsp.render();
+    }
     if (page === "transitie") {
       bind(["tv-start", "tv-end", "tv-salary", "tv-holiday", "tv-yearend", "tv-fixed", "tv-variable", "tv-rest", "tv-annual"], Transitie.render);
       Transitie.render();
@@ -12015,6 +12115,6 @@
     }
   }
 
-  window.CalcPronto = { Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
