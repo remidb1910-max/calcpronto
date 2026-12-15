@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netherlands Transition Payment Calculator (Transitievergoeding) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6bbc32a7">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Netherlands Transition Payment Calculator (Transitievergoeding)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="tv-start">First working day</label>
+  <input id="tv-start" type="date" min="1950-01-01" max="2027-12-31" value="2017-03-15">
+  <label for="tv-end">Last day of the contract</label>
+  <input id="tv-end" type="date" min="2026-01-01" max="2027-12-31" value="2026-12-31">
+  <p class="small">Earlier contracts with the same employer count when the gaps between them were 6 months or less: enter the first day of the first one. Last day: from 1 January 2026 to 31 December 2027.</p>
+  <div class="row2">
+    <div><label for="tv-salary">Gross monthly salary (€)</label>
+    <input id="tv-salary" inputmode="decimal" autocomplete="off" value="3500"></div>
+    <div><label for="tv-holiday">Holiday allowance (%)</label>
+    <input id="tv-holiday" inputmode="decimal" autocomplete="off" value="8"></div>
+  </div>
+  <p class="small">Gross salary for your agreed hours, without holiday allowance (usually 8%; enter 0 if your salary already includes it).</p>
+  <label for="tv-yearend">Fixed year-end payment or 13th month, per year (€)</label>
+  <input id="tv-yearend" inputmode="decimal" autocomplete="off" value="0">
+  <label for="tv-fixed">Fixed allowances of the last 12 months: overtime, shifts (€)</label>
+  <input id="tv-fixed" inputmode="decimal" autocomplete="off" value="0">
+  <label for="tv-variable">Agreed bonuses and profit shares of the last 3 calendar years (€)</label>
+  <input id="tv-variable" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">They count in the monthly salary for 1/12, 1/12 and 1/36. Discretionary bonuses do not count.</p>
+  <div id="tv-rest-box" hidden>
+    <label for="tv-rest">Salary received over the last days (€, optional)</label>
+    <input id="tv-rest" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Leave empty to estimate it pro rata over the calendar days of that month.</p>
+  </div>
+  <label for="tv-annual">Gross annual salary for the cap (€, optional)</label>
+  <input id="tv-annual" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Leave empty: 12 times the monthly salary used. It only matters above €102,000.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/netherlands-transition-payment-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/netherlands-transition-payment-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation of the Dutch statutory transition payment, rules checked on 15/12/2026 (rijksoverheid.nl, juridischloket.nl, Staatsblad). It does not check whether the payment is due, does not deduct outplacement or training costs and does not replace your collective agreement, an employment lawyer or the Juridisch Loket.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "transitie", "base": "/"};</script>
+<script src="/js/t-en.js?v=6bbc32a7" defer></script>
+<script src="/js/calc.js?v=6bbc32a7" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

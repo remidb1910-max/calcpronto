@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indemnité de licenciement aux Pays-Bas (transitievergoeding) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6bbc32a7">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indemnité de licenciement aux Pays-Bas (transitievergoeding)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="tv-start">Premier jour de travail</label>
+  <input id="tv-start" type="date" min="1950-01-01" max="2027-12-31" value="2017-03-15">
+  <label for="tv-end">Dernier jour du contrat</label>
+  <input id="tv-end" type="date" min="2026-01-01" max="2027-12-31" value="2026-12-31">
+  <p class="small">Les contrats précédents chez le même employeur comptent si les interruptions entre eux n&#39;ont pas dépassé 6 mois : indiquez le premier jour du premier. Dernier jour : du 1er janvier 2026 au 31 décembre 2027.</p>
+  <div class="row2">
+    <div><label for="tv-salary">Salaire mensuel brut (€)</label>
+    <input id="tv-salary" inputmode="decimal" autocomplete="off" value="3500"></div>
+    <div><label for="tv-holiday">Pécule de vacances (%)</label>
+    <input id="tv-holiday" inputmode="decimal" autocomplete="off" value="8"></div>
+  </div>
+  <p class="small">Salaire brut pour vos heures prévues au contrat, sans le pécule de vacances (vakantiegeld, en général 8 % ; mettez 0 si votre salaire l&#39;inclut déjà).</p>
+  <label for="tv-yearend">Prime de fin d&#39;année fixe ou 13e mois, par an (€)</label>
+  <input id="tv-yearend" inputmode="decimal" autocomplete="off" value="0">
+  <label for="tv-fixed">Compléments fixes des 12 derniers mois : heures supplémentaires, travail posté (€)</label>
+  <input id="tv-fixed" inputmode="decimal" autocomplete="off" value="0">
+  <label for="tv-variable">Primes et participations convenues des 3 dernières années civiles (€)</label>
+  <input id="tv-variable" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Ils comptent dans le salaire mensuel pour 1/12, 1/12 et 1/36. Les gratifications discrétionnaires ne comptent pas.</p>
+  <div id="tv-rest-box" hidden>
+    <label for="tv-rest">Salaire reçu sur les derniers jours (€, facultatif)</label>
+    <input id="tv-rest" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Laissez vide pour l&#39;estimer au prorata des jours calendaires de ce mois.</p>
+  </div>
+  <label for="tv-annual">Salaire annuel brut pour le plafond (€, facultatif)</label>
+  <input id="tv-annual" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Vide : 12 fois le salaire mensuel retenu. Il ne compte qu&#39;au-delà de 102 000 €.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/indemnite-licenciement-pays-bas/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/indemnite-licenciement-pays-bas/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif de la transitievergoeding néerlandaise, règles vérifiées le 15/12/2026 (rijksoverheid.nl, juridischloket.nl, Staatsblad). Il ne vérifie pas si l&#39;indemnité est due, ne déduit pas les frais de reclassement ou de formation et ne remplace ni votre convention collective, ni un avocat en droit du travail, ni le Juridisch Loket.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "transitie", "base": "/"};</script>
+<script src="/js/t-fr.js?v=6bbc32a7" defer></script>
+<script src="/js/calc.js?v=6bbc32a7" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

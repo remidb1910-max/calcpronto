@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indennità di licenziamento nei Paesi Bassi (transitievergoeding) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6bbc32a7">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indennità di licenziamento nei Paesi Bassi (transitievergoeding)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+<form class="calc" onsubmit="return false">
+  <label for="tv-start">Primo giorno di lavoro</label>
+  <input id="tv-start" type="date" min="1950-01-01" max="2027-12-31" value="2017-03-15">
+  <label for="tv-end">Ultimo giorno del contratto</label>
+  <input id="tv-end" type="date" min="2026-01-01" max="2027-12-31" value="2026-12-31">
+  <p class="small">I contratti precedenti con lo stesso datore contano se le interruzioni non hanno superato 6 mesi: indica il primo giorno del primo. Ultimo giorno: dal 1° gennaio 2026 al 31 dicembre 2027.</p>
+  <div class="row2">
+    <div><label for="tv-salary">Stipendio mensile lordo (€)</label>
+    <input id="tv-salary" inputmode="decimal" autocomplete="off" value="3500"></div>
+    <div><label for="tv-holiday">Indennità di ferie (%)</label>
+    <input id="tv-holiday" inputmode="decimal" autocomplete="off" value="8"></div>
+  </div>
+  <p class="small">Stipendio lordo per le ore concordate, senza indennità di ferie (vakantiegeld, di solito l&#39;8 %; metti 0 se lo stipendio la include già).</p>
+  <label for="tv-yearend">Gratifica fissa di fine anno o 13ª mensilità, all&#39;anno (€)</label>
+  <input id="tv-yearend" inputmode="decimal" autocomplete="off" value="0">
+  <label for="tv-fixed">Indennità fisse degli ultimi 12 mesi: straordinari, turni (€)</label>
+  <input id="tv-fixed" inputmode="decimal" autocomplete="off" value="0">
+  <label for="tv-variable">Bonus e partecipazioni agli utili concordati degli ultimi 3 anni solari (€)</label>
+  <input id="tv-variable" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Contano nello stipendio mensile per 1/12, 1/12 e 1/36. Le gratifiche discrezionali non contano.</p>
+  <div id="tv-rest-box" hidden>
+    <label for="tv-rest">Stipendio ricevuto negli ultimi giorni (€, facoltativo)</label>
+    <input id="tv-rest" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Lascia vuoto per stimarlo in proporzione ai giorni di calendario di quel mese.</p>
+  </div>
+  <label for="tv-annual">Stipendio annuo lordo per il tetto (€, facoltativo)</label>
+  <input id="tv-annual" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Vuoto: 12 volte lo stipendio mensile usato. Conta solo oltre 102.000 €.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/indennita-licenziamento-paesi-bassi/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/indennita-licenziamento-paesi-bassi/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo della transitievergoeding olandese, regole verificate il 15/12/2026 (rijksoverheid.nl, juridischloket.nl, Staatsblad). Non verifica se l&#39;indennità è dovuta, non detrae costi di ricollocamento o formazione e non sostituisce il tuo contratto collettivo, un avvocato del lavoro o il Juridisch Loket.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "transitie", "base": "/"};</script>
+<script src="/js/t-it.js?v=6bbc32a7" defer></script>
+<script src="/js/calc.js?v=6bbc32a7" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

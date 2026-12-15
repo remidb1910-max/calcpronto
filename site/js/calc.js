@@ -8161,6 +8161,111 @@
     }
   };
 
+  // ------------------------------------------------------------ Dutch statutory transition payment (transitievergoeding)
+  // Same rules as the transitienl engine of the CalcPronto AI tools (rules in force on 15 December 2026): one third of
+  // the monthly salary per full year of service (first and last day of the contract both counted) and the salary of the
+  // remaining part divided by 36 (by default, the days after the last full month at days / days of that month, or the
+  // amount entered); monthly salary = base + holiday allowance + 1/12 of the fixed year-end payment + 1/12 of the fixed
+  // components + 1/36 of the variable components, each part rounded to the cent; cap of the year of the end (102 000 €
+  // in 2026, or the annual salary if higher: 12 × the monthly salary unless entered; 2027 not published: none).
+  // Integer cents, halves up.
+  var Transitie = {
+    MAXIMA: { 2026: 102000 }, MIN_START: "1950-01-01", MIN_END: "2026-01-01", MAX_END: "2027-12-31",
+    MAXM: 1000000, MAXC: 10000000,
+    rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    plus: function (s, n) {   // s = [y, m (1-12), d]: the same day n months later, or that month's last day (day number)
+      var k = s[0] * 12 + s[1] - 1 + n, y = Math.floor(k / 12), m = k - y * 12, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      return Math.round(Date.UTC(y, m, Math.min(s[2], last)) / 86400000);
+    },
+    duration: function (start, end) {
+      var T = Transitie, s = start.split("-").map(Number), b = dayNum(end) + 1, n = 0;
+      while (T.plus(s, n + 12) <= b) n += 12;
+      while (T.plus(s, n + 1) <= b) n += 1;
+      var a = T.plus(s, n);
+      return { years: Math.floor(n / 12), months: n % 12, days: b - a, month_days: T.plus(s, n + 1) - a };
+    },
+    parts: function (base, hol, ye, fx, va) {
+      var T = Transitie, p = { base: base, holiday_allowance: T.rhu(base * hol, 10000), year_end: T.rhu(ye, 12), fixed: T.rhu(fx, 12), variable: T.rhu(va, 36) };
+      p.monthly_salary = p.base + p.holiday_allowance + p.year_end + p.fixed + p.variable;
+      return p;
+    },
+    // o: {start, end (ISO), base, hol (hundredths of a %), ye, fx, va, rest (null | cents), annual (null | cents)}
+    core: function (o) {
+      var T = Transitie, du = T.duration(o.start, o.end), p = T.parts(o.base, o.hol, o.ye, o.fx, o.va), m = p.monthly_salary;
+      var y = du.years, mo = du.months, d = du.days, md = du.month_days, est = d > 0 && o.rest === null, rest, unc;
+      if (d === 0) { rest = m * mo; unc = T.rhu(12 * y * m + m * mo, 36); }
+      else if (est) { rest = m * mo + T.rhu(m * d, md); unc = T.rhu(12 * y * m * md + m * mo * md + m * d, 36 * md); }
+      else { rest = m * mo + o.rest; unc = T.rhu(12 * y * m + rest, 36); }
+      var full = T.rhu(y * m, 3), year = +o.end.slice(0, 4), stat = null, ann = null, cap = null, basis = "not_published";
+      if (T.MAXIMA[year]) {
+        stat = T.MAXIMA[year] * 100; ann = o.annual !== null ? o.annual : 12 * m; cap = Math.max(stat, ann);
+        basis = ann > stat ? "annual_salary" : "statutory_maximum";
+      }
+      var capped = cap !== null && unc > cap, amount = capped ? cap : unc;
+      return { years: y, months: mo, days: d, month_days: md, base: p.base, holiday_allowance: p.holiday_allowance, year_end: p.year_end, fixed: p.fixed,
+               variable: p.variable, monthly_salary: m, per_year: T.rhu(m, 3), full_years_amount: full, rest_salary: rest, rest_estimated: est,
+               rest_amount: unc - full, uncapped: unc, year: year, statutory_maximum: stat, annual_salary: ann, cap: cap, cap_basis: basis,
+               capped: capped, amount: amount, months_of_salary: m ? T.rhu(amount * 100, m) : 0 };
+    },
+    render: function () {
+      var T = Transitie, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var start = String($("#tv-start").value || "").trim(), end = String($("#tv-end").value || "").trim(), box = $("#tv-rest-box");
+      if (start === "" || end === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (isNaN(dayNum(start)) || isNaN(dayNum(end)) || start < T.MIN_START || end < T.MIN_END || end > T.MAX_END || start > end) { if (box) box.hidden = true; hint("tv_err_dates"); return; }
+      var du = T.duration(start, end);
+      if (box) box.hidden = du.days === 0;
+      var amt = function (id, lo, hi, opt) {
+        var p = P($(id).value);
+        if (p.s === "") return opt;
+        return isFinite(p.c) && p.c >= lo && p.c <= hi ? p.c : NaN;
+      };
+      var base = amt("#tv-salary", 1, T.MAXM * 100, undefined);
+      if (base === undefined) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (isNaN(base)) { hint("tv_err_salary"); return; }
+      var hol = amt("#tv-holiday", 0, 10000, 0);
+      if (isNaN(hol)) { hint("tv_err_holiday"); return; }
+      var ye = amt("#tv-yearend", 0, T.MAXC * 100, 0), fx = amt("#tv-fixed", 0, T.MAXC * 100, 0), va = amt("#tv-variable", 0, T.MAXC * 100, 0);
+      if (isNaN(ye) || isNaN(fx) || isNaN(va)) { hint("tv_err_comp"); return; }
+      var rest = du.days > 0 ? amt("#tv-rest", 0, T.MAXM * 100, null) : null;
+      if (rest !== null && isNaN(rest)) { hint("tv_err_rest"); return; }
+      var annual = amt("#tv-annual", 1, 12 * T.MAXM * 100, null);
+      if (annual !== null && isNaN(annual)) { hint("tv_err_annual"); return; }
+      var r = T.core({ start: start, end: end, base: base, hol: hol, ye: ye, fx: fx, va: va, rest: rest, annual: annual });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var row = function (k, val, cls) { return "<tr" + (cls ? " class='" + cls + "'" : "") + "><th>" + esc(k) + "</th><td>" + val + "</td></tr>"; };
+      var head = function (k) { return "<p class='small'><b>" + esc(t(k)) + "</b></p>"; };
+      var h = "<div class='big'><span>" + esc(t("tv_big")) + "</span><strong>" + e(r.amount) + "</strong></div>";
+      h += "<p class='small' id='tv-summary'>" + esc(t("tv_summary", { m: fmt(r.months_of_salary / 100, 2), dur: t("tv_dur", { y: r.years, mo: r.months, d: r.days }) })) + "</p>";
+      h += head("tv_h_salary") + "<div class='table-wrap'><table class='data' id='tv-salary-table'><tbody>";
+      h += row(t("tv_r_base"), e(r.base));
+      h += row(t("tv_r_holiday", { p: fmt(hol / 100, hol % 100 ? 2 : 0) + sp + "%" }), e(r.holiday_allowance));
+      if (r.year_end) h += row(t("tv_r_yearend"), e(r.year_end));
+      if (r.fixed) h += row(t("tv_r_fixed"), e(r.fixed));
+      if (r.variable) h += row(t("tv_r_variable"), e(r.variable));
+      h += row(t("tv_r_total"), e(r.monthly_salary), "total") + "</tbody></table></div>";
+      h += head("tv_h_calc") + "<div class='table-wrap'><table class='data' id='tv-calc'><tbody>";
+      h += row(t("tv_r_per_year"), e(r.per_year));
+      h += row(t("tv_r_full", { y: r.years, a: e(r.per_year) }), e(r.full_years_amount));
+      if (r.months || r.days) {
+        h += row(t("tv_r_rest_salary", { mo: r.months, d: r.days }), e(r.rest_salary));
+        h += row(t("tv_r_rest"), e(r.rest_amount));
+      }
+      h += row(t("tv_r_before"), e(r.uncapped));
+      h += row(t("tv_r_cap", { y: r.year }), r.cap === null ? esc(t("tv_cap_none")) : e(r.cap));
+      h += row(t("tv_r_amount"), e(r.amount), "total") + "</tbody></table></div>";
+      var notes = [];
+      if (r.rest_estimated) notes.push(t("tv_note_est", { d: r.days, md: r.month_days, a: e(T.rhu(r.monthly_salary * r.days, r.month_days)) }));
+      if (r.cap === null) notes.push(t("tv_note_2027", { s: e(T.MAXIMA[2026] * 100) }));
+      else notes.push(t("tv_note_cap", { y: r.year, s: e(r.statutory_maximum), a: e(r.annual_salary), state: t(r.capped ? "tv_cap_applied" : "tv_cap_not") }));
+      notes.push(t("tv_note_none"));
+      notes.push(t("tv_note_claim"));
+      notes.push(t("tv_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
   // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
   // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
@@ -11739,6 +11844,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "transitie") {
+      bind(["tv-start", "tv-end", "tv-salary", "tv-holiday", "tv-yearend", "tv-fixed", "tv-variable", "tv-rest", "tv-annual"], Transitie.render);
+      Transitie.render();
+    }
     if (page === "catie") {
       bind(["ct-type", "ct-rel", "ct-lim", "ct-pex", "ct-period", "ct-value", "ct-prior", "ct-earlier", "ct-group"], CatIE.render);
       CatIE.render();
@@ -11906,6 +12015,6 @@
     }
   }
 
-  window.CalcPronto = { CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
