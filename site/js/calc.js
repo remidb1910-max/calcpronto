@@ -8258,15 +8258,16 @@
   };
 
   // ------------------------------------------------------------ Dutch statutory transition payment (transitievergoeding)
-  // Same rules as the transitienl engine of the CalcPronto AI tools (rules in force on 15 December 2026): one third of
+  // Same rules as the transitienl engine of the CalcPronto AI tools (rules in force on 16 December 2026): one third of
   // the monthly salary per full year of service (first and last day of the contract both counted) and the salary of the
   // remaining part divided by 36 (by default, the days after the last full month at days / days of that month, or the
   // amount entered); monthly salary = base + holiday allowance + 1/12 of the fixed year-end payment + 1/12 of the fixed
   // components + 1/36 of the variable components, each part rounded to the cent; cap of the year of the end (102 000 €
-  // in 2026, or the annual salary if higher: 12 × the monthly salary unless entered; 2027 not published: none).
+  // in 2026, 106 000 € in 2027, or the annual salary if higher: 12 × the monthly salary unless entered; a year without
+  // a published cap: none).
   // Integer cents, halves up.
   var Transitie = {
-    MAXIMA: { 2026: 102000 }, MIN_START: "1950-01-01", MIN_END: "2026-01-01", MAX_END: "2027-12-31",
+    MAXIMA: { 2026: 102000, 2027: 106000 }, MIN_START: "1950-01-01", MIN_END: "2026-01-01", MAX_END: "2027-12-31",
     MAXM: 1000000, MAXC: 10000000,
     rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
     plus: function (s, n) {   // s = [y, m (1-12), d]: the same day n months later, or that month's last day (day number)
@@ -8352,7 +8353,7 @@
       h += row(t("tv_r_amount"), e(r.amount), "total") + "</tbody></table></div>";
       var notes = [];
       if (r.rest_estimated) notes.push(t("tv_note_est", { d: r.days, md: r.month_days, a: e(T.rhu(r.monthly_salary * r.days, r.month_days)) }));
-      if (r.cap === null) notes.push(t("tv_note_2027", { s: e(T.MAXIMA[2026] * 100) }));
+      if (r.cap === null) { var last = Math.max.apply(null, Object.keys(T.MAXIMA).map(Number)); notes.push(t("tv_note_unpub", { y: r.year, p: last, s: e(T.MAXIMA[last] * 100) })); }
       else notes.push(t("tv_note_cap", { y: r.year, s: e(r.statutory_maximum), a: e(r.annual_salary), state: t(r.capped ? "tv_cap_applied" : "tv_cap_not") }));
       notes.push(t("tv_note_none"));
       notes.push(t("tv_note_claim"));
