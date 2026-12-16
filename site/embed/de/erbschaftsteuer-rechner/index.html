@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erbschaftsteuer- und Schenkungsteuer-Rechner — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6d702681">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Erbschaftsteuer- und Schenkungsteuer-Rechner</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ih-type">Sie erhalten</label>
+  <select id="ih-type"><option value="inheritance" selected>Eine Erbschaft oder ein Vermächtnis</option><option value="gift">Eine Schenkung</option></select>
+  <label for="ih-rel">Sie sind für den Erblasser oder Schenker sein/ihr</label>
+  <select id="ih-rel"><option value="spouse">Ehegatte oder eingetragener Lebenspartner</option><option value="child" selected>Kind oder Stiefkind (Adoptivkind eingeschlossen)</option><option value="child_of_deceased_child">Enkel, dessen Elternteil (das Kind) verstorben ist</option><option value="grandchild">Enkel</option><option value="great_grandchild">Urenkel</option><option value="parent">Elternteil oder Großelternteil</option><option value="sibling">Bruder oder Schwester</option><option value="niece_nephew">Neffe oder Nichte (Kind von Geschwistern)</option><option value="step_parent">Stiefvater oder Stiefmutter</option><option value="child_in_law">Schwiegersohn oder Schwiegertochter</option><option value="parent_in_law">Schwiegervater oder Schwiegermutter</option><option value="divorced_spouse">Geschiedener Ehegatte oder früherer Lebenspartner</option><option value="other">Jemand anderes (unverheirateter Partner, Onkel, Tante, Cousin, Freund)</option></select>
+  <label for="ih-value">Wert des Erwerbs (€)</label>
+  <input id="ih-value" inputmode="decimal" autocomplete="off" value="600000">
+  <p class="small">Steuerwert des Vermögens (Immobilien, Guthaben, Wertpapiere, Auto, Hausrat) abzüglich der Schulden und der Vermächtnisse, die Sie zahlen müssen.</p>
+  <div id="ih-agebox">
+    <label for="ih-age">Alter des Kindes beim Erbfall</label>
+    <select id="ih-age"><option value="up_to_5">Bis zu 5 Jahren</option><option value="over_5_to_10">Mehr als 5 bis zu 10 Jahren</option><option value="over_10_to_15">Mehr als 10 bis zu 15 Jahren</option><option value="over_15_to_20">Mehr als 15 bis zu 20 Jahren</option><option value="over_20_under_27">Mehr als 20 Jahre, vor Vollendung des 27. Lebensjahres</option><option value="27_or_more" selected>27 Jahre oder älter</option></select>
+  </div>
+  <div id="ih-pensbox" hidden>
+    <label for="ih-pension">Kapitalwert der Hinterbliebenenbezüge (€)</label>
+    <input id="ih-pension" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Witwen-, Witwer- oder Waisenrenten, die nicht der Erbschaftsteuer unterliegen (gesetzliche Rente, Beamtenversorgung): Sie kürzen den Versorgungsfreibetrag. 0, wenn keine.</p>
+  </div>
+  <div id="ih-costbox">
+    <label for="ih-costs">Ihr Anteil an der Erbfallkostenpauschale von 15.000 € (%)</label>
+    <input id="ih-costs" inputmode="numeric" autocomplete="off" value="100">
+    <p class="small">15.000 € je Erbfall für Bestattung und Nachlassregelung: 100, wenn Sie die Kosten allein tragen, Ihr Anteil, wenn sie geteilt werden, 0, wenn jemand anderes sie trägt.</p>
+  </div>
+  <label for="ih-house">Davon Hausrat (€)</label>
+  <input id="ih-house" inputmode="decimal" autocomplete="off" value="0">
+  <label for="ih-mov">Davon andere bewegliche Gegenstände, z. B. ein Auto (€)</label>
+  <input id="ih-mov" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Möbel, Wäsche und Kleidung; andere Gegenstände wie ein Auto oder eine Sammlung. Nicht Bargeld, Wertpapiere, Münzen, Edelmetalle oder Schmuck.</p>
+  <label for="ih-prior">Von derselben Person in den letzten 10 Jahren erhalten (€)</label>
+  <input id="ih-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Frühere Schenkungen dieser Person innerhalb von zehn Jahren, mit ihrem damaligen steuerpflichtigen Wert. 0, wenn keine.</p>
+  <div id="ih-priorbox" hidden>
+    <label for="ih-ptax">Darauf gezahlte Steuer (€)</label>
+    <input id="ih-ptax" inputmode="decimal" autocomplete="off" value="0">
+    <label for="ih-pused">Damals verbrauchter Freibetrag (€, optional)</label>
+    <input id="ih-pused" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Leer lassen, wenn das Verwandtschaftsverhältnis damals dasselbe war: Verbraucht ist dann der kleinere Betrag aus Schenkungen und heutigem Freibetrag.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/erbschaftsteuer-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/erbschaftsteuer-rechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung der Erbschaft- und Schenkungsteuer auf einen Erwerb, Regeln geprüft am 16/12/2026: Steuerklasse, Freibeträge der §§ 16 und 17 ErbStG, Hausrat, Erbfallkostenpauschale von 15.000 €, Steuersätze des § 19 mit Härteausgleich, Vorerwerbe der letzten zehn Jahre. Geben Sie den Steuerwert des Vermögens abzüglich der Schulden an. Nicht berechnet: Betriebsvermögen und Land- und Forstwirtschaft, Familienheim, vermietete Wohnimmobilien, Zugewinnausgleich, beschränkte Steuerpflicht. Maßgeblich sind das Finanzamt und Ihr Steuerberater.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "erbstde", "base": "/"};</script>
+<script src="/js/t-de.js?v=6d702681" defer></script>
+<script src="/js/calc.js?v=6d702681" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

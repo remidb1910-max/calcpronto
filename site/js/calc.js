@@ -8156,6 +8156,176 @@
     }
   };
 
+  // ------------------------------------------------------------ German inheritance and gift tax (Erbschaftsteuer)
+  // Same rules as the erbstde engine of the CalcPronto AI tools (ErbStG, rules in force on 16 December 2026): tax class
+  // (§ 15), personal allowance (§ 16), pension allowance of the spouse and of a child on a death (§ 17, age band in the
+  // words of the law) less the capital value of tax-free pensions, household goods and movables exempt (§ 13 Abs. 1
+  // Nr. 1), 15 000 € flat estate costs times the heir's share (§ 10 Abs. 5 Nr. 3), taxable acquisition rounded down to
+  // 100 €, rates of § 19 with the hardship relief, earlier gifts within ten years (§ 14: tax on the total less the higher
+  // of the fictitious and the actual tax, never below the tax on this acquisition alone, at most 50 % of it), no tax up
+  // to 50 € (§ 22). Integer cents.
+  var ErbStDE = {
+    LIMITS: [75000, 300000, 600000, 6000000, 13000000, 26000000],
+    RATES: { I: [7, 11, 15, 19, 23, 27, 30], II: [15, 20, 25, 30, 35, 40, 43], III: [30, 30, 30, 30, 50, 50, 50] },
+    PENSION_CHILD: { up_to_5: 52000, over_5_to_10: 41000, over_10_to_15: 30700, over_15_to_20: 20500, over_20_under_27: 10300, "27_or_more": 0 },
+    CLASS_I: ["spouse", "child", "child_of_deceased_child", "grandchild", "great_grandchild"],
+    CLASS_II: ["sibling", "niece_nephew", "step_parent", "child_in_law", "parent_in_law", "divorced_spouse"],
+    COMPARE: ["spouse", "child", "grandchild", "sibling", "other"],
+    MAXV: 1000000000,
+    cls: function (rel, kind) {
+      var E = ErbStDE;
+      if (E.CLASS_I.indexOf(rel) >= 0) return "I";
+      if (rel === "parent") return kind === "inheritance" ? "I" : "II";
+      return E.CLASS_II.indexOf(rel) >= 0 ? "II" : "III";
+    },
+    allowance: function (rel, kind) {   // euros
+      if (rel === "spouse") return 500000;
+      if (rel === "child" || rel === "child_of_deceased_child") return 400000;
+      if (rel === "grandchild") return 200000;
+      return ErbStDE.cls(rel, kind) === "I" ? 100000 : 20000;
+    },
+    pensionFull: function (rel, kind, band) {   // euros
+      if (kind !== "inheritance") return 0;
+      if (rel === "spouse") return 256000;
+      if (rel === "child" && band) return ErbStDE.PENSION_CHILD[band];
+      return 0;
+    },
+    floor100: function (c) { return c > 0 ? Math.floor(c / 10000) * 10000 : 0; },
+    tariff: function (tc, cls) {   // tc: cents, multiple of 10 000
+      var E = ErbStDE, r = E.RATES[cls], i = 0;
+      while (i < E.LIMITS.length && tc > E.LIMITS[i] * 100) i++;
+      var rate = r[i], normal = tc * rate / 100, tax = normal, relief = 0;
+      if (i > 0 && r[i] !== r[i - 1]) {
+        var lim = E.LIMITS[i - 1] * 100, capped = lim * r[i - 1] / 100 + (rate <= 30 ? (tc - lim) / 2 : (tc - lim) * 3 / 4);
+        if (capped < normal) { tax = capped; relief = normal - capped; }
+      }
+      return { taxable: tc, bracket: i, rate: rate, normal: normal, relief: relief, tax: tax, limit_below: i > 0 ? E.LIMITS[i - 1] : 0 };
+    },
+    // o: {kind, rel, value, house, mov, band (null or a key of PENSION_CHILD), pension, pct, prior, ptax (cents), pused (cents or null)}
+    core: function (o) {
+      var E = ErbStDE, cls = E.cls(o.rel, o.kind), exH, exM;
+      if (cls === "I") { exH = Math.min(o.house, 4100000); exM = Math.min(o.mov, 1200000); } else { exH = 0; exM = Math.min(o.house + o.mov, 1200000); }
+      var costs = o.kind === "inheritance" ? 15000 * o.pct : 0;
+      var net = Math.max(0, o.value - exH - exM - costs);
+      var allow = E.allowance(o.rel, o.kind) * 100, pfull = E.pensionFull(o.rel, o.kind, o.band) * 100, pens = Math.max(0, pfull - o.pension);
+      var alone = E.tariff(E.floor100(net - allow - pens), cls), tax, shown;
+      var out = { tax_class: cls, value: o.value, household_exempt: exH, movables_exempt: exM, estate_costs: costs, net: net, allowance: allow,
+                  pension_full: pfull, pension: pens, prior: o.prior, alone_tax: alone.tax, total_tax: null, fictitious_tax: null, deducted: null,
+                  after_deduction: null, minimum_applies: false, capped: false, cap: null, prior_allowance_used: null };
+      if (o.prior > 0) {
+        var used = Math.min(allow, o.pused === null || o.pused === undefined ? o.prior : o.pused);
+        var total = E.tariff(E.floor100(net + o.prior - allow - pens), cls), fict = E.tariff(E.floor100(o.prior - used), cls);
+        var ded = Math.max(fict.tax, o.ptax), after = Math.max(0, total.tax - ded), cap = Math.floor(net * 50 / 100);
+        tax = Math.max(after, alone.tax);
+        out.capped = tax > cap;
+        if (out.capped) tax = cap;
+        out.total_tax = total.tax; out.fictitious_tax = fict.tax; out.deducted = ded; out.after_deduction = after; out.minimum_applies = alone.tax > after;
+        out.cap = cap; out.prior_allowance_used = used;
+        shown = total;
+      } else { tax = alone.tax; shown = alone; }
+      out.small_amount = tax > 0 && tax <= 5000;
+      if (out.small_amount) tax = 0;
+      out.taxable = shown.taxable; out.rate = shown.rate; out.normal = shown.normal; out.relief = shown.relief; out.limit_below = shown.limit_below; out.tax = tax;
+      out.eff = o.value ? Number((BigInt(2) * BigInt(tax) * BigInt(1000000) + BigInt(o.value)) / (BigInt(2) * BigInt(o.value))) : 0;
+      return out;
+    },
+    compare: function (kind, value, house, mov, pct) {
+      var E = ErbStDE;
+      return E.COMPARE.map(function (rel) {
+        var r = E.core({ kind: kind, rel: rel, value: value, house: house, mov: mov, band: null, pension: 0, pct: pct, prior: 0, ptax: 0, pused: null });
+        return { rel: rel, tax_class: r.tax_class, allowance: r.allowance, tax: r.tax };
+      });
+    },
+    render: function () {
+      var E = ErbStDE, out = $("#result"), P = Itp.parse;
+      var kind = $("#ih-type").value, rel = $("#ih-rel").value, inh = kind === "inheritance";
+      var childInh = inh && rel === "child", pensOn = inh && (rel === "spouse" || rel === "child");
+      $("#ih-agebox").hidden = !childInh; $("#ih-pensbox").hidden = !pensOn; $("#ih-costbox").hidden = !inh;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var amt = function (id, req) {
+        var p = P($(id).value);
+        if (p.s === "") return req ? null : 0;
+        return isFinite(p.c) && p.c >= 0 && p.c <= E.MAXV * 100 ? p.c : NaN;
+      };
+      var prior = amt("#ih-prior", false);
+      $("#ih-priorbox").hidden = !(prior > 0);
+      var v = amt("#ih-value", true);
+      if (v === null) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (isNaN(v)) { hint("ih_err_value"); return; }
+      var house = amt("#ih-house", false), mov = amt("#ih-mov", false);
+      if (isNaN(house) || isNaN(mov) || house + mov > v) { hint("ih_err_parts"); return; }
+      var pension = pensOn ? amt("#ih-pension", false) : 0;
+      if (isNaN(pension)) { hint("ih_err_pension"); return; }
+      var pct = 0;
+      if (inh) {
+        var ps = String($("#ih-costs").value || "").trim().replace("%", "").trim();
+        pct = ps === "" ? 100 : (/^\d{1,3}$/.test(ps) ? +ps : NaN);
+        if (!(pct >= 0 && pct <= 100)) { hint("ih_err_costs"); return; }
+      }
+      if (isNaN(prior)) { hint("ih_err_prior"); return; }
+      var ptax = 0, pused = null;
+      if (prior > 0) {
+        ptax = amt("#ih-ptax", false);
+        if (isNaN(ptax)) { hint("ih_err_ptax"); return; }
+        var pu = P($("#ih-pused").value);
+        if (pu.s !== "") {
+          if (!(isFinite(pu.c) && pu.c >= 0 && pu.c <= prior)) { hint("ih_err_pused"); return; }
+          pused = pu.c;
+        }
+      }
+      var band = childInh ? $("#ih-age").value : null;
+      var r = E.core({ kind: kind, rel: rel, value: v, house: house, mov: mov, band: band, pension: pension, pct: pct, prior: prior, ptax: ptax, pused: pused });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct2 = function (h) { return fmt(h / 10000, 2) + sp + "%"; };
+      var row = function (k, val, cls) { return "<tr" + (cls ? " class='" + cls + "'" : "") + "><th>" + esc(k) + "</th><td>" + val + "</td></tr>"; };
+      var minus = function (c) { return c ? "−" + e(c) : e(0); };
+      var h = "<div class='big'><span>" + esc(t(inh ? "ih_big_inheritance" : "ih_big_gift")) + "</span><strong>" + e(r.tax) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ih_share", { p: pct2(r.eff) })) + "</p>";
+      h += "<p class='small'><b>" + esc(t("ih_h_calc")) + "</b></p><div class='table-wrap'><table class='data' id='ih-calc'><tbody>";
+      h += row(t("ih_r_class"), r.tax_class);
+      h += row(t("ih_r_value"), e(r.value));
+      if (r.household_exempt) h += row(t("ih_r_house"), minus(r.household_exempt));
+      if (r.movables_exempt) h += row(t("ih_r_mov"), minus(r.movables_exempt));
+      if (inh) h += row(t("ih_r_costs"), minus(r.estate_costs));
+      h += row(t("ih_r_net"), e(r.net));
+      if (r.prior) h += row(t("ih_r_prior"), "+" + e(r.prior));
+      h += row(t("ih_r_allow"), minus(r.allowance));
+      if (r.pension_full) h += row(t("ih_r_pension"), minus(r.pension));
+      h += row(t("ih_r_taxable"), e(r.taxable));
+      h += row(t("ih_r_normal", { r: r.rate }), e(r.normal));
+      if (r.relief) h += row(t("ih_r_relief"), minus(r.relief));
+      if (r.prior) {
+        h += row(t("ih_r_total"), e(r.total_tax));
+        h += row(t("ih_r_deducted"), minus(r.deducted));
+        h += row(t("ih_r_minimum"), e(r.alone_tax));
+        if (r.capped) h += row(t("ih_r_cap"), e(r.cap));
+      }
+      h += row(t("ih_r_tax"), e(r.tax), "total");
+      h += "</tbody></table></div>";
+      h += "<p class='small'><b>" + esc(t("ih_h_rel")) + "</b></p><div class='table-wrap'><table class='data' id='ih-rel'><thead><tr><th>" + esc(t("ih_col_rel")) + "</th><th>" +
+           esc(t("ih_col_allow")) + "</th><th>" + esc(t("ih_col_tax")) + "</th></tr></thead><tbody>";
+      E.compare(kind, v, house, mov, pct).forEach(function (x) {
+        h += "<tr><th>" + esc(t("ih_cmp_" + x.rel)) + " (" + x.tax_class + ")</th><td>" + e(x.allowance) + "</td><td>" + e(x.tax) + "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      var notes = [t("ih_note_class", { c: r.tax_class, a: e(r.allowance) })];
+      if (r.pension_full) notes.push(t("ih_note_pension", { p: e(r.pension_full) }));
+      if (inh) notes.push(t("ih_note_costs"));
+      if (r.relief) notes.push(t("ih_note_relief", { l: e(r.limit_below * 100), f: t(r.rate <= 30 ? "ih_half" : "ih_three_quarters"), s: e(r.relief), r: r.rate }));
+      if (r.prior) {
+        notes.push(t("ih_note_prior"));
+        if (r.minimum_applies) notes.push(t("ih_note_minimum", { m: e(r.alone_tax) }));
+        if (r.capped) notes.push(t("ih_note_cap"));
+      }
+      if (r.small_amount) notes.push(t("ih_note_small"));
+      if (rel === "other") notes.push(t("ih_note_partner"));
+      if (rel === "parent") notes.push(t("ih_note_parent"));
+      notes.push(t("ih_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Irish Capital Acquisitions Tax (gift and inheritance tax)
   // Same rules as the catie engine of the CalcPronto AI tools (rules in force on 14 December 2026): Group A, B and C
   // thresholds of the date of the gift or death (period index of TH), the unused balance of the threshold after the
@@ -11949,6 +12119,10 @@
       bind(["tv-start", "tv-end", "tv-salary", "tv-holiday", "tv-yearend", "tv-fixed", "tv-variable", "tv-rest", "tv-annual"], Transitie.render);
       Transitie.render();
     }
+    if (page === "erbstde") {
+      bind(["ih-type", "ih-rel", "ih-value", "ih-age", "ih-pension", "ih-costs", "ih-house", "ih-mov", "ih-prior", "ih-ptax", "ih-pused"], ErbStDE.render);
+      ErbStDE.render();
+    }
     if (page === "catie") {
       bind(["ct-type", "ct-rel", "ct-lim", "ct-pex", "ct-period", "ct-value", "ct-prior", "ct-earlier", "ct-group"], CatIE.render);
       CatIE.render();
@@ -12116,6 +12290,6 @@
     }
   }
 
-  window.CalcPronto = { Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

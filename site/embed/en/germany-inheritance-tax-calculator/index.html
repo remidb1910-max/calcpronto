@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Germany Inheritance and Gift Tax Calculator (Erbschaftsteuer) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6d702681">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Germany Inheritance and Gift Tax Calculator (Erbschaftsteuer)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ih-type">You receive</label>
+  <select id="ih-type"><option value="inheritance" selected>An inheritance or a legacy</option><option value="gift">A gift</option></select>
+  <label for="ih-rel">You are, for the deceased or the donor, their</label>
+  <select id="ih-rel"><option value="spouse">Spouse or registered partner</option><option value="child" selected>Child or stepchild (adopted child included)</option><option value="child_of_deceased_child">Grandchild whose parent (the child) has died</option><option value="grandchild">Grandchild</option><option value="great_grandchild">Great-grandchild</option><option value="parent">Parent or grandparent</option><option value="sibling">Brother or sister</option><option value="niece_nephew">Nephew or niece (child of a brother or sister)</option><option value="step_parent">Stepparent</option><option value="child_in_law">Son-in-law or daughter-in-law</option><option value="parent_in_law">Parent-in-law</option><option value="divorced_spouse">Divorced spouse or former registered partner</option><option value="other">Anyone else (unmarried partner, uncle, aunt, cousin, friend)</option></select>
+  <label for="ih-value">Value you receive (€)</label>
+  <input id="ih-value" inputmode="decimal" autocomplete="off" value="600000">
+  <p class="small">Tax value of the assets (property, savings, securities, car, furniture) less the debts and legacies you must pay.</p>
+  <div id="ih-agebox">
+    <label for="ih-age">Age of the child at the death</label>
+    <select id="ih-age"><option value="up_to_5">Up to 5 years</option><option value="over_5_to_10">Over 5 and up to 10 years</option><option value="over_10_to_15">Over 10 and up to 15 years</option><option value="over_15_to_20">Over 15 and up to 20 years</option><option value="over_20_under_27">Over 20 years, before the 27th birthday</option><option value="27_or_more" selected>27 or older</option></select>
+  </div>
+  <div id="ih-pensbox" hidden>
+    <label for="ih-pension">Capital value of the survivor&#39;s pensions received (€)</label>
+    <input id="ih-pension" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Widow&#39;s, widower&#39;s or orphan&#39;s pensions not subject to inheritance tax (statutory pension, civil servant&#39;s pension): they reduce the pension allowance. 0 if none.</p>
+  </div>
+  <div id="ih-costbox">
+    <label for="ih-costs">Your share of the €15,000 flat estate costs (%)</label>
+    <input id="ih-costs" inputmode="numeric" autocomplete="off" value="100">
+    <p class="small">€15,000 deducted once per estate for the funeral and the settling of the estate: 100 if you bear these costs alone, your share if they are shared, 0 if someone else bears them.</p>
+  </div>
+  <label for="ih-house">Of which household goods (€)</label>
+  <input id="ih-house" inputmode="decimal" autocomplete="off" value="0">
+  <label for="ih-mov">Of which other movable items, e.g. a car (€)</label>
+  <input id="ih-mov" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Furniture, linen and clothes; other movables such as a car or a collection. Not cash, securities, coins, precious metals or jewels.</p>
+  <label for="ih-prior">Received from the same person in the last 10 years (€)</label>
+  <input id="ih-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Gifts already received from this person within ten years, at their taxable value then. 0 if none.</p>
+  <div id="ih-priorbox" hidden>
+    <label for="ih-ptax">Tax paid on those gifts (€)</label>
+    <input id="ih-ptax" inputmode="decimal" autocomplete="off" value="0">
+    <label for="ih-pused">Allowance they used (€, optional)</label>
+    <input id="ih-pused" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Leave empty if you had the same relationship then: the allowance used is then the smaller of the gifts and today&#39;s allowance.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/germany-inheritance-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/germany-inheritance-tax-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation of German inheritance and gift tax on one acquisition, rules checked on 16/12/2026: tax class, allowances of §§ 16 and 17 ErbStG, household goods exemptions, €15,000 flat estate costs, rates of § 19 with the hardship relief, gifts of the last ten years. Give the tax value of the assets less the debts. Not covered: business assets and farms, family home exemption, let residential property, equalisation of accrued gains, non-residents. The tax office and your tax adviser prevail.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "erbstde", "base": "/"};</script>
+<script src="/js/t-en.js?v=6d702681" defer></script>
+<script src="/js/calc.js?v=6d702681" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Droits de succession et de donation en Allemagne (Erbschaftsteuer) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6d702681">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Droits de succession et de donation en Allemagne (Erbschaftsteuer)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ih-type">Vous recevez</label>
+  <select id="ih-type"><option value="inheritance" selected>Une succession ou un legs</option><option value="gift">Une donation</option></select>
+  <label for="ih-rel">Vous êtes, pour le défunt ou le donateur, son</label>
+  <select id="ih-rel"><option value="spouse">Époux ou partenaire enregistré</option><option value="child" selected>Enfant ou enfant du conjoint (enfant adopté compris)</option><option value="child_of_deceased_child">Petit-enfant dont le parent (l&#39;enfant) est décédé</option><option value="grandchild">Petit-enfant</option><option value="great_grandchild">Arrière-petit-enfant</option><option value="parent">Père, mère ou grand-parent</option><option value="sibling">Frère ou sœur</option><option value="niece_nephew">Neveu ou nièce (enfant d&#39;un frère ou d&#39;une sœur)</option><option value="step_parent">Beau-père ou belle-mère (conjoint du parent)</option><option value="child_in_law">Gendre ou belle-fille</option><option value="parent_in_law">Beau-père ou belle-mère (parent du conjoint)</option><option value="divorced_spouse">Ex-époux divorcé ou ancien partenaire enregistré</option><option value="other">Quelqu&#39;un d&#39;autre (concubin, oncle, tante, cousin, ami)</option></select>
+  <label for="ih-value">Valeur reçue (€)</label>
+  <input id="ih-value" inputmode="decimal" autocomplete="off" value="600000">
+  <p class="small">Valeur fiscale des biens (immobilier, épargne, titres, voiture, mobilier) moins les dettes et les legs que vous devez payer.</p>
+  <div id="ih-agebox">
+    <label for="ih-age">Âge de l&#39;enfant au décès</label>
+    <select id="ih-age"><option value="up_to_5">Jusqu&#39;à 5 ans</option><option value="over_5_to_10">Plus de 5 ans et jusqu&#39;à 10 ans</option><option value="over_10_to_15">Plus de 10 ans et jusqu&#39;à 15 ans</option><option value="over_15_to_20">Plus de 15 ans et jusqu&#39;à 20 ans</option><option value="over_20_under_27">Plus de 20 ans, avant ses 27 ans</option><option value="27_or_more" selected>27 ans ou plus</option></select>
+  </div>
+  <div id="ih-pensbox" hidden>
+    <label for="ih-pension">Valeur en capital des pensions de réversion reçues (€)</label>
+    <input id="ih-pension" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Pensions de veuf, de veuve ou d&#39;orphelin non soumises aux droits de succession (retraite légale, pension de fonctionnaire) : elles réduisent l&#39;abattement de prévoyance. 0 si aucune.</p>
+  </div>
+  <div id="ih-costbox">
+    <label for="ih-costs">Votre part du forfait de 15 000 € de frais de succession (%)</label>
+    <input id="ih-costs" inputmode="numeric" autocomplete="off" value="100">
+    <p class="small">15 000 € déduits une fois par succession pour les obsèques et le règlement de la succession : 100 si vous supportez seul ces frais, votre part s&#39;ils sont partagés, 0 si quelqu&#39;un d&#39;autre les paie.</p>
+  </div>
+  <label for="ih-house">Dont mobilier du foyer (€)</label>
+  <input id="ih-house" inputmode="decimal" autocomplete="off" value="0">
+  <label for="ih-mov">Dont autres objets mobiliers, ex. une voiture (€)</label>
+  <input id="ih-mov" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Meubles, linge et vêtements ; autres objets comme une voiture ou une collection. Pas l&#39;argent, les titres, les pièces, les métaux précieux ni les bijoux.</p>
+  <label for="ih-prior">Reçu de la même personne depuis moins de 10 ans (€)</label>
+  <input id="ih-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Donations déjà reçues de cette personne depuis moins de dix ans, à leur valeur imposable de l&#39;époque. 0 si aucune.</p>
+  <div id="ih-priorbox" hidden>
+    <label for="ih-ptax">Impôt payé sur ces donations (€)</label>
+    <input id="ih-ptax" inputmode="decimal" autocomplete="off" value="0">
+    <label for="ih-pused">Abattement qu&#39;elles ont utilisé (€, facultatif)</label>
+    <input id="ih-pused" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Laissez vide si votre lien de parenté était le même : l&#39;abattement utilisé est alors le plus petit des deux montants, donations ou abattement actuel.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/droits-succession-allemagne/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/droits-succession-allemagne/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif des droits de succession et de donation allemands sur une transmission, règles vérifiées le 16/12/2026 : classe d&#39;imposition, abattements des §§ 16 et 17 ErbStG, exonération du mobilier, forfait de 15 000 € de frais, taux du § 19 avec lissage, donations des dix dernières années. Indiquez la valeur fiscale des biens moins les dettes. Hors calcul : biens professionnels et agricoles, exonération du logement familial, logements loués, compensation des acquêts, non-résidents. L&#39;administration fiscale allemande et votre conseiller fiscal font foi.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "erbstde", "base": "/"};</script>
+<script src="/js/t-fr.js?v=6d702681" defer></script>
+<script src="/js/calc.js?v=6d702681" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

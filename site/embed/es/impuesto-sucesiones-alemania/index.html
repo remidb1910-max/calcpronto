@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impuesto de sucesiones y donaciones en Alemania (Erbschaftsteuer) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6d702681">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impuesto de sucesiones y donaciones en Alemania (Erbschaftsteuer)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ih-type">Recibes</label>
+  <select id="ih-type"><option value="inheritance" selected>Una herencia o un legado</option><option value="gift">Una donación</option></select>
+  <label for="ih-rel">Para el fallecido o el donante, eres su</label>
+  <select id="ih-rel"><option value="spouse">Cónyuge o pareja registrada</option><option value="child" selected>Hijo o hijastro (hijo adoptivo incluido)</option><option value="child_of_deceased_child">Nieto cuyo progenitor (el hijo) ha fallecido</option><option value="grandchild">Nieto</option><option value="great_grandchild">Bisnieto</option><option value="parent">Padre, madre o abuelo</option><option value="sibling">Hermano o hermana</option><option value="niece_nephew">Sobrino o sobrina (hijo de un hermano)</option><option value="step_parent">Padrastro o madrastra</option><option value="child_in_law">Yerno o nuera</option><option value="parent_in_law">Suegro o suegra</option><option value="divorced_spouse">Excónyuge divorciado o antigua pareja registrada</option><option value="other">Otra persona (pareja no casada, tío, tía, primo, amigo)</option></select>
+  <label for="ih-value">Valor que recibes (€)</label>
+  <input id="ih-value" inputmode="decimal" autocomplete="off" value="600000">
+  <p class="small">Valor fiscal de los bienes (inmuebles, ahorros, valores, coche, ajuar) menos las deudas y los legados que debes pagar.</p>
+  <div id="ih-agebox">
+    <label for="ih-age">Edad del hijo al fallecimiento</label>
+    <select id="ih-age"><option value="up_to_5">Hasta 5 años</option><option value="over_5_to_10">Más de 5 y hasta 10 años</option><option value="over_10_to_15">Más de 10 y hasta 15 años</option><option value="over_15_to_20">Más de 15 y hasta 20 años</option><option value="over_20_under_27">Más de 20 años, antes de cumplir 27</option><option value="27_or_more" selected>27 años o más</option></select>
+  </div>
+  <div id="ih-pensbox" hidden>
+    <label for="ih-pension">Valor capitalizado de las pensiones de supervivencia (€)</label>
+    <input id="ih-pension" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Pensiones de viudedad u orfandad no sujetas al impuesto (pensión pública, pensión de funcionario): reducen la reducción por previsión. 0 si no hay.</p>
+  </div>
+  <div id="ih-costbox">
+    <label for="ih-costs">Tu parte del tanto alzado de 15.000 € de gastos (%)</label>
+    <input id="ih-costs" inputmode="numeric" autocomplete="off" value="100">
+    <p class="small">15.000 € deducidos una vez por herencia por el entierro y la liquidación de la herencia: 100 si pagas tú solo esos gastos, tu parte si se reparten, 0 si los paga otra persona.</p>
+  </div>
+  <label for="ih-house">De ello, ajuar doméstico (€)</label>
+  <input id="ih-house" inputmode="decimal" autocomplete="off" value="0">
+  <label for="ih-mov">De ello, otros bienes muebles, p. ej. un coche (€)</label>
+  <input id="ih-mov" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Muebles, ropa de casa y prendas; otros bienes como un coche o una colección. No dinero, valores, monedas, metales preciosos ni joyas.</p>
+  <label for="ih-prior">Recibido de la misma persona en los últimos 10 años (€)</label>
+  <input id="ih-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Donaciones ya recibidas de esta persona en los últimos diez años, por su valor imponible de entonces. 0 si no hay.</p>
+  <div id="ih-priorbox" hidden>
+    <label for="ih-ptax">Impuesto pagado por esas donaciones (€)</label>
+    <input id="ih-ptax" inputmode="decimal" autocomplete="off" value="0">
+    <label for="ih-pused">Mínimo exento que usaron (€, opcional)</label>
+    <input id="ih-pused" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Déjalo vacío si el parentesco era el mismo: el mínimo usado es el menor entre las donaciones y el mínimo actual.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-sucesiones-alemania/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-sucesiones-alemania/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo del impuesto alemán de sucesiones y donaciones sobre una adquisición, reglas verificadas el 16/12/2026: clase fiscal, mínimos de los §§ 16 y 17 ErbStG, exención del ajuar, 15.000 € de gastos a tanto alzado, tipos del § 19 con corrección, donaciones de los últimos diez años. Indica el valor fiscal de los bienes menos las deudas. Fuera del cálculo: bienes empresariales y agrarios, vivienda familiar, viviendas alquiladas, compensación de gananciales, no residentes. Prevalecen la Administración tributaria alemana y tu asesor fiscal.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "erbstde", "base": "/"};</script>
+<script src="/js/t-es.js?v=6d702681" defer></script>
+<script src="/js/calc.js?v=6d702681" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

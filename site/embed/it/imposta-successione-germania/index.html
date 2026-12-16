@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imposta di successione e donazione in Germania (Erbschaftsteuer) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6d702681">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Imposta di successione e donazione in Germania (Erbschaftsteuer)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ih-type">Ricevi</label>
+  <select id="ih-type"><option value="inheritance" selected>Un&#39;eredità o un legato</option><option value="gift">Una donazione</option></select>
+  <label for="ih-rel">Per il defunto o il donante, sei il suo</label>
+  <select id="ih-rel"><option value="spouse">Coniuge o partner registrato</option><option value="child" selected>Figlio o figliastro (figlio adottivo compreso)</option><option value="child_of_deceased_child">Nipote il cui genitore (il figlio) è morto</option><option value="grandchild">Nipote (figlio di un figlio)</option><option value="great_grandchild">Pronipote (in linea diretta)</option><option value="parent">Genitore o nonno</option><option value="sibling">Fratello o sorella</option><option value="niece_nephew">Nipote (figlio di un fratello o di una sorella)</option><option value="step_parent">Patrigno o matrigna</option><option value="child_in_law">Genero o nuora</option><option value="parent_in_law">Suocero o suocera</option><option value="divorced_spouse">Ex coniuge divorziato o ex partner registrato</option><option value="other">Un&#39;altra persona (convivente non sposato, zio, zia, cugino, amico)</option></select>
+  <label for="ih-value">Valore ricevuto (€)</label>
+  <input id="ih-value" inputmode="decimal" autocomplete="off" value="600000">
+  <p class="small">Valore fiscale dei beni (immobili, risparmi, titoli, auto, arredi) meno i debiti e i legati che devi pagare.</p>
+  <div id="ih-agebox">
+    <label for="ih-age">Età del figlio al decesso</label>
+    <select id="ih-age"><option value="up_to_5">Fino a 5 anni</option><option value="over_5_to_10">Oltre 5 e fino a 10 anni</option><option value="over_10_to_15">Oltre 10 e fino a 15 anni</option><option value="over_15_to_20">Oltre 15 e fino a 20 anni</option><option value="over_20_under_27">Oltre 20 anni, prima dei 27</option><option value="27_or_more" selected>27 anni o più</option></select>
+  </div>
+  <div id="ih-pensbox" hidden>
+    <label for="ih-pension">Valore capitalizzato delle pensioni ai superstiti (€)</label>
+    <input id="ih-pension" inputmode="decimal" autocomplete="off" value="0">
+    <p class="small">Pensioni di reversibilità o agli orfani non soggette all&#39;imposta (pensione pubblica, pensione da funzionario): riducono la franchigia previdenziale. 0 se nessuna.</p>
+  </div>
+  <div id="ih-costbox">
+    <label for="ih-costs">La tua quota del forfait di 15.000 € di spese (%)</label>
+    <input id="ih-costs" inputmode="numeric" autocomplete="off" value="100">
+    <p class="small">15.000 € dedotti una volta per successione per il funerale e la sistemazione dell&#39;eredità: 100 se paghi da solo queste spese, la tua quota se sono divise, 0 se le paga un altro.</p>
+  </div>
+  <label for="ih-house">Di cui arredi della casa (€)</label>
+  <input id="ih-house" inputmode="decimal" autocomplete="off" value="0">
+  <label for="ih-mov">Di cui altri beni mobili, es. un&#39;auto (€)</label>
+  <input id="ih-mov" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Mobili, biancheria e vestiti; altri beni come un&#39;auto o una collezione. Non denaro, titoli, monete, metalli preziosi o gioielli.</p>
+  <label for="ih-prior">Ricevuto dalla stessa persona negli ultimi 10 anni (€)</label>
+  <input id="ih-prior" inputmode="decimal" autocomplete="off" value="0">
+  <p class="small">Donazioni già ricevute da questa persona negli ultimi dieci anni, al loro valore imponibile di allora. 0 se nessuna.</p>
+  <div id="ih-priorbox" hidden>
+    <label for="ih-ptax">Imposta pagata su quelle donazioni (€)</label>
+    <input id="ih-ptax" inputmode="decimal" autocomplete="off" value="0">
+    <label for="ih-pused">Franchigia che hanno usato (€, facoltativo)</label>
+    <input id="ih-pused" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Lascia vuoto se la parentela era la stessa: la franchigia usata è allora la minore tra le donazioni e la franchigia attuale.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/imposta-successione-germania/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/imposta-successione-germania/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo dell&#39;imposta tedesca di successione e donazione su un acquisto, regole verificate il 16/12/2026: classe d&#39;imposta, franchigie dei §§ 16 e 17 ErbStG, esenzione degli arredi, forfait di 15.000 € di spese, aliquote del § 19 con correttivo, donazioni degli ultimi dieci anni. Indica il valore fiscale dei beni meno i debiti. Esclusi: beni d&#39;impresa e agricoli, casa familiare, immobili locati, conguaglio degli incrementi patrimoniali, non residenti. Prevalgono l&#39;amministrazione fiscale tedesca e il tuo consulente fiscale.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "erbstde", "base": "/"};</script>
+<script src="/js/t-it.js?v=6d702681" defer></script>
+<script src="/js/calc.js?v=6d702681" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
