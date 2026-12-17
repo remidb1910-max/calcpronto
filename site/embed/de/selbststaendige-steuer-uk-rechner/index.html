@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steuern für Selbstständige in Großbritannien — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=ce88ff61">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Steuern für Selbstständige in Großbritannien</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="se-turnover">Umsatz 2026/27 (£)</label>
+  <input id="se-turnover" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Bruttoeinnahmen Ihres Gewerbes vom 6. April 2026 bis 5. April 2027, vor Ausgaben.</p>
+  <label for="se-expenses">Abziehbare Betriebsausgaben (£)</label>
+  <input id="se-expenses" inputmode="decimal" autocomplete="off" value="5000">
+  <p class="small">Material, Fahrten, Telefon, Versicherung, Steuerberater… 0, wenn keine.</p>
+  <label for="se-method">Abziehen</label>
+  <select id="se-method"><option value="best" selected>Den höheren Betrag: meine Ausgaben oder den Freibetrag von 1.000 £ (trading allowance)</option><option value="actual">Meine tatsächlichen Ausgaben</option><option value="trading_allowance">Den Freibetrag von 1.000 £ (trading allowance)</option></select>
+  <label for="se-region">Wohnort</label>
+  <select id="se-region"><option value="england" selected>England</option><option value="scotland">Schottland</option><option value="wales">Wales</option><option value="northern_ireland">Nordirland</option></select>
+  <label for="se-made">Bereits gezahlte Vorauszahlungen für 2026/27 (£, optional)</label>
+  <input id="se-made" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Gezahlt am 31. Januar und 31. Juli 2027 nach der Erklärung 2025/26. Im ersten Jahr leer lassen.</p>
+  <label class="check"><input type="checkbox" id="se-spa"> Rentenalter (State Pension age) vor dem 6. April 2026 erreicht (keine Class 4)</label>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/selbststaendige-steuer-uk-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/selbststaendige-steuer-uk-rechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 17/12/2026 (gov.uk), für einen Selbstständigen (sole trader), dessen einziges Einkommen dieser Gewinn ist, mit normalem Grundfreibetrag. Andere Einkünfte, Verluste, Rentenbeiträge, Studienkredite und weitere Freibeträge sind nicht enthalten. Maßgeblich ist die Berechnung von HMRC.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "GBP", "page": "selfuk", "base": "/"};</script>
+<script src="/js/t-de.js?v=ce88ff61" defer></script>
+<script src="/js/calc.js?v=ce88ff61" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

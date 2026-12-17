@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impuestos de un autónomo en Reino Unido — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=ce88ff61">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impuestos de un autónomo en Reino Unido</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="se-turnover">Facturación 2026/27 (£)</label>
+  <input id="se-turnover" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Ingresos brutos de tu actividad del 6 de abril de 2026 al 5 de abril de 2027, antes de gastos.</p>
+  <label for="se-expenses">Gastos deducibles (£)</label>
+  <input id="se-expenses" inputmode="decimal" autocomplete="off" value="5000">
+  <p class="small">Material, desplazamientos, teléfono, seguro, gestoría… 0 si no hay.</p>
+  <label for="se-method">Deducir</label>
+  <select id="se-method"><option value="best" selected>Lo más favorable: mis gastos o la deducción de 1000 £ (trading allowance)</option><option value="actual">Mis gastos reales</option><option value="trading_allowance">La deducción de 1000 £ (trading allowance)</option></select>
+  <label for="se-region">Lugar de residencia</label>
+  <select id="se-region"><option value="england" selected>Inglaterra</option><option value="scotland">Escocia</option><option value="wales">Gales</option><option value="northern_ireland">Irlanda del Norte</option></select>
+  <label for="se-made">Pagos a cuenta ya hechos para 2026/27 (£, opcional)</label>
+  <input id="se-made" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Pagados el 31 de enero y el 31 de julio de 2027 tras la declaración 2025/26. Vacío el primer año.</p>
+  <label class="check"><input type="checkbox" id="se-spa"> Edad de la pensión estatal cumplida antes del 6 de abril de 2026 (sin Class 4)</label>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuestos-autonomo-reino-unido/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuestos-autonomo-reino-unido/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo, reglas verificadas el 17/12/2026 (gov.uk), para un autónomo (sole trader) cuya única renta es este beneficio, con la Personal Allowance estándar. No incluye otras rentas, pérdidas, aportaciones a pensiones, préstamos de estudios ni otras deducciones. Prevalece el cálculo del HMRC.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "GBP", "page": "selfuk", "base": "/"};</script>
+<script src="/js/t-es.js?v=ce88ff61" defer></script>
+<script src="/js/calc.js?v=ce88ff61" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

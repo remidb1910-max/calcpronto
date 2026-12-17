@@ -6366,6 +6366,117 @@
     }
   };
 
+  // ------------------------------------------------------------ UK self-employed (sole trader) tax 2026/27
+  // Same rules as the selfemployeduk engine of the CalcPronto AI tools (texts read on 17 December 2026): profit =
+  // turnover minus the expenses, or minus the £1,000 trading allowance (never more than the turnover; « best »: the
+  // larger, the expenses when equal; a loss gives a profit of 0); Income Tax by SalaryUK.tax (profit = only income);
+  // Class 4 at 6 % from £12,570 to £50,270 and 2 % above, each part rounded down to the penny, none after State
+  // Pension age; Class 2 treated as paid from £7,105, voluntary £3.65 a week below; payments on account: half of the
+  // bill each (rounded down to the penny), none below £1,000. Integers: pence.
+  var SelfUK = {
+    TA: 100000, LPL: 1257000, UPL: 5027000, SPT: 710500, C2W: 365, POA: 100000, MTD: 2000000, VAT: 9000000, MAX: 1000000000,
+    deduction: function (t, e, m) {
+      var a = Math.min(SelfUK.TA, t), used = m === "best" ? (a > e ? "trading_allowance" : "actual") : m;
+      if (used === "trading_allowance") return { used: used, amount: a, profit: t - a, loss: 0, full: t <= SelfUK.TA };
+      return { used: "actual", amount: e, profit: Math.max(0, t - e), loss: Math.max(0, e - t), full: false };
+    },
+    c4: function (p, spa) {
+      if (spa) return { mainBand: 0, upBand: 0, main: 0, up: 0, total: 0 };
+      var S = SelfUK, mb = Math.max(0, Math.min(p, S.UPL) - S.LPL), ub = Math.max(0, p - S.UPL);
+      var main = Math.floor(mb * 6 / 100), up = Math.floor(ub * 2 / 100);
+      return { mainBand: mb, upBand: ub, main: main, up: up, total: main + up };
+    },
+    bill: function (p, region, spa) { var it = SalaryUK.tax(p, region), c4 = SelfUK.c4(p, spa); return { it: it, c4: c4, total: it.total + c4.total }; },
+    poa: function (bill, made) {
+      var req = bill >= SelfUK.POA, poa = req ? Math.floor(bill / 2) : 0, bal = bill - made;
+      return { req: req, poa: poa, bal: bal, jan: Math.max(0, bal) + poa, jul: poa, over: Math.max(0, -bal) };
+    },
+    // o: {turnover, expenses, made (pence), method, region, spa}
+    compute: function (o) {
+      var S = SelfUK, d = S.deduction(o.turnover, o.expenses, o.method), p = d.profit, b = S.bill(p, o.region, o.spa);
+      var more = S.bill(p + 100000, o.region, o.spa), pay = S.poa(b.total, o.made);
+      return { d: d, profit: p, it: b.it, c4: b.c4, total: b.total, keep: p - b.total, pay: pay,
+               c2: o.spa ? "not_applicable" : (p >= S.SPT ? "treated_as_paid" : "voluntary"),
+               eff: p ? SalaryUK.rhu(b.total * 10000, p) : 0, month: SalaryUK.rhu(b.total, 12),
+               nextTax: more.it.total - b.it.total, nextNi: more.c4.total - b.c4.total, next: more.total - b.total,
+               mtd: o.turnover > S.MTD, vat: o.turnover > S.VAT };
+    },
+    parse: function (raw, optional) {        // pence; null if empty and optional; NaN if invalid
+      var s = String(raw || "").trim().replace(/^£\s*/, "").replace(/\s*£$/, "");
+      if (s === "") return optional ? null : NaN;
+      if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) s = s.replace(/,/g, "");
+      var v = num(s), c = Math.round(v * 100);
+      if (!isFinite(v) || v < 0 || c > SelfUK.MAX || Math.abs(v * 100 - c) > 1e-6) return NaN;
+      return c;
+    },
+    render: function () {
+      var S = SelfUK, out = $("#result");
+      if ($("#se-turnover").value.trim() === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var o = { turnover: S.parse($("#se-turnover").value), expenses: S.parse($("#se-expenses").value, true), made: S.parse($("#se-made").value, true),
+                method: $("#se-method").value, region: $("#se-region").value, spa: $("#se-spa").checked };
+      if (o.expenses === null) o.expenses = 0;
+      if (o.made === null) o.made = 0;
+      if (["best", "actual", "trading_allowance"].indexOf(o.method) < 0) o.method = "best";
+      if (!SalaryUK.REGIONS[o.region]) o.region = "england";
+      if (!isFinite(o.turnover) || !isFinite(o.expenses) || !isFinite(o.made)) { out.innerHTML = "<p class='hint'>" + esc(t("se_err_amount")) + "</p>"; return; }
+      var r = S.compute(o);
+      var GBP = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "GBP", currencyDisplay: "narrowSymbol" });
+      var g = function (p) { return GBP.format(p / 100); }, neg = function (p) { return "− " + g(p); };
+      var pc = function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var row = function (cells, th) { var tag = th ? "th" : "td"; return "<tr>" + cells.map(function (c) { return "<" + tag + ">" + c + "</" + tag + ">"; }).join("") + "</tr>"; };
+      var h = "<div class='big'><span>" + esc(t("se_big")) + "</span><strong>" + g(r.total) + "</strong></div>";
+      if (r.profit > 0) h += "<p class='small' id='se-share'>" + esc(t("se_share", { p: pc(r.eff), k: g(r.keep) })) + "</p>";
+      h += kv("turnover", t("se_r_turnover"), g(o.turnover));
+      h += kv("deduction", t(r.d.used === "trading_allowance" ? "se_r_allowance" : "se_r_expenses"), neg(r.d.amount));
+      h += r.d.loss ? kv("loss", t("se_r_loss"), g(r.d.loss)) : kv("profit", t("se_r_profit"), g(r.profit));
+      h += kv("tax", t("se_r_tax"), g(r.it.total)) + kv("c4", t("se_r_c4"), g(r.c4.total));
+      h += kv("total", t("se_r_total"), g(r.total), "total") + kv("keep", t("se_r_keep"), g(r.keep));
+      h += kv("month", t("se_r_month"), g(r.month)) + kv("next", t("se_r_next"), g(r.next));
+      h += chart([{ l: t("se_ch_keep"), v: r.keep }, { l: t("se_ch_tax"), v: r.it.total }, { l: t("se_ch_ni"), v: r.c4.total }]);
+      if (r.profit > 0) {
+        var names = { starter: "uk_b_starter", basic: "uk_b_basic", intermediate: "uk_b_intermediate", higher: "uk_b_higher",
+                      advanced: "uk_b_advanced", additional: "uk_b_additional", top: "uk_b_top" };
+        h += "<h3>" + esc(t("uk_bands_h")) + "</h3><div class='table-wrap'><table class='data' id='se-bands'><thead>";
+        h += row([esc(t("uk_col_band")), esc(t("uk_col_amount")), esc(t("uk_col_rate")), esc(t("uk_col_tax"))], true) + "</thead><tbody>";
+        h += row([esc(t("uk_pa")), GBP.format(Math.min(r.it.allowU, 2 * r.profit) / 200), "0" + (CP.lang === "en" ? "%" : " %"), g(0)]);
+        r.it.bands.forEach(function (b) { if (b.u > 0) h += row([esc(t(names[b.band])), GBP.format(b.u / 200), b.rate + (CP.lang === "en" ? "%" : " %"), g(b.tax)]); });
+        h += "</tbody></table></div>";
+        if (!o.spa) {
+          h += "<h3>" + esc(t("se_h_c4")) + "</h3><div class='table-wrap'><table class='data' id='se-c4'><thead>";
+          h += row([esc(t("se_h_c4")), esc(t("se_col_profits")), esc(t("se_col_ni"))], true) + "</thead><tbody>";
+          h += row([esc(t("se_c4_main")), g(r.c4.mainBand), g(r.c4.main)]) + row([esc(t("se_c4_up")), g(r.c4.upBand), g(r.c4.up)]);
+          h += "</tbody></table></div>";
+        }
+      }
+      var pay = r.pay;
+      h += "<h3>" + esc(t("se_h_pay")) + "</h3><div class='table-wrap'><table class='data' id='se-pay'><tbody>";
+      if (o.made) h += row([esc(t("se_p_made")), g(o.made)]);
+      h += row([esc(t("se_p_bal")), g(Math.max(0, pay.bal))]);
+      if (pay.over) h += row([esc(t("se_p_over")), g(pay.over)]);
+      if (pay.req) h += row([esc(t("se_p_poa1")), g(pay.poa)]);
+      h += row(["<b>" + esc(t("se_p_jan")) + "</b>", "<b>" + g(pay.jan) + "</b>"]);
+      if (pay.req) h += row([esc(t("se_p_poa2")) + " · " + esc(t("se_p_jul")), g(pay.jul)]);
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.d.used === "trading_allowance") notes.push(r.d.full ? t("se_note_full") : t("se_note_allow"));
+      else if (o.method === "best" && o.expenses > 0) notes.push(t("se_note_actual"));
+      if (r.d.loss) notes.push(t("se_note_loss", { l: g(r.d.loss) }));
+      if (r.it.allowU < 2 * SalaryUK.PA) notes.push(t("uk_note_taper", { a: GBP.format(r.it.allowU / 200) }));
+      if (o.region === "scotland") notes.push(t("uk_note_scot"));
+      if (o.region === "wales") notes.push(t("uk_note_wales"));
+      notes.push(r.c2 === "not_applicable" ? t("se_note_spa") : r.c2 === "treated_as_paid" ? t("se_note_c2_paid") : t("se_note_c2_vol", { y: g(S.C2W * 52) }));
+      if (pay.req) notes.push(t("se_note_poa"));
+      else if (r.total > 0) notes.push(t("se_note_nopoa"));
+      if (r.mtd) notes.push(t("se_note_mtd"));
+      if (r.vat) notes.push(t("se_note_vat"));
+      notes.push(t("se_note_dates"));
+      notes.push(t("se_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Swiss AHV/IV/EO contributions of self-employed persons
   // Same rules as the ahvselfch engine of the CalcPronto AI tools (texts read on 5 December 2026): 10 % (AHV 8.1, IV
   // 1.4, EO 0.5); sliding scale of RAVS art. 21, RAI art. 1bis and OAPG art. 36 between 10 100 and 60 500 francs in
@@ -12111,6 +12222,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "selfuk") {
+      bind(["se-turnover", "se-expenses", "se-method", "se-region", "se-made", "se-spa"], SelfUK.render);
+      SelfUK.render();
+    }
     if (page === "rrsp" && SalaryCA.ok) {
       bind(["rs-prov", "rs-salary", "rs-contrib", "rs-limit", "rs-earned", "rs-pa", "rs-unused", "rs-age"], Rrsp.render);
       Rrsp.render();
@@ -12290,6 +12405,6 @@
     }
   }
 
-  window.CalcPronto = { ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
