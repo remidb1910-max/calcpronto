@@ -8644,6 +8644,141 @@
     }
   };
 
+  // ------------------------------------------------------------ Luxembourg notice period and severance pay (préavis, indemnité de départ)
+  // Same rules as the preavislu engine of the CalcPronto AI tools (Code du travail art. L.124-3, L.124-4 and L.124-7,
+  // read on 17 December 2026): notice of 2, 4 or 6 months by seniority at the letter (half on resignation), from the
+  // 15th when the letter is sent before the 15th, otherwise from the 1st of the next month, last day = the day before
+  // the same day number N months later; severance pay of 1 to 12 months by seniority at the last day of the notice
+  // (first and last day both counted); employers with fewer than 20 employees: extended notice of 5 to 18 months
+  // instead, computed only when the seniority band is the same at the letter and at the end of the normal notice; one
+  // month of salary pro rata over full-time and part-time years, rounded to the cent (BigInt), times the months.
+  var PreavisLU = {
+    EMP: [[10, 6], [5, 4], [0, 2]], EMPL: [[10, 3], [5, 2], [0, 1]],
+    SEV: [[30, 12], [25, 9], [20, 6], [15, 3], [10, 2], [5, 1], [0, 0]], EXT: [[30, 18], [25, 15], [20, 12], [15, 9], [10, 8], [5, 5]],
+    MIN_START: "1950-01-01", MIN_NOTICE: "2024-01-01", MAX_NOTICE: "2027-12-31", MAXM: 1000000, MAXY: 8000,
+    parts: function (iso) { return iso.split("-").map(Number); },
+    plus: function (s, n) {   // s = [y, m (1-12), d]: the same day n months later, or that month's last day (day number)
+      var k = s[0] * 12 + s[1] - 1 + n, y = Math.floor(k / 12), m = k - y * 12, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      return Math.round(Date.UTC(y, m, Math.min(s[2], last)) / 86400000);
+    },
+    seniority: function (start, on) {
+      var L = PreavisLU, s = L.parts(start), b = dayNum(on) + 1, n = 0;
+      while (L.plus(s, n + 12) <= b) n += 12;
+      while (L.plus(s, n + 1) <= b) n += 1;
+      return { years: Math.floor(n / 12), months: n % 12, days: b - L.plus(s, n) };
+    },
+    band: function (years, table) {
+      for (var i = 0; i < table.length; i++) if (years >= table[i][0]) return table[i][1];
+      return 0;
+    },
+    noticeStart: function (iso) {
+      var p = PreavisLU.parts(iso);
+      return p[2] <= 14 ? isoOf(Math.round(Date.UTC(p[0], p[1] - 1, 15) / 86400000)) : isoOf(PreavisLU.plus([p[0], p[1], 1], 1));
+    },
+    lastDay: function (iso, months) { return isoOf(PreavisLU.plus(PreavisLU.parts(iso), months) - 1); },
+    monthly: function (salary, cur, periods) {
+      if (!periods || !periods.length) return salary;
+      var w = 0n, y = 0n;
+      periods.forEach(function (p) { w += BigInt(p[0]) * BigInt(p[1]); y += BigInt(p[0]); });
+      var n = BigInt(salary) * w, d = BigInt(cur) * y;
+      return Number((2n * n + d) / (2n * d));
+    },
+    // o: {start, sent (ISO), who ("employer" | "employee"), salary (null | cents), small (bool), cur (hundredths of a %), periods (null | [[years in hundredths, % in hundredths]])}
+    core: function (o) {
+      var L = PreavisLU, emp = o.who === "employer", s0 = L.seniority(o.start, o.sent), tab = emp ? L.EMP : L.EMPL;
+      var months = L.band(s0.years, tab), first = L.noticeStart(o.sent), end = L.lastDay(first, months), s1 = L.seniority(o.start, end);
+      var boundary = (s0.years === 5 || s0.years === 10) && s0.months === 0 && s0.days === 0;
+      var sev = emp ? L.band(s1.years, L.SEV) : 0, option = emp && !!o.small, ext = null, extEnd = null, undet = false;
+      if (option) {
+        var b0 = L.band(s0.years, L.EXT), b1 = L.band(s1.years, L.EXT);
+        if (b0 === b1) { if (b0) { ext = b0; extEnd = L.lastDay(first, b0); } }
+        else undet = true;
+      }
+      var paid = option ? 0 : sev, base = o.salary === null ? null : L.monthly(o.salary, o.cur, o.periods);
+      return { initiator: o.who, notified: o.sent, seniority_at_notification: s0, notification_boundary: boundary,
+               notice_months_if_day_excluded: boundary ? L.band(s0.years - 1, tab) : null, notice_months: months, notice_start: first,
+               notice_last_day: end, seniority_at_end: s1, severance_months: sev, small_employer_option: option, extended_notice_months: ext,
+               extended_last_day: extEnd, extended_undetermined: undet, contract_last_day: ext ? extEnd : (undet ? null : end),
+               paid_severance_months: paid, monthly_amount: base, severance: base === null ? null : paid * base };
+    },
+    render: function () {
+      var L = PreavisLU, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var who = $("#lx-who").value === "employee" ? "employee" : "employer", emp = who === "employer";
+      var smallBox = $("#lx-small-box"), ptOn = $("#lx-pt").checked, ptBox = $("#lx-pt-box");
+      if (smallBox) smallBox.hidden = !emp;
+      if (ptBox) ptBox.hidden = !ptOn;
+      var start = String($("#lx-start").value || "").trim(), sent = String($("#lx-sent").value || "").trim();
+      if (start === "" || sent === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (isNaN(dayNum(start)) || isNaN(dayNum(sent)) || start < L.MIN_START || sent < L.MIN_NOTICE || sent > L.MAX_NOTICE || start > sent) { hint("lx_err_dates"); return; }
+      var amt = function (id, lo, hi, opt) {
+        var p = P($(id).value);
+        if (p.s === "") return opt;
+        return isFinite(p.c) && p.c >= lo && p.c <= hi ? p.c : NaN;
+      };
+      var salary = amt("#lx-salary", 1, L.MAXM * 100, null);
+      if (salary !== null && isNaN(salary)) { hint("lx_err_salary"); return; }
+      var cur = 10000, periods = null;
+      if (ptOn) {
+        cur = amt("#lx-cur", 100, 10000, NaN);
+        var pp = amt("#lx-pt-pct", 100, 10000, NaN);
+        if (isNaN(cur) || isNaN(pp)) { hint("lx_err_pct"); return; }
+        var fy = amt("#lx-ft-years", 0, L.MAXY, 0), py = amt("#lx-pt-years", 0, L.MAXY, 0);
+        if (isNaN(fy) || isNaN(py) || fy + py === 0) { hint("lx_err_years"); return; }
+        periods = [];
+        if (fy) periods.push([fy, 10000]);
+        if (py) periods.push([py, pp]);
+      }
+      var small = emp && $("#lx-small").checked;
+      var r = L.core({ start: start, sent: sent, who: who, salary: salary, small: small, cur: cur, periods: periods });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var mo = function (n) { return n === 1 ? t("lx_m1") : t("lx_mn", { n: n }); };
+      var dur = function (s) {
+        return t("lx_dur", { y: s.years === 1 ? t("lx_y1") : t("lx_yn", { n: s.years }), mo: mo(s.months), d: s.days === 1 ? t("lx_d1") : t("lx_dn", { n: s.days }) });
+      };
+      var day = function (iso) { return longDate(dayNum(iso)); };
+      var row = function (k, val, cls) { return "<tr" + (cls ? " class='" + cls + "'" : "") + "><th>" + esc(k) + "</th><td>" + esc(val) + "</td></tr>"; };
+      var label, value;
+      if (!emp) { label = t("lx_big_notice"); value = mo(r.notice_months); }
+      else if (r.small_employer_option) { label = t("lx_big_ext"); value = r.extended_notice_months ? mo(r.extended_notice_months) : t(r.extended_undetermined ? "lx_ext_undet" : "lx_ext_none"); }
+      else { label = t("lx_big_sev"); value = salary !== null ? e(r.severance) : (r.severance_months ? t("lx_of_salary", { n: mo(r.severance_months) }) : t("lx_none")); }
+      var h = "<div class='big'><span>" + esc(label) + "</span><strong>" + esc(value) + "</strong></div>";
+      var dates = { n: mo(r.notice_months), a: day(r.notice_start), b: day(r.notice_last_day) };
+      var sum = !emp ? t("lx_summary_res", dates) : r.small_employer_option ? t("lx_summary_opt", dates)
+        : r.severance_months ? t("lx_summary_emp", { n: dates.n, a: dates.a, b: dates.b, s: mo(r.severance_months) }) : t("lx_summary_emp0", dates);
+      h += "<p class='small' id='lx-summary'>" + esc(sum) + "</p>";
+      h += "<div class='table-wrap'><table class='data' id='lx-table'><tbody>";
+      h += row(t("lx_r_sen0"), dur(r.seniority_at_notification)) + row(t("lx_r_notice"), mo(r.notice_months));
+      h += row(t("lx_r_first"), day(r.notice_start)) + row(t("lx_r_last"), day(r.notice_last_day));
+      if (emp) {
+        h += row(t("lx_r_sen1"), dur(r.seniority_at_end)) + row(t("lx_r_sev_m"), r.severance_months ? mo(r.severance_months) : t("lx_none"));
+        if (r.small_employer_option) {
+          h += row(t("lx_r_ext"), r.extended_notice_months ? t("lx_ext_val", { n: mo(r.extended_notice_months), d: day(r.extended_last_day) }) : t(r.extended_undetermined ? "lx_ext_undet" : "lx_ext_none"), "total");
+        } else if (salary !== null) {
+          h += row(t("lx_r_base"), e(r.monthly_amount)) + row(t("lx_r_sev"), e(r.severance), "total");
+        }
+      }
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (r.notification_boundary) notes.push(t("lx_note_boundary", { y: r.seniority_at_notification.years, n: mo(r.notice_months_if_day_excluded) }));
+      if (emp && r.small_employer_option) {
+        if (r.extended_notice_months) notes.push(t("lx_note_option", { n: mo(r.extended_notice_months), d: day(r.extended_last_day) }));
+        else notes.push(t(r.extended_undetermined ? "lx_note_undet" : "lx_note_option_none"));
+      }
+      if (emp && !r.small_employer_option && salary !== null && periods) {
+        var w = 0, yy = 0;
+        periods.forEach(function (p) { w += p[0] * p[1]; yy += p[0]; });
+        var pc = function (x) { return fmt(x / 100, x % 100 ? 2 : 0) + sp + "%"; };
+        notes.push(t("lx_note_pt", { s: e(salary), c: pc(cur), w: fmt(w / yy / 100, 2) + sp + "%", a: e(r.monthly_amount) }));
+      }
+      notes.push(t(emp ? "lx_note_leave" : "lx_note_resign"));
+      notes.push(t("lx_note_fixed"));
+      notes.push(t("lx_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ German property purchase costs (Grunderwerbsteuer)
   // Same rules as the grunderwerbde engine of the CalcPronto AI tools: transfer tax at the rate of the Land in force on
   // 4 December 2026 (hundredths of a %), rounded down to the euro (§ 11 GrEStG), none up to 2 500 € or within the family
@@ -12230,6 +12365,10 @@
       bind(["rs-prov", "rs-salary", "rs-contrib", "rs-limit", "rs-earned", "rs-pa", "rs-unused", "rs-age"], Rrsp.render);
       Rrsp.render();
     }
+    if (page === "preavislu") {
+      bind(["lx-who", "lx-start", "lx-sent", "lx-salary", "lx-small", "lx-pt", "lx-cur", "lx-pt-pct", "lx-ft-years", "lx-pt-years"], PreavisLU.render);
+      PreavisLU.render();
+    }
     if (page === "transitie") {
       bind(["tv-start", "tv-end", "tv-salary", "tv-holiday", "tv-yearend", "tv-fixed", "tv-variable", "tv-rest", "tv-annual"], Transitie.render);
       Transitie.render();
@@ -12405,6 +12544,6 @@
     }
   }
 
-  window.CalcPronto = { SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

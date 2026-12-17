@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preaviso e indemnización por despido en Luxemburgo — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=52cf79b4">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Preaviso e indemnización por despido en Luxemburgo</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="lx-who">¿Quién pone fin al contrato?</label>
+  <select id="lx-who"><option value="employer" selected>Despido por el empleador</option><option value="employee">Dimisión</option></select>
+  <label for="lx-start">Primer día en la empresa</label>
+  <input id="lx-start" type="date" min="1950-01-01" max="2027-12-31" value="2014-03-01">
+  <label for="lx-sent">Día de envío o entrega de la carta</label>
+  <input id="lx-sent" type="date" min="2024-01-01" max="2027-12-31" value="2026-12-21">
+  <p class="small">Los contratos anteriores con el mismo empleador cuentan, salvo interrupción real del trabajo: indica el primer día del primero. Carta enviada del 1 de enero de 2024 al 31 de diciembre de 2027.</p>
+  <label for="lx-salary">Un mes de salario bruto (€)</label>
+  <input id="lx-salary" inputmode="decimal" autocomplete="off" value="4500">
+  <p class="small">Salarios brutos pagados en los 12 meses anteriores al mes de la carta, divididos entre 12: con prestaciones por enfermedad y primas habituales, sin horas extra, gratificaciones ni dietas. Déjalo vacío para calcular solo el preaviso.</p>
+  <label class="check" id="lx-small-box"><input type="checkbox" id="lx-small"> Empresa de menos de 20 trabajadores: el empleador eligió prolongar el preaviso en lugar de pagar la indemnización</label>
+  <label class="check"><input type="checkbox" id="lx-pt"> He trabajado a tiempo completo y a tiempo parcial para este empleador</label>
+  <div id="lx-pt-box" hidden>
+    <div class="row2">
+      <div><label for="lx-cur">Jornada actual (% de tiempo completo)</label>
+      <input id="lx-cur" inputmode="decimal" autocomplete="off" value="50"></div>
+      <div><label for="lx-pt-pct">Tiempo parcial (% de tiempo completo)</label>
+      <input id="lx-pt-pct" inputmode="decimal" autocomplete="off" value="50"></div>
+    </div>
+    <div class="row2">
+      <div><label for="lx-ft-years">Años a tiempo completo</label>
+      <input id="lx-ft-years" inputmode="decimal" autocomplete="off" value="5"></div>
+      <div><label for="lx-pt-years">Años a tiempo parcial</label>
+      <input id="lx-pt-years" inputmode="decimal" autocomplete="off" value="8"></div>
+    </div>
+    <p class="small">El salario de arriba es el de tu jornada actual; un mes de salario se calcula a prorrata de los años indicados (método de guichet.lu).</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/preaviso-indemnizacion-despido-luxemburgo/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/preaviso-indemnizacion-despido-luxemburgo/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo del preaviso legal y de la indemnización por despido en Luxemburgo, normas verificadas el 17/12/2026 (Código del Trabajo en legilux.public.lu, guichet.lu). No comprueba el motivo del despido ni el procedimiento y no sustituye a tu convenio colectivo, a tu contrato, a la ITM ni a un abogado.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "preavislu", "base": "/"};</script>
+<script src="/js/t-es.js?v=52cf79b4" defer></script>
+<script src="/js/calc.js?v=52cf79b4" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

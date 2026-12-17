@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Préavis et indemnité de départ au Luxembourg — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=52cf79b4">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Préavis et indemnité de départ au Luxembourg</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="lx-who">Qui met fin au contrat ?</label>
+  <select id="lx-who"><option value="employer" selected>Licenciement par l&#39;employeur</option><option value="employee">Démission</option></select>
+  <label for="lx-start">Date d&#39;entrée chez l&#39;employeur</label>
+  <input id="lx-start" type="date" min="1950-01-01" max="2027-12-31" value="2014-03-01">
+  <label for="lx-sent">Date d&#39;envoi ou de remise de la lettre</label>
+  <input id="lx-sent" type="date" min="2024-01-01" max="2027-12-31" value="2026-12-21">
+  <p class="small">Les contrats précédents chez le même employeur comptent, sauf interruption réelle du travail : indiquez le premier jour du premier. Lettre envoyée du 1er janvier 2024 au 31 décembre 2027.</p>
+  <label for="lx-salary">Salaire brut d&#39;un mois (€)</label>
+  <input id="lx-salary" inputmode="decimal" autocomplete="off" value="4500">
+  <p class="small">Salaires bruts versés pendant les 12 mois qui précèdent celui de la lettre, divisés par 12 : avec les indemnités de maladie et les primes courantes, sans heures supplémentaires, gratifications ni frais. Laissez vide pour le seul préavis.</p>
+  <label class="check" id="lx-small-box"><input type="checkbox" id="lx-small"> Entreprise de moins de 20 salariés : l&#39;employeur a choisi de prolonger le préavis au lieu de verser l&#39;indemnité</label>
+  <label class="check"><input type="checkbox" id="lx-pt"> J&#39;ai travaillé à temps plein et à temps partiel chez cet employeur</label>
+  <div id="lx-pt-box" hidden>
+    <div class="row2">
+      <div><label for="lx-cur">Temps de travail actuel (% d&#39;un temps plein)</label>
+      <input id="lx-cur" inputmode="decimal" autocomplete="off" value="50"></div>
+      <div><label for="lx-pt-pct">Temps partiel (% d&#39;un temps plein)</label>
+      <input id="lx-pt-pct" inputmode="decimal" autocomplete="off" value="50"></div>
+    </div>
+    <div class="row2">
+      <div><label for="lx-ft-years">Années à temps plein</label>
+      <input id="lx-ft-years" inputmode="decimal" autocomplete="off" value="5"></div>
+      <div><label for="lx-pt-years">Années à temps partiel</label>
+      <input id="lx-pt-years" inputmode="decimal" autocomplete="off" value="8"></div>
+    </div>
+    <p class="small">Le salaire ci-dessus est celui de votre temps de travail actuel ; le salaire d&#39;un mois est calculé au prorata des années indiquées (méthode de guichet.lu).</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/preavis-licenciement-luxembourg/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/preavis-licenciement-luxembourg/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif du préavis légal et de l&#39;indemnité de départ au Luxembourg, règles vérifiées le 17/12/2026 (Code du travail sur legilux.public.lu, guichet.lu). Il ne vérifie ni le motif du licenciement ni la procédure et ne remplace ni votre convention collective, ni votre contrat, ni l&#39;ITM, ni un avocat.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "preavislu", "base": "/"};</script>
+<script src="/js/t-fr.js?v=52cf79b4" defer></script>
+<script src="/js/calc.js?v=52cf79b4" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
