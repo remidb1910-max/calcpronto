@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Austrian Net Salary Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f0fb0dda">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Austrian Net Salary Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="oe-gross">Gross monthly salary (€)</label>
+  <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Your gross pay per month as in your contract (Bruttogehalt), the same every month.</p>
+  <label for="oe-payments">Salaries per year</label>
+  <select id="oe-payments"><option value="14" selected>14 (with the 13th and 14th salaries)</option><option value="12">12 (no special payments)</option></select>
+  <label for="oe-state">Federal state of work</label>
+  <select id="oe-state"><option value="other" selected>Any state except Vienna (housing levy 0.50%)</option><option value="vienna">Vienna (housing levy 0.75%)</option></select>
+  <label for="oe-u18">Children under 18 with family allowance</label>
+  <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <label for="oe-o18">Children aged 18 or more with family allowance</label>
+  <select id="oe-o18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <p class="small">For the Familienbonus Plus claimed with your employer (form E 30).</p>
+  <div id="oe-kids-box" hidden>
+    <label for="oe-fb">Familienbonus Plus</label>
+    <select id="oe-fb"><option value="full" selected>Full (€166.68 / €58.34 a month per child)</option><option value="half">Half (shared with the other parent)</option><option value="none">Not claimed with the employer</option></select>
+    <label class="check"><input type="checkbox" id="oe-sole"> Sole earner or single parent (Alleinverdiener / Alleinerzieher)</label>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/austria-salary-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/austria-salary-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation, rules checked on 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), for an employee paid the same gross salary every month of 2026. Your payslip and tax assessment prevail. Commuter allowance, union dues, tax-free supplements, benefits in kind and the refunds of the tax return are not included.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
+<script src="/js/t-en.js?v=f0fb0dda" defer></script>
+<script src="/js/calc.js?v=f0fb0dda" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

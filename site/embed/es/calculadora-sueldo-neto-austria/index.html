@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sueldo neto en Austria — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f0fb0dda">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Sueldo neto en Austria</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="oe-gross">Sueldo bruto mensual (€)</label>
+  <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Su sueldo bruto mensual según el contrato (Bruttogehalt), igual todos los meses.</p>
+  <label for="oe-payments">Pagas al año</label>
+  <select id="oe-payments"><option value="14" selected>14 (con las pagas 13.ª y 14.ª)</option><option value="12">12 (sin pagas extra)</option></select>
+  <label for="oe-state">Estado federado del trabajo</label>
+  <select id="oe-state"><option value="other" selected>Todos salvo Viena (contribución de vivienda 0,50 %)</option><option value="vienna">Viena (contribución de vivienda 0,75 %)</option></select>
+  <label for="oe-u18">Hijos menores de 18 años con prestación familiar</label>
+  <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <label for="oe-o18">Hijos de 18 años o más con prestación familiar</label>
+  <select id="oe-o18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <p class="small">Para el Familienbonus Plus solicitado al empleador (formulario E 30).</p>
+  <div id="oe-kids-box" hidden>
+    <label for="oe-fb">Familienbonus Plus</label>
+    <select id="oe-fb"><option value="full" selected>Entero (166,68 € / 58,34 € al mes por hijo)</option><option value="half">Mitad (compartido con el otro progenitor)</option><option value="none">No solicitado al empleador</option></select>
+    <label class="check"><input type="checkbox" id="oe-sole"> Único perceptor de ingresos o familia monoparental (Alleinverdiener / Alleinerzieher)</label>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo indicativo, normas verificadas el 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), para un trabajador con el mismo sueldo bruto todos los meses de 2026. Prevalecen la nómina y la liquidación del impuesto. No se incluyen los desplazamientos (Pendlerpauschale), la cuota sindical, los complementos exentos, las retribuciones en especie ni las devoluciones de la declaración.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
+<script src="/js/t-es.js?v=f0fb0dda" defer></script>
+<script src="/js/calc.js?v=f0fb0dda" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

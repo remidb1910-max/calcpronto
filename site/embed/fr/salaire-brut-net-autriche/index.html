@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salaire brut-net en Autriche — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f0fb0dda">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Salaire brut-net en Autriche</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="oe-gross">Salaire brut mensuel (€)</label>
+  <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Votre salaire brut par mois selon votre contrat (Bruttogehalt), le même chaque mois.</p>
+  <label for="oe-payments">Salaires par an</label>
+  <select id="oe-payments"><option value="14" selected>14 (avec les 13e et 14e mois)</option><option value="12">12 (sans primes annuelles)</option></select>
+  <label for="oe-state">Land de travail</label>
+  <select id="oe-state"><option value="other" selected>Tous sauf Vienne (cotisation logement 0,50 %)</option><option value="vienna">Vienne (cotisation logement 0,75 %)</option></select>
+  <label for="oe-u18">Enfants de moins de 18 ans ouvrant droit aux allocations familiales</label>
+  <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <label for="oe-o18">Enfants de 18 ans ou plus ouvrant droit aux allocations familiales</label>
+  <select id="oe-o18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <p class="small">Pour le Familienbonus Plus demandé à l&#39;employeur (formulaire E 30).</p>
+  <div id="oe-kids-box" hidden>
+    <label for="oe-fb">Familienbonus Plus</label>
+    <select id="oe-fb"><option value="full" selected>Entier (166,68 € / 58,34 € par mois et par enfant)</option><option value="half">Moitié (partagé avec l&#39;autre parent)</option><option value="none">Non demandé à l&#39;employeur</option></select>
+    <label class="check"><input type="checkbox" id="oe-sole"> Seul revenu du foyer ou parent isolé (Alleinverdiener / Alleinerzieher)</label>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/salaire-brut-net-autriche/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/salaire-brut-net-autriche/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif, règles vérifiées le 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), pour un salarié payé le même salaire brut chaque mois de 2026. Votre fiche de paie et votre avis d&#39;imposition font foi. Le forfait pendulaire, la cotisation syndicale, les majorations exonérées, les avantages en nature et les remboursements de la déclaration de revenus ne sont pas inclus.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
+<script src="/js/t-fr.js?v=f0fb0dda" defer></script>
+<script src="/js/calc.js?v=f0fb0dda" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

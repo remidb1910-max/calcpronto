@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brutto-Netto-Rechner Österreich — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f0fb0dda">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Brutto-Netto-Rechner Österreich</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="oe-gross">Bruttogehalt pro Monat (€)</label>
+  <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Ihr monatliches Bruttogehalt laut Vertrag, jeden Monat gleich.</p>
+  <label for="oe-payments">Gehälter pro Jahr</label>
+  <select id="oe-payments"><option value="14" selected>14 (mit Urlaubszuschuss und Weihnachtsremuneration)</option><option value="12">12 (ohne Sonderzahlungen)</option></select>
+  <label for="oe-state">Bundesland des Arbeitsorts</label>
+  <select id="oe-state"><option value="other" selected>Alle außer Wien (Wohnbauförderung 0,50 %)</option><option value="vienna">Wien (Wohnbauförderung 0,75 %)</option></select>
+  <label for="oe-u18">Kinder unter 18 mit Familienbeihilfe</label>
+  <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <label for="oe-o18">Kinder ab 18 mit Familienbeihilfe</label>
+  <select id="oe-o18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+  <p class="small">Für den beim Arbeitgeber beantragten Familienbonus Plus (Formular E 30).</p>
+  <div id="oe-kids-box" hidden>
+    <label for="oe-fb">Familienbonus Plus</label>
+    <select id="oe-fb"><option value="full" selected>Ganz (166,68 € / 58,34 € pro Monat und Kind)</option><option value="half">Halb (mit dem anderen Elternteil geteilt)</option><option value="none">Nicht beim Arbeitgeber beantragt</option></select>
+    <label class="check"><input type="checkbox" id="oe-sole"> Alleinverdiener oder Alleinerzieher</label>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), für Dienstnehmer mit jeden Monat gleichem Bruttogehalt im Jahr 2026. Maßgeblich sind die Lohnabrechnung und der Steuerbescheid. Pendlerpauschale, Gewerkschaftsbeitrag, steuerfreie Zulagen, Sachbezüge und Erstattungen der Arbeitnehmerveranlagung sind nicht berücksichtigt.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
+<script src="/js/t-de.js?v=f0fb0dda" defer></script>
+<script src="/js/calc.js?v=f0fb0dda" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

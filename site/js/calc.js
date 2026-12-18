@@ -6592,6 +6592,127 @@
     }
   };
 
+  // ------------------------------------------------------------ Austria: net salary 2026 (Brutto-Netto Österreich)
+  // Same rules as the salaryat engine of the CalcPronto AI tools (BMF, RIS, ÖGK Arbeitsbehelf 2026 and Arbeiterkammer
+  // Wien, read on 18 December 2026): employee social insurance 18.07 % (18.32 % in Vienna) of at most 6 930 € a month,
+  // rounded, minus the reduction of the 2.95 % unemployment share (0 % up to 2 225 €, 1 % up to 2 427 €, 2 % up to
+  // 2 630 € of gross pay), rounded; nothing up to 551.10 €. Wage tax of EStG § 66: tariff 2026 on 12 x taxable pay
+  // - 132 €, minus the Familienbonus Plus (at most the tax), the sole-earner credit and 496 €, / 12, rounded, not below
+  // 0. 13th and 14th salaries: 17.07 % on at most 13 860 € a year (unemployment share judged on each payment); 0 % on
+  // 620 € then 6 %, 27 %, 35.75 %; no tax up to an annual sixth of 2 615 €; at most 30 % above 2 490 € up to a sixth of
+  // 25 000 €. Integers: cents, rates in hundredths of a percent.
+  var SalaryAT = {
+    TARIFF: [[1353900, 0], [2199200, 20], [3645800, 30], [7036500, 40], [10485900, 48], [100000000, 50], [null, 55]],
+    WK: 13200, VAB: 49600, AVAB: [61200, 21600, 27300], FABO: { full: [16668, 5834], half: [8334, 2917], none: [0, 0] },
+    GROUP: 1707, AK: 50, WF: { other: 50, vienna: 75 }, UNEMP: 295, AV: [[222500, 295], [242700, 195], [263000, 95]],
+    HBGL: 693000, HBGLSP: 1386000, GFG: 55110, SPFREE: 62000, SPSTEPS: [[2438000, 600], [2500000, 2700], [3333300, 3575]],
+    SPEXEMPT: 261500, SPCAPFROM: 249000, SPCAPRATE: 3000, SPCAPSIXTH: 2500000, MAX: 3000000,
+    rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
+    pct: function (a, rate) { return SalaryAT.rhu(a * rate, 10000); },
+    red: function (g) { var A = SalaryAT.AV; for (var i = 0; i < A.length; i++) if (g <= A[i][0]) return A[i][1]; return 0; },
+    si: function (g, state) {
+      var P = SalaryAT;
+      if (g <= P.GFG) return { marginal: true, base: 0, rate: 0, full: 0, reduction: 0, total: 0, unemploymentRate: 0, capped: false };
+      var base = Math.min(g, P.HBGL), red = P.red(g), rate = P.GROUP + P.AK + P.WF[state];
+      var full = P.pct(base, rate), reduction = P.pct(base, red);
+      return { marginal: false, base: base, rate: rate, full: full, reduction: reduction, total: full - reduction, unemploymentRate: P.UNEMP - red, capped: g > P.HBGL };
+    },
+    special: function (amounts, marginal) {
+      var P = SalaryAT, used = 0;
+      return amounts.map(function (a) {
+        if (marginal) return { base: 0, total: 0, unemploymentRate: 0 };
+        var base = Math.min(a, P.HBGLSP - used), red = P.red(a);
+        used += base;
+        return { base: base, total: P.pct(base, P.GROUP) - P.pct(base, red), unemploymentRate: P.UNEMP - red };
+      });
+    },
+    tariff100: function (income) {     // tax of EStG § 33 x 100, in cents (exact integer)
+      var T = SalaryAT.TARIFF, tax = 0, lower = 0;
+      for (var i = 0; i < T.length; i++) {
+        var up = T[i][0], rate = T[i][1];
+        if (up === null || income <= up) return tax + (income - lower) * rate;
+        tax += (up - lower) * rate; lower = up;
+      }
+    },
+    bracket: function (income) { var T = SalaryAT.TARIFF; for (var i = 0; i < T.length; i++) if (T[i][0] === null || income < T[i][0]) return T[i][1]; },
+    avab: function (n) { var A = SalaryAT.AVAB; return n <= 0 ? 0 : A[0] + (n >= 2 ? A[1] : 0) + A[2] * Math.max(0, n - 2); },
+    fabo: function (u, o, share) { var f = SalaryAT.FABO[share]; return u * f[0] + o * f[1]; },
+    wageTax: function (taxable, faboMonth, avab) {
+      var P = SalaryAT, income = Math.max(0, 12 * taxable - P.WK), t100 = P.tariff100(income);
+      var rest = t100 - Math.min(1200 * faboMonth, t100) - 100 * (P.VAB + avab);
+      return { annualIncome: income, tax: rest > 0 ? P.rhu(rest, 1200) : 0, marginalRate: P.bracket(income) };
+    },
+    specialTax: function (total, ins, sixth) {
+      var P = SalaryAT, base = total - ins;
+      if (sixth <= P.SPEXEMPT) return { base: base, tax: 0, status: "exempt_sixth" };
+      var rest = base - P.SPFREE, tax = 0, status = "normal";   // tax x 10 000
+      for (var i = 0; i < P.SPSTEPS.length && rest > 0; i++) { var part = Math.min(rest, P.SPSTEPS[i][0]); tax += part * P.SPSTEPS[i][1]; rest -= part; }
+      if (sixth <= P.SPCAPSIXTH) { var cap = Math.max(0, base - P.SPCAPFROM) * P.SPCAPRATE; if (cap < tax) { tax = cap; status = "capped_30"; } }
+      return { base: base, tax: P.rhu(tax, 10000), status: status };
+    },
+    // o: {gross (cents), payments (12 or 14), state ("other" or "vienna"), u18, o18, share ("full", "half", "none"), sole}
+    core: function (o) {
+      var P = SalaryAT, g = o.gross, si = P.si(g, o.state), taxable = g - si.total;
+      var faboMonth = P.fabo(o.u18, o.o18, o.share), avab = o.sole ? P.avab(o.u18 + o.o18) : 0;
+      var wt = P.wageTax(taxable, faboMonth, avab), noFabo = faboMonth ? P.wageTax(taxable, 0, avab).tax : wt.tax;
+      var r = { siTotal: si.total, siRate: si.rate, siFull: si.full, siReduction: si.reduction, unemploymentRate: si.unemploymentRate,
+                marginal: si.marginal, capped: si.capped, taxable: taxable, faboMonth: faboMonth, faboUsed: noFabo - wt.tax, avabYear: avab,
+                annualIncome: wt.annualIncome, tax: wt.tax, marginalRate: wt.marginalRate, net: g - si.total - wt.tax };
+      if (o.payments === 14) {
+        var sp = P.special([g, g], si.marginal), spSi = sp[0].total + sp[1].total, st = P.specialTax(2 * g, spSi, 2 * g);
+        r.spGross = 2 * g; r.spSi = spSi; r.spSiEach = [sp[0].total, sp[1].total]; r.spUnemploymentRate = sp[0].unemploymentRate;
+        r.spBase = st.base; r.spTax = st.tax; r.spStatus = st.status; r.spNet = 2 * g - spSi - st.tax;
+      } else {
+        r.spGross = 0; r.spSi = 0; r.spSiEach = []; r.spUnemploymentRate = 0; r.spBase = 0; r.spTax = 0; r.spStatus = "none"; r.spNet = 0;
+      }
+      r.yearGross = 12 * g + r.spGross; r.yearSi = 12 * si.total + r.spSi; r.yearTax = 12 * wt.tax + r.spTax;
+      r.yearNet = r.yearGross - r.yearSi - r.yearTax;
+      r.shareBp = P.rhu((r.yearSi + r.yearTax) * 10000, r.yearGross);
+      return r;
+    },
+    render: function () {
+      var P = SalaryAT, out = $("#result"), g = Itp.parse($("#oe-gross").value);
+      var u = parseInt($("#oe-u18").value, 10) || 0, ov = parseInt($("#oe-o18").value, 10) || 0, kids = u + ov;
+      $("#oe-kids-box").hidden = kids === 0;
+      if (g.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!(isFinite(g.c) && g.c > 0 && g.c <= P.MAX)) { out.innerHTML = "<p class='hint'>" + esc(t("oe_err_amount")) + "</p>"; return; }
+      var share = $("#oe-fb").value, o = { gross: g.c, payments: $("#oe-payments").value === "12" ? 12 : 14, state: $("#oe-state").value === "vienna" ? "vienna" : "other",
+                u18: u, o18: ov, share: P.FABO[share] ? share : "full", sole: kids > 0 && $("#oe-sole").checked };
+      var r = P.core(o), y14 = o.payments === 14;
+      var EUR = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
+      var e = function (c) { return EUR.format(c / 100); }, sfx = CP.lang === "en" ? "%" : " %";
+      var pc = function (hundredths) { return fmt(hundredths / 100, 2) + sfx; };
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("oe_big")) + "</span><strong>" + e(r.net) + "</strong></div>";
+      h += "<p class='small' id='oe-share'>" + esc(t(y14 ? "oe_share" : "oe_share12", { y: e(r.yearNet), p: pc(r.shareBp) })) + "</p>";
+      h += kv("gross", t("oe_r_gross"), e(o.gross));
+      h += kv("si", r.marginal ? t("oe_r_si0") : t("oe_r_si", { r: pc(r.siRate - P.UNEMP + r.unemploymentRate) }), e(r.siTotal));
+      h += kv("taxable", t("oe_r_taxable"), e(r.taxable)) + kv("tax", t("oe_r_tax"), e(r.tax));
+      if (r.faboMonth) h += kv("fabo", t("oe_r_fabo"), e(r.faboUsed));
+      h += kv("net", t("oe_r_net"), e(r.net), "total");
+      if (y14) h += kv("spgross", t("oe_r_sp_gross"), e(r.spGross)) + kv("spsi", t("oe_r_sp_si"), e(r.spSi)) + kv("sptax", t("oe_r_sp_tax"), e(r.spTax)) + kv("spnet", t("oe_r_sp_net"), e(r.spNet));
+      h += kv("ygross", t("oe_r_year_gross"), e(r.yearGross)) + kv("ynet", t("oe_r_year_net"), e(r.yearNet)) + kv("marginal", t("oe_r_marginal"), r.marginalRate + sfx);
+      h += chart([{ l: t("ch_net"), v: r.yearNet }, { l: t("ch_contrib"), v: r.yearSi }, { l: t("ch_tax"), v: r.yearTax }]);
+      var notes = [];
+      if (r.marginal) notes.push(t("oe_note_marginal"));
+      else {
+        notes.push(t(o.state === "vienna" ? "oe_note_si_vienna" : "oe_note_si"));
+        if (r.unemploymentRate < P.UNEMP) notes.push(t("oe_note_av", { r: pc(r.unemploymentRate) }));
+        if (r.capped) notes.push(t("oe_note_cap"));
+      }
+      if (r.faboMonth) notes.push(t("oe_note_fabo", { m: e(r.faboMonth), u: e(r.faboUsed) }));
+      if (o.sole) notes.push(t("oe_note_sole", { a: e(r.avabYear) }));
+      if (y14) {
+        if (r.spStatus === "exempt_sixth") notes.push(t("oe_note_sp_exempt"));
+        else notes.push(t(r.spBase > 2500000 ? "oe_note_sp_high" : "oe_note_sp"));
+        if (r.spStatus === "capped_30") notes.push(t("oe_note_sp_cap"));
+      }
+      notes.push(t("oe_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Swiss AHV/IV/EO contributions of self-employed persons
   // Same rules as the ahvselfch engine of the CalcPronto AI tools (texts read on 5 December 2026): 10 % (AHV 8.1, IV
   // 1.4, EO 0.5); sliding scale of RAVS art. 21, RAI art. 1bis and OAPG art. 36 between 10 100 and 60 500 francs in
@@ -12472,6 +12593,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "salaryat") {
+      bind(["oe-gross", "oe-payments", "oe-state", "oe-u18", "oe-o18", "oe-fb", "oe-sole"], SalaryAT.render);
+      SalaryAT.render();
+    }
     if (page === "selfpt") {
       bind(["ri-regime", "ri-services", "ri-goods", "ri-profit", "ri-worker", "ri-employed", "ri-pensioner", "ri-option"], SelfPT.render);
       SelfPT.render();
@@ -12663,6 +12788,6 @@
     }
   }
 
-  window.CalcPronto = { SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

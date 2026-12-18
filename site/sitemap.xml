@@ -283,6 +283,56 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/country/germany/"/>
   </url>
   <url>
+    <loc>https://calcpronto.com/fr/pays/autriche/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/pays/autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/country/austria/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/land/oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/pais/austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/paese/austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/country/austria/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/en/country/austria/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/pays/autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/country/austria/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/land/oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/pais/austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/paese/austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/country/austria/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/de/land/oesterreich/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/pays/autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/country/austria/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/land/oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/pais/austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/paese/austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/country/austria/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/es/pais/austria/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/pays/autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/country/austria/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/land/oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/pais/austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/paese/austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/country/austria/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/it/paese/austria/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/pays/autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/country/austria/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/land/oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/pais/austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/paese/austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/country/austria/"/>
+  </url>
+  <url>
     <loc>https://calcpronto.com/fr/pays/espagne/</loc>
     <lastmod>2026-11-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/pays/espagne/"/>
@@ -1339,6 +1389,56 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-sueldo-neto-alemania/"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-stipendio-netto-germania/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/german-salary-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/fr/salaire-brut-net-autriche/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/salaire-brut-net-autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/en/austria-salary-calculator/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/salaire-brut-net-autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/de/brutto-netto-rechner-oesterreich/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/salaire-brut-net-autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/es/calculadora-sueldo-neto-austria/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/salaire-brut-net-autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+  </url>
+  <url>
+    <loc>https://calcpronto.com/it/calcolo-stipendio-netto-austria/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://calcpronto.com/fr/salaire-brut-net-autriche/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://calcpronto.com/en/austria-salary-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://calcpronto.com/en/austria-salary-calculator/"/>
   </url>
   <url>
     <loc>https://calcpronto.com/fr/salaire-net-royaume-uni/</loc>
