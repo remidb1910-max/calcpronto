@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sozialbeiträge für Selbstständige in Portugal — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=579aff82">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Sozialbeiträge für Selbstständige in Portugal</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ri-regime">Ermittlung des Einkommens</label>
+  <select id="ri-regime"><option value="quarterly" selected>Quartalserklärung (vereinfachtes Regime)</option><option value="organised_accounting">Ordnungsgemäße Buchführung (contabilidade organizada)</option></select>
+  <div id="ri-q-box">
+    <label for="ri-services">Im Quartal berechnete Dienstleistungen (€)</label>
+    <input id="ri-services" inputmode="decimal" autocomplete="off" value="6000">
+    <p class="small">Summe Ihrer Rechnungsquittungen (recibos verdes) der drei erklärten Monate, ohne Mehrwertsteuer: Oktober bis Dezember für die Erklärung im Januar usw. 70 % zählen.</p>
+    <label for="ri-goods">Warenverkäufe, Hotel- und Gastronomieeinnahmen des Quartals (€, optional)</label>
+    <input id="ri-goods" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">20 % zählen.</p>
+  </div>
+  <div id="ri-o-box" hidden>
+    <label for="ri-profit">Steuerpflichtiger Gewinn des Vorjahres (€)</label>
+    <input id="ri-profit" inputmode="decimal" autocomplete="off" value="15000">
+    <p class="small">Lucro tributável aus Anlage SS der IRS-Erklärung. Er bestimmt Ihre Bemessungsgrundlage für das ganze Jahr.</p>
+  </div>
+  <label for="ri-worker">Status</label>
+  <select id="ri-worker"><option value="independent" selected>Selbstständiger (21,4 %)</option><option value="entrepreneur">Einzelunternehmer (empresário em nome individual) oder EIRL (25,2 %)</option></select>
+  <label class="check"><input type="checkbox" id="ri-employed"> Zusätzlich bei einem anderen Arbeitgeber angestellt, mit mindestens 537,13 € im Monat</label>
+  <label class="check"><input type="checkbox" id="ri-pensioner"> Bezieher einer Alters- oder Invaliditätsrente</label>
+  <div id="ri-opt-box">
+    <label for="ri-option">Option auf das erklärte Einkommen</label>
+    <select id="ri-option"><option value="-25">−25 %</option><option value="-20">−20 %</option><option value="-15">−15 %</option><option value="-10">−10 %</option><option value="-5">−5 %</option><option value="0" selected>Keine (erklärtes Einkommen)</option><option value="5">+5 %</option><option value="10">+10 %</option><option value="15">+15 %</option><option value="20">+20 %</option><option value="25">+25 %</option></select>
+    <p class="small">Bei der Erklärung können Sie ein bis zu 25 % höheres oder niedrigeres Einkommen wählen, in Schritten von 5 %.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/sozialversicherung-selbststaendige-portugal/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/sozialversicherung-selbststaendige-portugal/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 18/12/2026 (seg-social.pt), für Beiträge der Monate 2026 (IAS 537,13 €). Maßgeblich ist die Berechnung der Segurança Social. Nicht enthalten: Einkommensteuer (IRS) und ihr Steuerabzug, Ehepartner, Betriebszuschüsse und der Beitrag eines Auftraggebers, der 80 % Ihrer Tätigkeit erhält.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "selfpt", "base": "/"};</script>
+<script src="/js/t-de.js?v=579aff82" defer></script>
+<script src="/js/calc.js?v=579aff82" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

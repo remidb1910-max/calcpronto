@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotisations d&#39;un indépendant au Portugal — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=579aff82">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Cotisations d&#39;un indépendant au Portugal</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ri-regime">Calcul du revenu</label>
+  <select id="ri-regime"><option value="quarterly" selected>Déclaration trimestrielle (régime simplifié)</option><option value="organised_accounting">Comptabilité organisée (contabilidade organizada)</option></select>
+  <div id="ri-q-box">
+    <label for="ri-services">Prestations de services facturées sur le trimestre (€)</label>
+    <input id="ri-services" inputmode="decimal" autocomplete="off" value="6000">
+    <p class="small">Total de vos factures-reçus (recibos verdes) des trois mois déclarés, hors TVA : octobre à décembre pour la déclaration de janvier, etc. 70 % comptent.</p>
+    <label for="ri-goods">Ventes de biens, hôtellerie et restauration du trimestre (€, facultatif)</label>
+    <input id="ri-goods" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">20 % comptent.</p>
+  </div>
+  <div id="ri-o-box" hidden>
+    <label for="ri-profit">Bénéfice imposable de l&#39;année précédente (€)</label>
+    <input id="ri-profit" inputmode="decimal" autocomplete="off" value="15000">
+    <p class="small">Lucro tributável déclaré à l&#39;annexe SS de la déclaration IRS. Il fixe votre base pour toute l&#39;année.</p>
+  </div>
+  <label for="ri-worker">Statut</label>
+  <select id="ri-worker"><option value="independent" selected>Travailleur indépendant (21,4 %)</option><option value="entrepreneur">Entrepreneur individuel (empresário em nome individual) ou EIRL (25,2 %)</option></select>
+  <label class="check"><input type="checkbox" id="ri-employed"> Aussi salarié d&#39;un autre employeur, avec au moins 537,13 € par mois</label>
+  <label class="check"><input type="checkbox" id="ri-pensioner"> Titulaire d&#39;une pension de vieillesse ou d&#39;invalidité</label>
+  <div id="ri-opt-box">
+    <label for="ri-option">Option sur le revenu déclaré</label>
+    <select id="ri-option"><option value="-25">−25 %</option><option value="-20">−20 %</option><option value="-15">−15 %</option><option value="-10">−10 %</option><option value="-5">−5 %</option><option value="0" selected>Aucune (revenu déclaré)</option><option value="5">+5 %</option><option value="10">+10 %</option><option value="15">+15 %</option><option value="20">+20 %</option><option value="25">+25 %</option></select>
+    <p class="small">À la déclaration, vous pouvez retenir un revenu jusqu&#39;à 25 % plus élevé ou plus bas, par paliers de 5 %.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/cotisations-independant-portugal/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/cotisations-independant-portugal/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif, règles vérifiées le 18/12/2026 (seg-social.pt), pour les cotisations des mois de 2026 (IAS de 537,13 €). Le calcul de la Segurança Social fait foi. L&#39;impôt sur le revenu (IRS) et sa retenue à la source, les conjoints, les subventions d&#39;exploitation et la cotisation d&#39;un client qui reçoit 80 % de votre activité ne sont pas compris.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "selfpt", "base": "/"};</script>
+<script src="/js/t-fr.js?v=579aff82" defer></script>
+<script src="/js/calc.js?v=579aff82" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

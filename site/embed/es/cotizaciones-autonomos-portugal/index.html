@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizaciones de un autónomo en Portugal — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=579aff82">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Cotizaciones de un autónomo en Portugal</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ri-regime">Cálculo de los ingresos</label>
+  <select id="ri-regime"><option value="quarterly" selected>Declaración trimestral (régimen simplificado)</option><option value="organised_accounting">Contabilidad organizada (contabilidade organizada)</option></select>
+  <div id="ri-q-box">
+    <label for="ri-services">Servicios facturados en el trimestre (€)</label>
+    <input id="ri-services" inputmode="decimal" autocomplete="off" value="6000">
+    <p class="small">Total de tus facturas-recibo (recibos verdes) de los tres meses declarados, sin IVA: de octubre a diciembre para la declaración de enero, etc. Cuenta el 70 %.</p>
+    <label for="ri-goods">Ventas de bienes, hostelería y restauración del trimestre (€, opcional)</label>
+    <input id="ri-goods" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Cuenta el 20 %.</p>
+  </div>
+  <div id="ri-o-box" hidden>
+    <label for="ri-profit">Beneficio imponible del año anterior (€)</label>
+    <input id="ri-profit" inputmode="decimal" autocomplete="off" value="15000">
+    <p class="small">Lucro tributável declarado en el anexo SS de la declaración del IRS. Fija tu base para todo el año.</p>
+  </div>
+  <label for="ri-worker">Situación</label>
+  <select id="ri-worker"><option value="independent" selected>Trabajador autónomo (21,4 %)</option><option value="entrepreneur">Empresario individual (empresário em nome individual) o EIRL (25,2 %)</option></select>
+  <label class="check"><input type="checkbox" id="ri-employed"> También asalariado de otro empleador, con al menos 537,13 € al mes</label>
+  <label class="check"><input type="checkbox" id="ri-pensioner"> Titular de una pensión de jubilación o de invalidez</label>
+  <div id="ri-opt-box">
+    <label for="ri-option">Opción sobre los ingresos declarados</label>
+    <select id="ri-option"><option value="-25">−25 %</option><option value="-20">−20 %</option><option value="-15">−15 %</option><option value="-10">−10 %</option><option value="-5">−5 %</option><option value="0" selected>Ninguna (ingresos declarados)</option><option value="5">+5 %</option><option value="10">+10 %</option><option value="15">+15 %</option><option value="20">+20 %</option><option value="25">+25 %</option></select>
+    <p class="small">Al declarar, puedes elegir unos ingresos hasta un 25 % más altos o más bajos, en tramos del 5 %.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/cotizaciones-autonomos-portugal/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/cotizaciones-autonomos-portugal/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo, reglas verificadas el 18/12/2026 (seg-social.pt), para las cotizaciones de los meses de 2026 (IAS de 537,13 €). Prevalece el cálculo de la Segurança Social. No incluye el impuesto sobre la renta (IRS) ni su retención, los cónyuges, las subvenciones a la explotación ni la cotización de un cliente que recibe el 80 % de tu actividad.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "selfpt", "base": "/"};</script>
+<script src="/js/t-es.js?v=579aff82" defer></script>
+<script src="/js/calc.js?v=579aff82" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contributi di un lavoratore autonomo in Portogallo — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=579aff82">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Contributi di un lavoratore autonomo in Portogallo</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ri-regime">Calcolo del reddito</label>
+  <select id="ri-regime"><option value="quarterly" selected>Dichiarazione trimestrale (regime semplificato)</option><option value="organised_accounting">Contabilità ordinaria (contabilidade organizada)</option></select>
+  <div id="ri-q-box">
+    <label for="ri-services">Prestazioni di servizi fatturate nel trimestre (€)</label>
+    <input id="ri-services" inputmode="decimal" autocomplete="off" value="6000">
+    <p class="small">Totale delle tue fatture-ricevute (recibos verdes) dei tre mesi dichiarati, senza IVA: da ottobre a dicembre per la dichiarazione di gennaio, e così via. Conta il 70 %.</p>
+    <label for="ri-goods">Vendite di beni, alberghi e ristorazione del trimestre (€, facoltativo)</label>
+    <input id="ri-goods" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Conta il 20 %.</p>
+  </div>
+  <div id="ri-o-box" hidden>
+    <label for="ri-profit">Utile imponibile dell&#39;anno precedente (€)</label>
+    <input id="ri-profit" inputmode="decimal" autocomplete="off" value="15000">
+    <p class="small">Lucro tributável dichiarato nell&#39;allegato SS della dichiarazione IRS. Fissa la tua base per tutto l&#39;anno.</p>
+  </div>
+  <label for="ri-worker">Posizione</label>
+  <select id="ri-worker"><option value="independent" selected>Lavoratore autonomo (21,4 %)</option><option value="entrepreneur">Imprenditore individuale (empresário em nome individual) o EIRL (25,2 %)</option></select>
+  <label class="check"><input type="checkbox" id="ri-employed"> Anche lavoratore dipendente di un altro datore, con almeno 537,13 € al mese</label>
+  <label class="check"><input type="checkbox" id="ri-pensioner"> Titolare di una pensione di vecchiaia o di invalidità</label>
+  <div id="ri-opt-box">
+    <label for="ri-option">Opzione sul reddito dichiarato</label>
+    <select id="ri-option"><option value="-25">−25 %</option><option value="-20">−20 %</option><option value="-15">−15 %</option><option value="-10">−10 %</option><option value="-5">−5 %</option><option value="0" selected>Nessuna (reddito dichiarato)</option><option value="5">+5 %</option><option value="10">+10 %</option><option value="15">+15 %</option><option value="20">+20 %</option><option value="25">+25 %</option></select>
+    <p class="small">Al momento della dichiarazione puoi scegliere un reddito fino al 25 % più alto o più basso, a scatti del 5 %.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/contributi-autonomi-portogallo/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/contributi-autonomi-portogallo/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo, regole verificate il 18/12/2026 (seg-social.pt), per i contributi dei mesi del 2026 (IAS di 537,13 €). Prevale il calcolo della Segurança Social. Non sono inclusi l&#39;imposta sul reddito (IRS) e la sua ritenuta, i coniugi, i contributi di esercizio e il contributo di un cliente che riceve l&#39;80 % della tua attività.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "selfpt", "base": "/"};</script>
+<script src="/js/t-it.js?v=579aff82" defer></script>
+<script src="/js/calc.js?v=579aff82" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
