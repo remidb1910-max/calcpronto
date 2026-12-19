@@ -8880,6 +8880,153 @@
     }
   };
 
+  // ------------------------------------------------------------ Belgian notice period and indemnity in lieu of notice (préavis, indemnité de rupture)
+  // Same rules as the preavisbe engine of the CalcPronto AI tools (Law of 3 July 1978, art. 37 to 39, and SPF Emploi
+  // pages read on 19 December 2026): a registered letter takes effect on the third working day after posting (Sundays
+  // and the 10 legal public holidays excluded); the notice starts on the Monday after the week of notification; seniority
+  // in full months from the first day to the day before the notice starts (a missing day number closes the month on the
+  // last day of the shorter month); employer's notice by the table of the first five years, then + 3 weeks per year
+  // (62 at 20 years, + 1 per year after), 52 weeks at most from 17 years for contracts started from 1 June 2026, 1 week
+  // for the first six months of contracts started from 1 August 2026, 26 weeks at most before the pension; resignation
+  // 1 to 13 weeks, counter-notice 1 to 4 weeks; indemnity = annual pay × weeks / 52 (monthly pay × 3/13 a week),
+  // rounded to the cent once (BigInt), 4 weeks deducted from 30 weeks of an employer's notice (outplacement).
+  var PreavisBE = {
+    EMP: [[0, 1], [3, 3], [4, 4], [5, 5], [6, 6], [9, 7], [12, 8], [15, 9], [18, 10], [21, 11], [24, 12], [36, 13], [48, 15]],
+    EMP_SHORT: [[0, 1], [6, 6], [9, 7], [12, 8], [15, 9], [18, 10], [21, 11], [24, 12], [36, 13], [48, 15]],
+    EMPL: [[0, 1], [3, 2], [6, 3], [12, 4], [18, 5], [24, 6], [48, 7], [60, 9], [72, 10], [84, 12], [96, 13]],
+    EMPL_SHORT: [[0, 1], [6, 3], [12, 4], [18, 5], [24, 6], [48, 7], [60, 9], [72, 10], [84, 12], [96, 13]],
+    CTR: [[0, 1], [3, 2], [6, 3], [12, 4]], CTR_SHORT: [[0, 1], [6, 3], [12, 4]],
+    FIXED: [[1, 1], [5, 1], [7, 21], [8, 15], [11, 1], [11, 11], [12, 25]], EASTER: [1, 39, 50],
+    MIN_START: "1950-01-01", SINGLE: "2014-01-01", CAP_START: "2026-06-01", SHORT_START: "2026-08-01",
+    MIN_NOTICE: "2024-01-01", MAX_NOTICE: "2027-12-31", MAXM: 1000000, MAXX: 10000000, cache: {},
+    easter: function (y) {   // day number of Easter Sunday (anonymous Gregorian algorithm)
+      var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+      var g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+      var l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114;
+      return Math.round(Date.UTC(y, Math.floor(x / 31) - 1, (x % 31) + 1) / 86400000);
+    },
+    holidays: function (y) {
+      var B = PreavisBE;
+      if (!B.cache[y]) {
+        var s = {}, e = B.easter(y);
+        B.FIXED.forEach(function (p) { s[Math.round(Date.UTC(y, p[0] - 1, p[1]) / 86400000)] = 1; });
+        B.EASTER.forEach(function (n) { s[e + n] = 1; });
+        B.cache[y] = s;
+      }
+      return B.cache[y];
+    },
+    working: function (n) { return (n + 4) % 7 !== 0 && !PreavisBE.holidays(new Date(n * 86400000).getUTCFullYear())[n]; },
+    notified: function (sent, method) {
+      var n = dayNum(sent), k = 0;
+      if (method !== "registered_letter") return n;
+      while (k < 3) { n += 1; if (PreavisBE.working(n)) k += 1; }
+      return n;
+    },
+    monday: function (n) { return n + 7 - ((n + 3) % 7); },   // the Monday after the week (Monday to Sunday) of day n
+    anniv: function (s, months) {   // s = [y, m (1-12), d]: day on which `months` months are completed
+      var k = s[0] * 12 + s[1] - 1 + months, y = Math.floor(k / 12), m = k - y * 12, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      return Math.round((s[2] <= last ? Date.UTC(y, m, s[2]) : Date.UTC(y, m + 1, 1)) / 86400000);
+    },
+    seniority: function (start, first) {
+      var B = PreavisBE, s = start.split("-").map(Number), n = 0;
+      while (B.anniv(s, n + 12) <= first) n += 12;
+      while (B.anniv(s, n + 1) <= first) n += 1;
+      return { years: Math.floor(n / 12), months: n % 12, days: first - B.anniv(s, n), total_months: n };
+    },
+    table: function (months, rows) {
+      var w = rows[0][1];
+      for (var i = 0; i < rows.length; i++) if (months >= rows[i][0]) w = rows[i][1];
+      return w;
+    },
+    employerWeeks: function (n, start) {
+      var B = PreavisBE, y = Math.floor(n / 12), w;
+      if (y < 5) w = B.table(n, start >= B.SHORT_START ? B.EMP_SHORT : B.EMP);
+      else if (y < 20) w = 15 + 3 * (y - 4);
+      else w = 62 + (y - 20);
+      if (start >= B.CAP_START && y >= 17) w = 52;
+      return w;
+    },
+    regime: function (start) { var B = PreavisBE; return start >= B.SHORT_START ? "from_2026_08" : start >= B.CAP_START ? "from_2026_06" : "before_2026_06"; },
+    rhu: function (n, d) { return Number((2n * n + d) / (2n * d)); },
+    // o: {start, sent (ISO), who ("employer" | "employee" | "counter_notice"), method, pension (bool), salary (null | cents),
+    //     thirteenth, dbl (bool), extras (cents), medical (bool)}
+    core: function (o) {
+      var B = PreavisBE, emp = o.who === "employer", eff = B.notified(o.sent, o.method), first = B.monday(eff), sen = B.seniority(o.start, first);
+      var short = o.start >= B.SHORT_START, tw;
+      if (emp) tw = B.employerWeeks(sen.total_months, o.start);
+      else if (o.who === "employee") tw = B.table(sen.total_months, short ? B.EMPL_SHORT : B.EMPL);
+      else tw = B.table(sen.total_months, short ? B.CTR_SHORT : B.CTR);
+      var cap = emp && !!o.pension && tw > 26, weeks = cap ? 26 : tw, out = emp && weeks >= 30, ded = out && !o.medical ? 4 : 0, paid = weeks - ded;
+      var annual = null, weekly = null, ind = null, dedAmt = null, annualC = null;
+      if (o.salary !== null) {
+        var a = BigInt(o.salary) * BigInt(1200 + (o.thirteenth ? 100 : 0) + (o.dbl ? 92 : 0)) + 100n * BigInt(o.extras || 0);
+        annualC = B.rhu(a, 100n); weekly = B.rhu(a, 5200n); ind = B.rhu(a * BigInt(paid), 5200n); dedAmt = B.rhu(a * BigInt(weeks), 5200n) - ind;
+      }
+      return { initiator: o.who, method: o.method, sent: o.sent, notified: isoOf(eff), notice_start: isoOf(first), regime: B.regime(o.start),
+               seniority: sen, table_weeks: tw, pension_cap: cap, notice_weeks: weeks, notice_last_day: isoOf(first + 7 * weeks - 1),
+               outplacement: out, deduction_weeks: ded, indemnity_weeks: paid, annual_pay: annualC, weekly_pay: weekly, indemnity: ind,
+               deduction_amount: dedAmt };
+    },
+    render: function () {
+      var B = PreavisBE, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var who = $("#pb-who").value, method = $("#pb-method").value;
+      if (["employer", "employee", "counter_notice"].indexOf(who) < 0) who = "employer";
+      if (["registered_letter", "bailiff", "hand_delivery"].indexOf(method) < 0) method = "registered_letter";
+      var emp = who === "employer", pb = $("#pb-pension-box"), mb = $("#pb-medical-box");
+      if (pb) pb.hidden = !emp;
+      if (mb) mb.hidden = !emp;
+      var start = String($("#pb-start").value || "").trim(), sent = String($("#pb-sent").value || "").trim();
+      if (start === "" || sent === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (isNaN(dayNum(start)) || isNaN(dayNum(sent)) || start < B.MIN_START || sent < B.MIN_NOTICE || sent > B.MAX_NOTICE || start > sent) { hint("pb_err_dates"); return; }
+      if (emp && start < B.SINGLE) { hint("pb_err_2014"); return; }
+      if (emp && method === "hand_delivery") { hint("pb_err_hand"); return; }
+      var amt = function (id, lo, hi) {
+        var p = P($(id).value);
+        if (p.s === "") return null;
+        return isFinite(p.c) && p.c >= lo && p.c <= hi ? p.c : NaN;
+      };
+      var salary = amt("#pb-salary", 1, B.MAXM * 100);
+      if (salary !== null && isNaN(salary)) { hint("pb_err_salary"); return; }
+      var extras = amt("#pb-extra", 0, B.MAXX * 100);
+      if (extras !== null && isNaN(extras)) { hint("pb_err_extra"); return; }
+      var r = B.core({ start: start, sent: sent, who: who, method: method, pension: emp && $("#pb-pension").checked, salary: salary,
+                       thirteenth: $("#pb-13").checked, dbl: $("#pb-dp").checked, extras: extras || 0, medical: emp && $("#pb-medical").checked });
+      var e = function (c) { return money(c / 100, "EUR"); };
+      var wk = function (n) { return n === 1 ? t("pb_w1") : t("pb_wn", { n: n }); };
+      var s = r.seniority, dur = t("pb_dur", { y: s.years === 1 ? t("pb_y1") : t("pb_yn", { n: s.years }), mo: s.months === 1 ? t("pb_m1") : t("pb_mn", { n: s.months }),
+                                             d: s.days === 1 ? t("pb_d1") : t("pb_dn", { n: s.days }) });
+      var day = function (iso) { return longDate(dayNum(iso)); };
+      var row = function (k, val, cls) { return "<tr" + (cls ? " class='" + cls + "'" : "") + "><th>" + esc(k) + "</th><td>" + esc(val) + "</td></tr>"; };
+      var h = "<div class='big'><span>" + esc(t("pb_big")) + "</span><strong>" + esc(wk(r.notice_weeks)) + "</strong></div>";
+      var a = day(r.notice_start), b = day(r.notice_last_day);
+      var sum = salary === null ? t("pb_summary", { a: a, b: b }) : t("pb_summary_ind", { a: a, b: b, x: e(r.indemnity), w: wk(r.indemnity_weeks) });
+      h += "<p class='small' id='pb-summary'>" + esc(sum) + "</p>";
+      h += "<div class='table-wrap'><table class='data' id='pb-table'><tbody>";
+      h += row(t("pb_r_eff"), day(r.notified)) + row(t("pb_r_sen"), dur) + row(t("pb_r_notice"), wk(r.notice_weeks));
+      h += row(t("pb_r_first"), a) + row(t("pb_r_last"), b);
+      if (salary !== null) {
+        h += row(t("pb_r_annual"), e(r.annual_pay)) + row(t("pb_r_weekly"), e(r.weekly_pay));
+        h += row(t("pb_r_weeks"), r.deduction_weeks ? t("pb_weeks_out", { w: wk(r.indemnity_weeks), n: r.notice_weeks }) : wk(r.indemnity_weeks));
+        h += row(t(emp ? "pb_r_ind" : "pb_r_ind_emp"), e(r.indemnity), "total");
+      }
+      h += "</tbody></table></div>";
+      var notes = [];
+      if (method === "registered_letter") notes.push(t("pb_note_registered", { s: day(sent), d: day(r.notified) }));
+      if (r.pension_cap) notes.push(t("pb_note_pension", { n: wk(r.table_weeks) }));
+      if (emp && r.regime !== "before_2026_06") notes.push(t("pb_note_cap"));
+      if (r.regime === "from_2026_08") notes.push(t("pb_note_short"));
+      if (emp) notes.push(t("pb_note_suspend"));
+      if (r.outplacement) notes.push(r.deduction_weeks ? (salary !== null ? t("pb_note_out", { x: e(r.deduction_amount) }) : t("pb_note_out0")) : t("pb_note_out_med"));
+      if (who === "counter_notice") notes.push(t("pb_note_counter"));
+      if (who === "employee") notes.push(t("pb_note_resign"));
+      notes.push(t("pb_note_leave"));
+      notes.push(t("pb_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ Luxembourg notice period and severance pay (préavis, indemnité de départ)
   // Same rules as the preavislu engine of the CalcPronto AI tools (Code du travail art. L.124-3, L.124-4 and L.124-7,
   // read on 17 December 2026): notice of 2, 4 or 6 months by seniority at the letter (half on resignation), from the
@@ -12609,6 +12756,10 @@
       bind(["rs-prov", "rs-salary", "rs-contrib", "rs-limit", "rs-earned", "rs-pa", "rs-unused", "rs-age"], Rrsp.render);
       Rrsp.render();
     }
+    if (page === "preavisbe") {
+      bind(["pb-who", "pb-start", "pb-sent", "pb-method", "pb-pension", "pb-salary", "pb-13", "pb-dp", "pb-extra", "pb-medical"], PreavisBE.render);
+      PreavisBE.render();
+    }
     if (page === "preavislu") {
       bind(["lx-who", "lx-start", "lx-sent", "lx-salary", "lx-small", "lx-pt", "lx-cur", "lx-pt-pct", "lx-ft-years", "lx-pt-years"], PreavisLU.render);
       PreavisLU.render();
@@ -12788,6 +12939,6 @@
     }
   }
 
-  window.CalcPronto = { SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

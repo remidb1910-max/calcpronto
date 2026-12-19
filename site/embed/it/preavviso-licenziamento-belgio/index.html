@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preavviso e indennità di licenziamento in Belgio — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=15f63c83">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Preavviso e indennità di licenziamento in Belgio</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+
+<form class="calc" onsubmit="return false">
+  <label for="pb-who">Chi dà il preavviso?</label>
+  <select id="pb-who"><option value="employer" selected>Licenziamento da parte del datore</option><option value="employee">Dimissioni</option><option value="counter_notice">Contropreavviso (licenziato, nuovo lavoro trovato)</option></select>
+  <label for="pb-start">Primo giorno del contratto</label>
+  <input id="pb-start" type="date" min="1950-01-01" max="2027-12-31" value="2016-05-02">
+  <label for="pb-sent">Data di spedizione o consegna della lettera</label>
+  <input id="pb-sent" type="date" min="2024-01-01" max="2027-12-31" value="2026-12-21">
+  <label for="pb-method">Come viene notificato il preavviso?</label>
+  <select id="pb-method"><option value="registered_letter" selected>Raccomandata</option><option value="bailiff">Ufficiale giudiziario</option><option value="hand_delivery">Scritto consegnato al datore</option></select>
+  <p class="small">Licenziamento: contratti iniziati dal 1° gennaio 2014. Lettera spedita dal 1° gennaio 2024 al 31 dicembre 2027. Una raccomandata ha effetto il terzo giorno lavorativo dopo la spedizione.</p>
+  <label class="check" id="pb-pension-box"><input type="checkbox" id="pb-pension"> Licenziamento per porre fine al contratto dopo l&#39;età legale di pensione (al massimo 26 settimane)</label>
+  <label for="pb-salary">Stipendio mensile lordo (€)</label>
+  <input id="pb-salary" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Stipendio fisso mensile lordo, per l&#39;indennità di rottura. Lascia vuoto per il solo preavviso.</p>
+  <label class="check"><input type="checkbox" id="pb-13" checked> Tredicesima</label>
+  <label class="check"><input type="checkbox" id="pb-dp" checked> Doppia indennità di ferie di impiegato (92 % dello stipendio mensile)</label>
+  <label for="pb-extra">Altri vantaggi del contratto (€ all&#39;anno)</label>
+  <input id="pb-extra" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Premi, auto aziendale, buoni pasto, assicurazione di gruppo… previsti dal contratto; parte variabile: media degli ultimi 12 mesi.</p>
+  <label class="check" id="pb-medical-box"><input type="checkbox" id="pb-medical"> Outplacement escluso per motivi medici (nessuna detrazione di 4 settimane)</label>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/preavviso-licenziamento-belgio/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/preavviso-licenziamento-belgio/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo del preavviso legale e dell&#39;indennità di rottura in Belgio, regole verificate il 19/12/2026 (legge del 3 luglio 1978 su ejustice.just.fgov.be, SPF Emploi). Non verifica il motivo né la regolarità del licenziamento, non conta le sospensioni del preavviso e non sostituisce lo SPF Emploi, un sindacato, un segretariato sociale o un avvocato.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "preavisbe", "base": "/"};</script>
+<script src="/js/t-it.js?v=15f63c83" defer></script>
+<script src="/js/calc.js?v=15f63c83" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

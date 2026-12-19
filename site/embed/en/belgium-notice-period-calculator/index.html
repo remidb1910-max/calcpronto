@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belgian Notice Period and Severance Pay Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=15f63c83">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Belgian Notice Period and Severance Pay Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+
+<form class="calc" onsubmit="return false">
+  <label for="pb-who">Who gives notice?</label>
+  <select id="pb-who"><option value="employer" selected>Dismissal by the employer</option><option value="employee">Resignation</option><option value="counter_notice">Counter-notice (dismissed, new job found)</option></select>
+  <label for="pb-start">First day of the contract</label>
+  <input id="pb-start" type="date" min="1950-01-01" max="2027-12-31" value="2016-05-02">
+  <label for="pb-sent">Day the letter is posted or handed over</label>
+  <input id="pb-sent" type="date" min="2024-01-01" max="2027-12-31" value="2026-12-21">
+  <label for="pb-method">How is the notice given?</label>
+  <select id="pb-method"><option value="registered_letter" selected>Registered letter</option><option value="bailiff">Bailiff&#39;s writ</option><option value="hand_delivery">Written notice handed to the employer</option></select>
+  <p class="small">Dismissal: contracts started from 1 January 2014. Letter sent from 1 January 2024 to 31 December 2027. A registered letter takes effect on the third working day after posting.</p>
+  <label class="check" id="pb-pension-box"><input type="checkbox" id="pb-pension"> Dismissal to end the contract after the legal pension age (26 weeks at most)</label>
+  <label for="pb-salary">Gross monthly pay (€)</label>
+  <input id="pb-salary" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Fixed gross monthly pay, for the indemnity in lieu of notice. Leave empty for the notice only.</p>
+  <label class="check"><input type="checkbox" id="pb-13" checked> 13th month</label>
+  <label class="check"><input type="checkbox" id="pb-dp" checked> Double holiday pay of an employee (92 % of the monthly pay)</label>
+  <label for="pb-extra">Other benefits of the contract (€ a year)</label>
+  <input id="pb-extra" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Bonuses, company car, meal vouchers, group insurance… due under the contract; variable pay: average of the last 12 months.</p>
+  <label class="check" id="pb-medical-box"><input type="checkbox" id="pb-medical"> Outplacement waived for medical reasons (no deduction of 4 weeks)</label>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/belgium-notice-period-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/belgium-notice-period-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation of the Belgian statutory notice period and indemnity in lieu of notice, rules checked on 19/12/2026 (Law of 3 July 1978 on ejustice.just.fgov.be, FPS Employment). It does not check whether the dismissal is justified, does not count suspensions of the notice, and does not replace the FPS Employment, a trade union, a social secretariat or a lawyer.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "preavisbe", "base": "/"};</script>
+<script src="/js/t-en.js?v=15f63c83" defer></script>
+<script src="/js/calc.js?v=15f63c83" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

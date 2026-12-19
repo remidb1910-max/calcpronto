@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preaviso e indemnización por despido en Bélgica — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=15f63c83">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Preaviso e indemnización por despido en Bélgica</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+
+<form class="calc" onsubmit="return false">
+  <label for="pb-who">¿Quién da el preaviso?</label>
+  <select id="pb-who"><option value="employer" selected>Despido por el empleador</option><option value="employee">Dimisión</option><option value="counter_notice">Contrapreaviso (despedido, nuevo empleo encontrado)</option></select>
+  <label for="pb-start">Primer día del contrato</label>
+  <input id="pb-start" type="date" min="1950-01-01" max="2027-12-31" value="2016-05-02">
+  <label for="pb-sent">Fecha de envío o entrega de la carta</label>
+  <input id="pb-sent" type="date" min="2024-01-01" max="2027-12-31" value="2026-12-21">
+  <label for="pb-method">¿Cómo se notifica el preaviso?</label>
+  <select id="pb-method"><option value="registered_letter" selected>Carta certificada</option><option value="bailiff">Agente judicial</option><option value="hand_delivery">Escrito entregado al empleador</option></select>
+  <p class="small">Despido: contratos iniciados desde el 1 de enero de 2014. Carta enviada del 1 de enero de 2024 al 31 de diciembre de 2027. Una carta certificada surte efecto el tercer día hábil después del envío.</p>
+  <label class="check" id="pb-pension-box"><input type="checkbox" id="pb-pension"> Despido para poner fin al contrato tras la edad legal de jubilación (26 semanas como máximo)</label>
+  <label for="pb-salary">Salario mensual bruto (€)</label>
+  <input id="pb-salary" inputmode="decimal" autocomplete="off" value="3500">
+  <p class="small">Salario fijo mensual bruto, para la indemnización por ruptura. Déjalo vacío para el preaviso solo.</p>
+  <label class="check"><input type="checkbox" id="pb-13" checked> Paga 13</label>
+  <label class="check"><input type="checkbox" id="pb-dp" checked> Doble paga de vacaciones de empleado (92 % del salario mensual)</label>
+  <label for="pb-extra">Otras ventajas del contrato (€ al año)</label>
+  <input id="pb-extra" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Primas, coche de empresa, cheques comida, seguro de grupo… previstos en el contrato; parte variable: media de los últimos 12 meses.</p>
+  <label class="check" id="pb-medical-box"><input type="checkbox" id="pb-medical"> Outplacement descartado por motivos médicos (sin descuento de 4 semanas)</label>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/preaviso-despido-belgica/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/preaviso-despido-belgica/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo del preaviso legal y de la indemnización por ruptura en Bélgica, normas verificadas el 19/12/2026 (Ley de 3 de julio de 1978 en ejustice.just.fgov.be, SPF Emploi). No comprueba el motivo ni la regularidad del despido, no cuenta las suspensiones del preaviso y no sustituye al SPF Emploi, a un sindicato, a una secretaría social ni a un abogado.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "preavisbe", "base": "/"};</script>
+<script src="/js/t-es.js?v=15f63c83" defer></script>
+<script src="/js/calc.js?v=15f63c83" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
