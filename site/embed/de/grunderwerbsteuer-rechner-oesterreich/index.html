@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaufnebenkosten in Österreich berechnen — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f043ec0b">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Kaufnebenkosten in Österreich berechnen</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ka-price">Kaufpreis (€)</label>
+  <input id="ka-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">Samt vom Käufer übernommener Leistungen. Kauf von einem Verkäufer außerhalb der Familie.</p>
+  <label for="ka-mort">Einzutragendes Pfandrecht (€)</label>
+  <input id="ka-mort" inputmode="decimal" autocomplete="off" value="360000">
+  <p class="small">Betrag des Pfandrechts im Grundbuch, oft der Kredit plus ein Zuschlag. 0 ohne Kredit.</p>
+  <label for="ka-agent">Maklerprovision (% des Kaufpreises, ohne USt)</label>
+  <input id="ka-agent" inputmode="decimal" autocomplete="off" value="3">
+  <p class="small">0 ohne Makler. Höchstens 3 % (4 % bis 36.336,42 €), zuzüglich 20 % USt.</p>
+  <label for="ka-filing">Grundbuchsantrag</label>
+  <select id="ka-filing"><option value="erv" selected>Elektronisch durch Notar oder Anwalt (61 €)</option><option value="paper">Auf Papier (85 €)</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/grunderwerbsteuer-rechner-oesterreich/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/grunderwerbsteuer-rechner-oesterreich/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung der Kosten eines Liegenschaftskaufs unter Fremden in Österreich, Regeln geprüft am 19/12/2026: Grunderwerbsteuer 3,5 %, Eintragungsgebühren 1,1 % und 1,2 %, Eingabengebühr ab 1. August 2026, Maklerprovision wie eingegeben mit dem Höchstbetrag der Immobilienmaklerverordnung. Nicht erfasst: Erwerb in der Familie, Schenkung und Erbschaft, Baurecht, land- und forstwirtschaftliche Grundstücke, Vertragserrichtung und Beglaubigung. Maßgeblich sind die Selbstberechnung von Notar oder Anwalt und das Finanzamt.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "achatat", "base": "/"};</script>
+<script src="/js/t-de.js?v=f043ec0b" defer></script>
+<script src="/js/calc.js?v=f043ec0b" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

@@ -8251,6 +8251,79 @@
   // starter exemption (18 to 34 on the day of the deed, first use, whole home worth at most 555 000 €), 8 % for other
   // homes, 10.4 % for other property, exempt when the sale is subject to VAT; each buyer on his share, rounded to the
   // nearest cent (halves up). Integer cents.
+  // Austrian purchase costs (achatat): same rules as the grestat engine (agent-factory/property-purchase-austria), in
+  // integer cents. Grunderwerbsteuer 3.5 % half up (BAO § 204), none up to 1,100 euros; land register 1.1 % and 1.2 %,
+  // base and fee rounded up to the euro (GGG § 6 Abs. 2); filing fee 61 euros (85 on paper); agent fee and its maximum
+  // (ImmMV § 15 and § 12 Abs. 4) plus 20 % VAT. Checked against the Python engine by cp-tests/achatat_test.js.
+  var AchatAT = {
+    GREST_BP: 350, EXEMPT: 110000, OWN: 11, MORT: 12, ERV: 61, PAPER: 24, LOW: 3633642, VAT: 20,
+    MAXP: 100000000, MAXM: 100000000, MAXH: 400,
+    rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    cdiv: function (n, d) { return Math.floor((n + d - 1) / d); },
+    grest: function (p) { return p <= AchatAT.EXEMPT ? 0 : AchatAT.rhu(p * AchatAT.GREST_BP, 10000); },
+    ggg: function (v, pm) { var b = AchatAT.cdiv(v, 100); return [b, AchatAT.cdiv(b * pm, 1000)]; },
+    agentMax: function (p) {
+      var A = AchatAT;
+      return p <= A.LOW ? A.rhu(p * 4, 100) : A.rhu(Math.max(p * 3, A.LOW * 4), 100);
+    },
+    // o: {price (cents), mort (cents), agentH (hundredths of a percent), paper (bool)}
+    compute: function (o) {
+      var A = AchatAT, p = o.price, tax = A.grest(p), own = A.ggg(p, A.OWN), mort = o.mort ? A.ggg(o.mort, A.MORT) : [0, 0];
+      var filing = A.ERV + (o.paper ? A.PAPER : 0), land = (own[1] + mort[1] + filing) * 100;
+      var net = A.rhu(p * o.agentH, 10000), vat = A.rhu(net * A.VAT, 100), mx = A.agentMax(p), mxv = A.rhu(mx * A.VAT, 100);
+      var total = tax + land + net + vat;
+      return { price: p, mort: o.mort, agentH: o.agentH, paper: !!o.paper, grest: tax, exempt: p <= A.EXEMPT,
+               ownBase: own[0], ownFee: own[1] * 100, mortBase: mort[0], mortFee: mort[1] * 100, filing: filing * 100, land: land,
+               agentNet: net, agentVat: vat, agentGross: net + vat, agentMax: mx, agentMaxGross: mx + mxv, above: net > mx,
+               total: total, eff: A.rhu(total * 1000000, p), grand: p + total, cLow: A.rhu(p, 100), cHigh: A.rhu(p * 3, 100) };
+    },
+    render: function () {
+      var A = AchatAT, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var pr = P($("#ka-price").value);
+      if (pr.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!isFinite(pr.c) || pr.c < 100000 || pr.c > A.MAXP * 100) { hint("ka_err_price"); return; }
+      var mr = P($("#ka-mort").value), mort = 0;
+      if (mr.s !== "") {
+        if (!isFinite(mr.c) || mr.c < 0 || mr.c > A.MAXM * 100) { hint("ka_err_mort"); return; }
+        mort = mr.c;
+      }
+      var ag = P($("#ka-agent").value), agentH = 300;
+      if (ag.s !== "") {
+        if (!isFinite(ag.c) || ag.c < 0 || ag.c > A.MAXH) { hint("ka_err_agent"); return; }
+        agentH = ag.c;
+      }
+      var r = A.compute({ price: pr.c, mort: mort, agentH: agentH, paper: $("#ka-filing").value === "paper" });
+      var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var pct = function (h) { return fmt(h / 10000, 2) + sp + "%"; };
+      var rate = function (h) { return fmt(h / 100, h % 100 ? (h % 10 ? 2 : 1) : 0) + sp + "%"; };
+      var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var row = function (k, base, rt, amt) { return "<tr><th>" + esc(t(k)) + "</th><td>" + base + "</td><td>" + rt + "</td><td>" + e(amt) + "</td></tr>"; };
+      var h = "<div class='big'><span>" + esc(t("ka_big")) + "</span><strong>" + e(r.total) + "</strong></div>";
+      h += "<p class='small'>" + esc(t("ka_share", { p: pct(r.eff) })) + "</p>";
+      h += "<p class='small'><b>" + esc(t("ka_h_detail")) + "</b></p><div class='table-wrap'><table class='data' id='ka-detail'><thead><tr><th>" + esc(t("ka_col_item")) +
+           "</th><th>" + esc(t("ka_col_base")) + "</th><th>" + esc(t("ka_col_rate")) + "</th><th>" + esc(t("ka_col_amount")) + "</th></tr></thead><tbody>";
+      h += row("ka_r_grest", e(r.price), rate(r.exempt ? 0 : A.GREST_BP), r.grest);
+      h += row("ka_r_own", e(r.ownBase * 100), rate(A.OWN * 10), r.ownFee);
+      if (r.mort) h += row("ka_r_mort", e(r.mortBase * 100), rate(A.MORT * 10), r.mortFee);
+      h += row("ka_r_filing", "", esc(t("ka_fixed")), r.filing);
+      if (r.agentH) { h += row("ka_r_agent", e(r.price), rate(r.agentH), r.agentNet); h += row("ka_r_vat", e(r.agentNet), rate(A.VAT * 100), r.agentVat); }
+      h += "</tbody></table></div>";
+      h += kv(t("ka_r_total"), e(r.total), "total");
+      h += kv(t("ka_r_grand"), e(r.grand));
+      h += kv(t("ka_r_max"), e(r.agentMaxGross));
+      h += kv(t("ka_r_contract"), e(r.cLow) + " – " + e(r.cHigh));
+      var notes = [];
+      if (r.exempt) notes.push(t("ka_note_exempt"));
+      notes.push(t("ka_note_round", { o: e(r.ownFee), b: e(r.ownBase * 100) }));
+      if (r.mort) notes.push(t("ka_note_mort"));
+      if (r.agentH && r.above) notes.push(t("ka_note_above", { f: e(r.agentNet), m: e(r.agentMax) }));
+      if (!r.agentH) notes.push(t("ka_note_noagent", { m: e(r.agentMax) }));
+      notes.push(t("ka_note_25a"), t("ka_note_red"), t("ka_note_family"), t("ka_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
   var AchatNL = {
     RATE: { starter: 0, own_home: 200, other_home: 800, non_residential: 1040, vat_exempt: 0 },   // basis points
     LIMIT: 555000, MIN_AGE: 18, MAX_AGE: 34, MAXP: 100000000,
@@ -12740,6 +12813,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "achatat") {
+      bind(["ka-price", "ka-mort", "ka-agent", "ka-filing"], AchatAT.render);
+      AchatAT.render();
+    }
     if (page === "salaryat") {
       bind(["oe-gross", "oe-payments", "oe-state", "oe-u18", "oe-o18", "oe-fb", "oe-sole"], SalaryAT.render);
       SalaryAT.render();
@@ -12939,6 +13016,6 @@
     }
   }
 
-  window.CalcPronto = { PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

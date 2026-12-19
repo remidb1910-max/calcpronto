@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acheter en Autriche : calcul des frais d&#39;achat — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f043ec0b">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Acheter en Autriche : calcul des frais d&#39;achat</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ka-price">Prix d&#39;achat (€)</label>
+  <input id="ka-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">Avec les charges reprises par l&#39;acheteur. Achat à un vendeur sans lien de famille.</p>
+  <label for="ka-mort">Hypothèque inscrite (€)</label>
+  <input id="ka-mort" inputmode="decimal" autocomplete="off" value="360000">
+  <p class="small">Montant de l&#39;hypothèque (Pfandrecht) inscrite au livre foncier, souvent le prêt plus une marge. 0 sans prêt.</p>
+  <label for="ka-agent">Commission de l&#39;agent (% du prix, hors TVA)</label>
+  <input id="ka-agent" inputmode="decimal" autocomplete="off" value="3">
+  <p class="small">0 sans agent. Au plus 3 % (4 % jusqu&#39;à 36 336,42 €), plus 20 % de TVA.</p>
+  <label for="ka-filing">Demande au livre foncier</label>
+  <select id="ka-filing"><option value="erv" selected>Électronique, par le notaire ou l&#39;avocat (61 €)</option><option value="paper">Sur papier (85 €)</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/frais-achat-immobilier-autriche/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/frais-achat-immobilier-autriche/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif des frais d&#39;achat d&#39;un bien en Autriche auprès d&#39;un vendeur sans lien de famille, règles vérifiées le 19/12/2026 : Grunderwerbsteuer de 3,5 %, frais du livre foncier de 1,1 % et 1,2 %, droit de dépôt du 1er août 2026, commission d&#39;agent saisie avec le plafond du règlement des agents immobiliers. Hors champ : transmissions dans la famille, donations et successions, droit de superficie, terres agricoles, honoraires de l&#39;acte et légalisation. La déclaration du notaire ou de l&#39;avocat et l&#39;administration fiscale font foi.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "achatat", "base": "/"};</script>
+<script src="/js/t-fr.js?v=f043ec0b" defer></script>
+<script src="/js/calc.js?v=f043ec0b" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

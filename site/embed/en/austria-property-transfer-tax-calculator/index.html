@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Austria Property Purchase Costs Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=f043ec0b">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Austria Property Purchase Costs Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ka-price">Purchase price (€)</label>
+  <input id="ka-price" inputmode="decimal" autocomplete="off" value="450000">
+  <p class="small">With the obligations taken over by the buyer. Purchase from an unrelated seller.</p>
+  <label for="ka-mort">Mortgage registered (€)</label>
+  <input id="ka-mort" inputmode="decimal" autocomplete="off" value="360000">
+  <p class="small">Amount of the mortgage (Pfandrecht) entered in the land register, often the loan plus a margin. 0 without a loan.</p>
+  <label for="ka-agent">Estate agent fee (% of the price, VAT excluded)</label>
+  <input id="ka-agent" inputmode="decimal" autocomplete="off" value="3">
+  <p class="small">0 without an agent. At most 3% (4% up to €36,336.42), plus 20% VAT.</p>
+  <label for="ka-filing">Land register application</label>
+  <select id="ka-filing"><option value="erv" selected>Electronic, by the notary or lawyer (€61)</option><option value="paper">On paper (€85)</option></select>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/austria-property-transfer-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/austria-property-transfer-tax-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation of the costs of buying a property in Austria from an unrelated seller, rules checked on 19/12/2026: Grunderwerbsteuer 3.5%, land register fees 1.1% and 1.2%, filing fee from 1 August 2026, agent fee as entered with the maximum of the Estate Agents Regulation. Not covered: transfers within the family, gifts and inheritances, building rights, agricultural land, contract drafting and notarisation. The self-assessment of your notary or lawyer and the tax office prevail.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "achatat", "base": "/"};</script>
+<script src="/js/t-en.js?v=f043ec0b" defer></script>
+<script src="/js/calc.js?v=f043ec0b" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
