@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indennità di fine rapporto in Austria (Abfertigung) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=8054f27b">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indennità di fine rapporto in Austria (Abfertigung)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ab-start">Primo giorno del rapporto</label>
+  <input id="ab-start" type="date" min="1950-01-01" max="2027-12-31" value="1999-03-01">
+  <label for="ab-end">Ultimo giorno del rapporto</label>
+  <input id="ab-end" type="date" min="2026-01-01" max="2027-12-31" value="2026-12-31">
+  <p class="small">Rapporto iniziato prima del 1° gennaio 2003: Abfertigung Alt, pagata dal datore di lavoro. Dal 2003: Abfertigung Neu, pagata dalla cassa di previdenza (Vorsorgekasse). Ultimo giorno nel 2026 o 2027.</p>
+  <label for="ab-gross">Stipendio lordo mensile (€)</label>
+  <input id="ab-gross" inputmode="decimal" autocomplete="off" value="4000">
+  <p class="small">Ultimo stipendio mensile abituale, con straordinari e indennità regolari.</p>
+  <label for="ab-payments">Mensilità all&#39;anno</label>
+  <select id="ab-payments"><option value="14" selected>14 (con tredicesima e quattordicesima)</option><option value="12">12</option></select>
+  <label for="ab-reason">Fine del rapporto</label>
+  <select id="ab-reason"><option value="employer_notice" selected>Licenziamento da parte del datore</option><option value="mutual">Risoluzione consensuale</option><option value="fixed_term">Scadenza di un contratto a termine</option><option value="justified_exit">Dimissioni per giusta causa</option><option value="unfair_dismissal">Licenziamento in tronco senza colpa</option><option value="retirement">Dimissioni per la pensione</option><option value="parental">Uscita di un genitore dopo una nascita o durante il congedo parentale</option><option value="death">Decesso del dipendente</option><option value="resignation">Dimissioni</option><option value="fault_dismissal">Licenziamento in tronco per colpa</option><option value="unjustified_exit">Uscita anticipata senza giusta causa</option></select>
+  <div id="ab-alt-box">
+    <label for="ab-state">Land (per la ritenuta mensile)</label>
+    <select id="ab-state"><option value="other" selected>Altri Länder</option><option value="vienna">Vienna</option></select>
+    <label for="ab-wt">Ritenuta mensile in busta paga (€, facoltativa)</label>
+    <input id="ab-wt" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Lohnsteuer dello stipendio mensile abituale. Vuoto: calcolata con le regole 2026 per una fine nel 2026 (senza figli).</p>
+  </div>
+  <div id="ab-neu-box" hidden>
+    <label for="ab-balance">Saldo del conto presso la Vorsorgekasse (€, facoltativo)</label>
+    <input id="ab-balance" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Dall&#39;ultimo estratto. Vuoto: stimato dai contributi, senza rendimento.</p>
+    <label for="ab-prior">Mesi di contributi con datori precedenti (facoltativo)</label>
+    <input id="ab-prior" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Dal primo contributo o dall&#39;ultimo pagamento; contano per i 3 anni.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/abfertigung-austria/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/abfertigung-austria/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo dell&#39;indennità di fine rapporto di legge austriaca (legge sugli impiegati, legge sugli operai, BMSVG) per un rapporto che finisce nel 2026 o 2027, regole verificate il 20/12/2026, stesso stipendio ogni mese. Un contratto collettivo può dare di più; fa fede il conteggio del datore e della cassa. Non è consulenza fiscale o legale.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "abfertigung", "base": "/"};</script>
+<script src="/js/t-it.js?v=8054f27b" defer></script>
+<script src="/js/calc.js?v=8054f27b" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

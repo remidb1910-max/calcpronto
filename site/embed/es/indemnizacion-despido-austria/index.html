@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indemnización por despido en Austria (Abfertigung) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=8054f27b">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indemnización por despido en Austria (Abfertigung)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ab-start">Primer día del contrato</label>
+  <input id="ab-start" type="date" min="1950-01-01" max="2027-12-31" value="1999-03-01">
+  <label for="ab-end">Último día del contrato</label>
+  <input id="ab-end" type="date" min="2026-01-01" max="2027-12-31" value="2026-12-31">
+  <p class="small">Contrato iniciado antes del 1 de enero de 2003: Abfertigung Alt, pagada por la empresa. Desde 2003: Abfertigung Neu, pagada por la caja de previsión (Vorsorgekasse). Último día en 2026 o 2027.</p>
+  <label for="ab-gross">Salario bruto mensual (€)</label>
+  <input id="ab-gross" inputmode="decimal" autocomplete="off" value="4000">
+  <p class="small">Último salario mensual habitual, con horas extra y pluses regulares.</p>
+  <label for="ab-payments">Pagas al año</label>
+  <select id="ab-payments"><option value="14" selected>14 (con pagas de vacaciones y Navidad)</option><option value="12">12</option></select>
+  <label for="ab-reason">Fin del contrato</label>
+  <select id="ab-reason"><option value="employer_notice" selected>Despido por la empresa</option><option value="mutual">Extinción de mutuo acuerdo</option><option value="fixed_term">Fin de un contrato temporal</option><option value="justified_exit">Salida anticipada con causa justificada</option><option value="unfair_dismissal">Despido inmediato sin culpa</option><option value="retirement">Dimisión al jubilarse</option><option value="parental">Salida de un progenitor tras un nacimiento o durante la excedencia</option><option value="death">Fallecimiento del trabajador</option><option value="resignation">Dimisión</option><option value="fault_dismissal">Despido inmediato por culpa</option><option value="unjustified_exit">Salida anticipada sin causa justificada</option></select>
+  <div id="ab-alt-box">
+    <label for="ab-state">Estado federado (para la retención mensual)</label>
+    <select id="ab-state"><option value="other" selected>Otros estados</option><option value="vienna">Viena</option></select>
+    <label for="ab-wt">Retención mensual en la nómina (€, opcional)</label>
+    <input id="ab-wt" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Lohnsteuer del salario mensual habitual. Vacío: calculada con las reglas de 2026 para un fin en 2026 (sin hijos).</p>
+  </div>
+  <div id="ab-neu-box" hidden>
+    <label for="ab-balance">Saldo de la cuenta en la Vorsorgekasse (€, opcional)</label>
+    <input id="ab-balance" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Del último extracto. Vacío: estimado a partir de las cotizaciones, sin rendimiento.</p>
+    <label for="ab-prior">Meses de cotización con empresas anteriores (opcional)</label>
+    <input id="ab-prior" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Desde la primera cotización o el último cobro; cuentan para los 3 años.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/indemnizacion-despido-austria/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/indemnizacion-despido-austria/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo de la indemnización legal austriaca (ley de empleados, ley de obreros, BMSVG) para un contrato que termina en 2026 o 2027, reglas verificadas el 20/12/2026, mismo salario cada mes. Un convenio colectivo puede dar más; prevalece la liquidación de la empresa y de la caja. No es asesoramiento fiscal ni jurídico.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "abfertigung", "base": "/"};</script>
+<script src="/js/t-es.js?v=8054f27b" defer></script>
+<script src="/js/calc.js?v=8054f27b" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

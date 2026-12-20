@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indemnité de départ en Autriche (Abfertigung) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=8054f27b">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indemnité de départ en Autriche (Abfertigung)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="ab-start">Premier jour du contrat</label>
+  <input id="ab-start" type="date" min="1950-01-01" max="2027-12-31" value="1999-03-01">
+  <label for="ab-end">Dernier jour du contrat</label>
+  <input id="ab-end" type="date" min="2026-01-01" max="2027-12-31" value="2026-12-31">
+  <p class="small">Contrat commencé avant le 1er janvier 2003 : Abfertigung Alt, versée par l&#39;employeur. Depuis 2003 : Abfertigung Neu, versée par la caisse de prévoyance (Vorsorgekasse). Dernier jour en 2026 ou 2027.</p>
+  <label for="ab-gross">Salaire brut mensuel (€)</label>
+  <input id="ab-gross" inputmode="decimal" autocomplete="off" value="4000">
+  <p class="small">Dernier salaire mensuel habituel, avec les heures supplémentaires et primes régulières.</p>
+  <label for="ab-payments">Salaires par an</label>
+  <select id="ab-payments"><option value="14" selected>14 (avec primes de vacances et de Noël)</option><option value="12">12</option></select>
+  <label for="ab-reason">Fin du contrat</label>
+  <select id="ab-reason"><option value="employer_notice" selected>Licenciement par l&#39;employeur</option><option value="mutual">Rupture d&#39;un commun accord</option><option value="fixed_term">Fin d&#39;un contrat à durée déterminée</option><option value="justified_exit">Départ anticipé pour motif grave</option><option value="unfair_dismissal">Renvoi immédiat sans faute</option><option value="retirement">Démission au départ à la retraite</option><option value="parental">Départ d&#39;un parent après une naissance ou pendant le congé parental</option><option value="death">Décès du salarié</option><option value="resignation">Démission</option><option value="fault_dismissal">Renvoi immédiat pour faute</option><option value="unjustified_exit">Départ anticipé sans motif grave</option></select>
+  <div id="ab-alt-box">
+    <label for="ab-state">Land (pour l&#39;impôt mensuel)</label>
+    <select id="ab-state"><option value="other" selected>Autres Länder</option><option value="vienna">Vienne</option></select>
+    <label for="ab-wt">Impôt sur le salaire du mois, sur la fiche de paie (€, facultatif)</label>
+    <input id="ab-wt" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Lohnsteuer du salaire mensuel habituel. Vide : calculé avec les règles de 2026 pour une fin en 2026 (sans enfant).</p>
+  </div>
+  <div id="ab-neu-box" hidden>
+    <label for="ab-balance">Solde du compte de la Vorsorgekasse (€, facultatif)</label>
+    <input id="ab-balance" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Sur le dernier relevé. Vide : estimé d&#39;après les cotisations, sans rendement.</p>
+    <label for="ab-prior">Mois de cotisations chez d&#39;anciens employeurs (facultatif)</label>
+    <input id="ab-prior" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Depuis la première cotisation ou le dernier versement ; ils comptent pour les 3 ans.</p>
+  </div>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/indemnite-depart-autriche/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/indemnite-depart-autriche/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif de l&#39;indemnité de départ légale autrichienne (loi sur les employés, loi sur les ouvriers, BMSVG) pour un contrat qui prend fin en 2026 ou 2027, règles vérifiées le 20/12/2026, même salaire chaque mois. Une convention collective peut prévoir plus ; le décompte de l&#39;employeur et de la caisse fait foi. Ni conseil fiscal ni conseil juridique.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "abfertigung", "base": "/"};</script>
+<script src="/js/t-fr.js?v=8054f27b" defer></script>
+<script src="/js/calc.js?v=8054f27b" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

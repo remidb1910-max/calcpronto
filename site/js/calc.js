@@ -8324,6 +8324,164 @@
       out.innerHTML = h;
     }
   };
+  // Austrian severance pay (abfertigung): same rules as the abfertigungat engine (agent-factory/severance-austria), in
+  // integer cents. Employment begun before 1 January 2003: Abfertigung Alt (AngG § 23): 2, 3, 4, 6, 9, 12 monthly pays
+  // after 3, 5, 10, 15, 20, 25 completed years, monthly pay = gross x payments / 12 rounded to the cent; death: half;
+  // parent's exit: half, at most 3 monthly pays, after 5 years; resignation at pension age: full after 10 years;
+  // resignation, exit without good reason, dismissal for fault: nothing. 3 monthly pays due at the end, the rest from
+  // the 4th first-of-the-month (instalments of at least one monthly pay), at pension age equal instalments of at least
+  // half a monthly pay from the next first-of-the-month. Wage tax (EStG § 67 Abs. 3): the lower of 6 % and of the
+  // monthly wage tax x Abfertigung / monthly gross pay; monthly wage tax entered, or that of SalaryAT for an end in 2026.
+  // From 2003: Abfertigung Neu (BMSVG): 1.53 % of the pay and special payments for each month after the first one
+  // (estimate), payout after 36 months of contributions and an end that keeps the right, always at pension and death,
+  // 6 % tax, written choice within 6 months. Checked against the Python engine by cp-tests/abfertigung_test.js.
+  var Abfertigung = {
+    TABLE: [[25, 12], [20, 9], [15, 6], [10, 4], [5, 3], [3, 2]], ALT_BEFORE: "2003-01-01", TAX_YEAR: 2026,
+    FULL: ["employer_notice", "mutual", "fixed_term", "justified_exit", "unfair_dismissal"],
+    NONE: ["resignation", "fault_dismissal", "unjustified_exit"],
+    MIN_START: "1950-01-01", MIN_END: "2026-01-01", MAX_END: "2027-12-31", MAXG: 3000000, MAXB: 1000000000, MAXPRIOR: 600,
+    rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
+    ymd: function (iso) { return [+iso.slice(0, 4), +iso.slice(5, 7), +iso.slice(8, 10)]; },
+    dim: function (y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); },
+    addMonths: function (iso, n) {
+      var A = Abfertigung, p = A.ymd(iso), m = p[1] - 1 + n, y = p[0] + Math.floor(m / 12);
+      m = ((m % 12) + 12) % 12 + 1;
+      return y + "-" + String(m).padStart(2, "0") + "-" + String(Math.min(p[2], A.dim(y, m))).padStart(2, "0");
+    },
+    firstNext: function (iso) { return Abfertigung.addMonths(iso.slice(0, 8) + "01", 1); },
+    years: function (start, end) {
+      var s = Abfertigung.ymd(start), n = Abfertigung.ymd(isoOf(dayNum(end) + 1)), y = n[0] - s[0];
+      if (n[1] < s[1] || (n[1] === s[1] && n[2] < s[2])) y -= 1;
+      return Math.max(0, y);
+    },
+    months: function (start, end) {
+      var s = Abfertigung.ymd(start), n = Abfertigung.ymd(isoOf(dayNum(end) + 1)), m = (n[0] - s[0]) * 12 + n[1] - s[1];
+      if (n[2] < s[2]) m -= 1;
+      return Math.max(0, m);
+    },
+    multiple: function (y) { var T = Abfertigung.TABLE; for (var i = 0; i < T.length; i++) if (y >= T[i][0]) return T[i][1]; return 0; },
+    entitlement: function (y, reason) {
+      var A = Abfertigung, m = A.multiple(y);
+      if (A.NONE.indexOf(reason) >= 0) return [0, "no_claim"];
+      if (m === 0) return [0, "under_3_years"];
+      if (A.FULL.indexOf(reason) >= 0) return [2 * m, "full"];
+      if (reason === "retirement") return y >= 10 ? [2 * m, "full"] : [0, "retirement_under_10_years"];
+      if (reason === "death") return [m, "half"];
+      if (y < 5) return [0, "parental_under_5_years"];
+      return m > 6 ? [6, "half_capped"] : [m, "half"];
+    },
+    schedule: function (amount, me, half, reason, end) {
+      var A = Abfertigung;
+      if (amount === 0) return { rule: "none", atEnd: 0, rest: 0, n: 0, first: null, last: null };
+      if (reason === "retirement") { var f = A.firstNext(end); return { rule: "retirement", atEnd: 0, rest: amount, n: half, first: f, last: A.addMonths(f, half - 1) }; }
+      var atEnd = Math.min(amount, 3 * me), rest = amount - atEnd;
+      if (rest === 0) return { rule: "at_end", atEnd: atEnd, rest: 0, n: 0, first: null, last: null };
+      var n = Math.floor((rest + me - 1) / me), first = A.addMonths(A.firstNext(end), 3);
+      return { rule: "standard", atEnd: atEnd, rest: rest, n: n, first: first, last: A.addMonths(first, n - 1) };
+    },
+    // o: {start, end (ISO), gross (cents), payments (12 or 14), reason, wt (cents or null), balance (cents or null),
+    //     prior (months), state ("other" or "vienna")}
+    compute: function (o) {
+      var A = Abfertigung, sys = o.start < A.ALT_BEFORE ? "alt" : "neu", y = A.years(o.start, o.end), mo = A.months(o.start, o.end);
+      var me = A.rhu(o.gross * o.payments, 12), r = { system: sys, years: y, months: mo, me: me };
+      if (sys === "alt") {
+        var e = A.entitlement(y, o.reason), amount = A.rhu(me * e[0], 2), wt = o.wt, src = wt === null ? null : "entered";
+        if (wt === null && +o.end.slice(0, 4) === A.TAX_YEAR) {
+          wt = SalaryAT.core({ gross: o.gross, payments: o.payments, state: o.state, u18: 0, o18: 0, share: "none", sole: false }).tax;
+          src = "computed";
+        }
+        var tax = { method: "none", six: 0, mult: null, tax: 0 };
+        if (amount && o.reason === "death") tax.method = "not_computed";
+        else if (amount) {
+          var six = A.rhu(amount * 6, 100);
+          if (wt === null) tax = { method: "six_percent_only", six: six, mult: null, tax: six };
+          else {
+            var mult = A.rhu(wt * amount, o.gross);
+            tax = mult < six ? { method: "multiplier", six: six, mult: mult, tax: mult } : { method: "six_percent", six: six, mult: mult, tax: six };
+          }
+        }
+        r.half = e[0]; r.status = e[1]; r.multiple = A.multiple(y); r.amount = amount; r.sched = A.schedule(amount, me, e[0], o.reason, o.end);
+        r.wt = wt; r.wtSource = amount && o.reason !== "death" ? src : null; r.tax = tax; r.net = amount - tax.tax;
+      } else {
+        var cm = Math.max(0, mo - 1), est = A.rhu(o.gross * o.payments * cm * 153, 120000), cap = o.balance === null ? est : o.balance;
+        var tot = cm + o.prior, st = o.reason === "retirement" ? "pension" : o.reason === "death" ? "death" : A.NONE.indexOf(o.reason) >= 0 ? "no_claim" : tot >= 36 ? "yes" : "under_3_years";
+        var ok = st === "yes" || st === "pension" || st === "death", ptax = ok && st !== "death" ? A.rhu(cap * 6, 100) : 0;
+        r.contrib = cm; r.total = tot; r.estimate = est; r.capital = cap; r.balanceEntered = o.balance !== null; r.status = st; r.payable = ok;
+        r.payoutTax = ptax; r.payoutNet = ok ? cap - ptax : 0; r.deadline = A.addMonths(o.end, 6);
+      }
+      return r;
+    },
+    render: function () {
+      var A = Abfertigung, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var start = $("#ab-start").value, end = $("#ab-end").value, isNeu = /^\d{4}-\d{2}-\d{2}$/.test(start) && start >= A.ALT_BEFORE;
+      $("#ab-alt-box").hidden = isNeu; $("#ab-neu-box").hidden = !isNeu;
+      var g = P($("#ab-gross").value);
+      if (g.s === "" || start === "" || end === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!(isFinite(dayNum(start)) && isFinite(dayNum(end)) && start >= A.MIN_START && end >= A.MIN_END && end <= A.MAX_END && start <= end)) { hint("ab_err_dates"); return; }
+      if (!(isFinite(g.c) && g.c > 0 && g.c <= A.MAXG)) { hint("ab_err_gross"); return; }
+      var o = { start: start, end: end, gross: g.c, payments: $("#ab-payments").value === "12" ? 12 : 14, reason: $("#ab-reason").value,
+                wt: null, balance: null, prior: 0, state: $("#ab-state").value === "vienna" ? "vienna" : "other" };
+      if (!isNeu) {
+        var w = P($("#ab-wt").value);
+        if (w.s !== "") { if (!(isFinite(w.c) && w.c >= 0 && w.c <= g.c)) { hint("ab_err_wt"); return; } o.wt = w.c; }
+      } else {
+        var b = P($("#ab-balance").value), pr = $("#ab-prior").value.trim();
+        if (b.s !== "") { if (!(isFinite(b.c) && b.c >= 0 && b.c <= A.MAXB)) { hint("ab_err_balance"); return; } o.balance = b.c; }
+        if (pr !== "") { if (!/^\d+$/.test(pr) || +pr > A.MAXPRIOR) { hint("ab_err_prior"); return; } o.prior = +pr; }
+      }
+      var r = A.compute(o), e = function (c) { return money(c / 100, "EUR"); }, day = function (iso) { return longDate(dayNum(iso)); };
+      var num = function (x, d) { return fmt(x, d); };
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "", notes = [];
+      if (r.system === "alt") {
+        var due = r.half / 2, dueTxt = num(due, due % 1 ? 1 : 0);
+        h += "<div class='big'><span>" + esc(t("ab_big_alt")) + "</span><strong>" + e(r.amount) + "</strong></div>";
+        h += "<p class='small' id='ab-sub'>" + esc(r.amount ? t("ab_sub_alt", { m: dueTxt, p: e(r.me), y: r.years }) : t("ab_sub_alt0", { y: r.years })) + "</p>";
+        h += kv("years", t("ab_r_years"), String(r.years)) + kv("me", t("ab_r_me"), e(r.me)) + kv("due", t("ab_r_due"), dueTxt);
+        h += kv("gross", t("ab_r_gross"), e(r.amount));
+        if (r.amount) {
+          h += kv("atend", t("ab_r_at_end"), e(r.sched.atEnd));
+          if (r.sched.rest) h += kv("rest", t("ab_r_rest"), e(r.sched.rest));
+          if (r.wt !== null && r.tax.method !== "not_computed") h += kv("wt", t("ab_r_wt"), e(r.wt));
+          h += kv("tax", t("ab_r_tax_" + r.tax.method), e(r.tax.tax));
+          h += kv("net", t("ab_r_net"), e(r.net), "total");
+          if (r.tax.tax) h += chart([{ l: t("ch_net"), v: r.net }, { l: t("ch_tax"), v: r.tax.tax }]);
+        }
+        notes.push(t("ab_note_alt"));
+        if (r.status === "full") notes.push(t("ab_note_full", { m: r.multiple, y: r.years }));
+        else if (r.status === "half") notes.push(t(o.reason === "death" ? "ab_note_half_death" : "ab_note_half_parental"));
+        else notes.push(t("ab_note_" + r.status));
+        var s = r.sched;
+        if (s.rule === "standard") notes.push(t("ab_note_sched", { a: e(s.atEnd), r: e(s.rest), n: s.n, f: day(s.first), l: day(s.last) }));
+        if (s.rule === "retirement") notes.push(t("ab_note_sched_ret", { n: s.n, f: day(s.first), l: day(s.last) }));
+        var x = num(Math.round(r.amount * 10000 / o.gross) / 10000, 4);
+        if (r.tax.method === "multiplier") notes.push(t("ab_note_tax_multiplier", { w: e(r.wt), x: x, t: e(r.tax.tax), s: e(r.tax.six) }));
+        else if (r.tax.method === "six_percent") notes.push(t("ab_note_tax_six_percent", { w: e(r.wt), x: x, t: e(r.tax.tax), m: e(r.tax.mult) }));
+        else if (r.tax.method === "six_percent_only") notes.push(t("ab_note_tax_six_percent_only"));
+        else if (r.tax.method === "not_computed") notes.push(t("ab_note_tax_not_computed"));
+        if (r.wtSource === "computed") notes.push(t("ab_note_wt_computed", { w: e(r.wt) }));
+      } else {
+        h += "<div class='big'><span>" + esc(t("ab_big_neu")) + "</span><strong>" + e(r.capital) + "</strong></div>";
+        h += "<p class='small' id='ab-sub'>" + esc(t("ab_sub_neu", { n: r.contrib })) + "</p>";
+        h += kv("months", t("ab_r_months"), String(r.months)) + kv("contrib", t("ab_r_contrib"), String(r.total));
+        h += kv("estimate", t("ab_r_estimate"), e(r.estimate)) + kv("capital", t("ab_r_capital"), e(r.capital));
+        h += kv("payout", t("ab_r_payout"), esc(t(r.payable ? "ab_yes" : "ab_no")));
+        if (r.payable && r.status !== "death") {
+          h += kv("ptax", t("ab_r_payout_tax"), e(r.payoutTax)) + kv("pnet", t("ab_r_payout_net"), e(r.payoutNet), "total");
+          h += kv("deadline", t("ab_r_deadline"), esc(day(r.deadline)));
+          if (r.payoutTax) h += chart([{ l: t("ch_net"), v: r.payoutNet }, { l: t("ch_tax"), v: r.payoutTax }]);
+        }
+        notes.push(t("ab_note_neu"));
+        notes.push(r.status === "under_3_years" ? t("ab_note_neu_under_3_years", { n: r.total }) : t("ab_note_neu_" + r.status));
+        if (!r.balanceEntered) notes.push(t("ab_note_neu_estimate"));
+        if (r.payable && r.status !== "death") notes.push(t("ab_note_neu_choice", { d: day(r.deadline) }));
+      }
+      notes.push(t("ab_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
   var AchatNL = {
     RATE: { starter: 0, own_home: 200, other_home: 800, non_residential: 1040, vat_exempt: 0 },   // basis points
     LIMIT: 555000, MIN_AGE: 18, MAX_AGE: 34, MAXP: 100000000,
@@ -12813,6 +12971,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "abfertigung") {
+      bind(["ab-start", "ab-end", "ab-gross", "ab-payments", "ab-reason", "ab-state", "ab-wt", "ab-balance", "ab-prior"], Abfertigung.render);
+      Abfertigung.render();
+    }
     if (page === "achatat") {
       bind(["ka-price", "ka-mort", "ka-agent", "ka-filing"], AchatAT.render);
       AchatAT.render();
@@ -13016,6 +13178,6 @@
     }
   }
 
-  window.CalcPronto = { AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
