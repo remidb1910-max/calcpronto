@@ -8482,6 +8482,107 @@
       out.innerHTML = h;
     }
   };
+  // German tax on a severance payment (abfindung): same rules as the abfindungde engine (agent-factory/severance-germany),
+  // in integer cents and euros. Tariff of § 32a EStG 2026 (taxable income and tax rounded down to the euro); joint
+  // assessment: twice the tariff on half the income; Fünftelregelung (§ 34 Abs. 1 EStG): tax(rest) + 5 x (tax(rest +
+  // severance / 5) - tax(rest)), or 5 x tax(taxable income / 5) when the rest is negative; solidarity surcharge 5.5 %,
+  // nothing up to 20,350 euros of income tax (40,700 joint), at most 11.9 % of the excess, fractions of a cent dropped;
+  // church tax 8 or 9 % of the income tax; statutory severance of § 1a KSchG: half a monthly pay per year, more than 6
+  // months = one more year, half up to the cent. Checked against the Python engine by cp-tests/abfindung_test.js.
+  var Abfindung = {
+    GFB: 12348, Z2: 17799, Z3: 69878, Z4: 277825, SOLZ: { single: 20350, joint: 40700 },
+    MAXS: 1000000000, MAXI: 1000000000, MAXM: 100000000, MAXY: 60,
+    idiv: function (n, d) { var q = Math.floor(n / d); if (q * d > n) q -= 1; else if ((q + 1) * d <= n) q += 1; return q; },
+    tariff: function (x) {
+      var A = Abfindung, d;
+      if (x <= A.GFB) return 0;
+      if (x <= A.Z2) { d = x - A.GFB; return A.idiv((91451 * d + 1400000000) * d, 1e10); }
+      if (x <= A.Z3) { d = x - A.Z2; return A.idiv((17310 * d + 2397000000) * d + 10348700000000, 1e10); }
+      if (x <= A.Z4) return A.idiv(42 * x - 1113563, 100);
+      return A.idiv(45 * x - 1947038, 100);
+    },
+    est: function (x, filing) { var A = Abfindung; if (x <= 0) return 0; return filing === "joint" ? 2 * A.tariff(A.idiv(x, 2)) : A.tariff(x); },
+    linearFrom: function (filing) { return (Abfindung.Z3 + 1) * (filing === "joint" ? 2 : 1); },
+    fuenftel: function (rest, extra, filing) {
+      var A = Abfindung, total = rest + extra, tax = function (x) { return A.est(x, filing); };
+      if (total <= 0) return { kase: "no_taxable_income", remaining: A.idiv(rest, 100), fifthIncome: 0, baseTax: 0, fifthTax: 0, est: 0 };
+      if (rest < 0) {
+        var fi = A.idiv(total, 500), ft = tax(fi);
+        return { kase: "negative_remaining_income", remaining: A.idiv(rest, 100), fifthIncome: fi, baseTax: 0, fifthTax: ft, est: 5 * ft };
+      }
+      var b = tax(A.idiv(rest, 100)), fi2 = A.idiv(5 * rest + extra, 500), ft2 = tax(fi2);
+      return { kase: "standard", remaining: A.idiv(rest, 100), fifthIncome: fi2, baseTax: b, fifthTax: ft2, est: b + 5 * (ft2 - b) };
+    },
+    soli: function (est, filing) {
+      var A = Abfindung, l = A.SOLZ[filing];
+      return est <= l ? 0 : Math.min(A.idiv(est * 55, 10), A.idiv((est - l) * 119, 10));
+    },
+    taxes: function (est, filing, rate) { var s = Abfindung.soli(est, filing), k = est * rate; return { est: est * 100, soli: s, church: k, total: est * 100 + s + k }; },
+    statutory: function (monthly, years, months) { var y = years + (months > 6 ? 1 : 0); return { years: y, amount: Math.floor((monthly * y + 1) / 2) }; },
+    // o: {severance (cents), other (cents, may be negative), filing ("single" or "joint"), rate (0, 8 or 9)}
+    compute: function (o) {
+      var A = Abfindung, f = A.fuenftel(o.other, o.severance, o.filing);
+      var base = A.taxes(A.est(A.idiv(o.other, 100), o.filing), o.filing, o.rate);
+      var reg = A.taxes(A.est(A.idiv(o.other + o.severance, 100), o.filing), o.filing, o.rate);
+      var fifth = A.taxes(f.est, o.filing, o.rate), x5 = fifth.total - base.total, xn = reg.total - base.total;
+      return { f: f, base: base, regular: reg, fifth: fifth, zve0: A.idiv(o.other, 100), zve1: A.idiv(o.other + o.severance, 100),
+               extraFifth: x5, extraRegular: xn, saving: xn - x5, net: o.severance - x5,
+               rate10: A.idiv(x5 * 2000 + o.severance, 2 * o.severance) };   // tax / severance in tenths of a percent, half up
+    },
+    render: function () {
+      var A = Abfindung, out = $("#result"), P = Itp.parse;
+      var hint = function (k) { out.innerHTML = "<p class='hint'>" + esc(t(k)) + "</p>"; };
+      var signed = function (raw) {
+        var s = String(raw || "").trim(), neg = /^[-−–]/.test(s), p = P(neg ? s.replace(/^[-−–]\s*/, "") : s);
+        if (neg && p.s !== "") p.c = -p.c;
+        return p;
+      };
+      var am = P($("#fu-amount").value), inc = signed($("#fu-income").value), mo = P($("#fu-monthly").value);
+      var ys = $("#fu-years").value.trim(), ms = $("#fu-months").value.trim();
+      if (inc.s === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      if (!(isFinite(inc.c) && Math.abs(inc.c) <= A.MAXI)) { hint("fu_err_income"); return; }
+      var stat = null, monthly = null;
+      if (mo.s !== "" && ys !== "") {
+        if (!(isFinite(mo.c) && mo.c >= 1 && mo.c <= A.MAXM) || !/^\d+$/.test(ys) || +ys > A.MAXY || !(ms === "" || (/^\d+$/.test(ms) && +ms <= 11))) { hint("fu_err_kschg"); return; }
+        monthly = mo.c; stat = A.statutory(mo.c, +ys, ms === "" ? 0 : +ms);
+      }
+      var sev;
+      if (am.s === "") {
+        if (!stat || stat.amount < 1) { hint("fu_err_zero"); return; }
+        sev = stat.amount;
+      } else {
+        if (!(isFinite(am.c) && am.c >= 1 && am.c <= A.MAXS)) { hint("fu_err_amount"); return; }
+        sev = am.c;
+      }
+      var filing = $("#fu-filing").value === "joint" ? "joint" : "single", rate = { "8": 8, "9": 9 }[$("#fu-church").value] || 0;
+      var r = A.compute({ severance: sev, other: inc.c, filing: filing, rate: rate }), f = r.f;
+      var e = function (c) { return money(c / 100, "EUR"); }, eu = function (x) { return money(x, "EUR"); };
+      var pc = fmt(r.rate10 / 10, 1) + (CP.lang === "en" ? "%" : " %");
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("fu_big")) + "</span><strong>" + e(r.net) + "</strong></div>";
+      h += "<p class='small' id='fu-sub'>" + esc(r.saving > 0 ? t("fu_sub", { t: e(r.extraFifth), a: e(sev), p: pc, s: e(r.saving) }) : t("fu_sub0", { t: e(r.extraFifth), a: e(sev), p: pc })) + "</p>";
+      if (stat) h += kv("kschg", t("fu_r_kschg"), e(stat.amount));
+      h += kv("sev", t("fu_r_sev"), e(sev)) + kv("zve0", t("fu_r_zve0"), eu(r.zve0)) + kv("zve1", t("fu_r_zve1"), eu(r.zve1));
+      h += kv("est0", t("fu_r_est0"), e(r.base.est)) + kv("est5", t("fu_r_est5"), e(r.fifth.est)) + kv("estn", t("fu_r_estn"), e(r.regular.est));
+      h += kv("soli", t("fu_r_soli"), e(r.fifth.soli - r.base.soli));
+      if (rate) h += kv("church", t("fu_r_church"), e(r.fifth.church - r.base.church));
+      h += kv("tax5", t("fu_r_tax5"), e(r.extraFifth)) + kv("taxn", t("fu_r_taxn"), e(r.extraRegular)) + kv("save", t("fu_r_save"), e(r.saving));
+      h += kv("net", t("fu_r_net"), e(r.net), "total");
+      if (r.extraFifth > 0) h += chart([{ l: t("ch_net"), v: r.net }, { l: t("ch_tax"), v: r.extraFifth }]);
+      var notes = [];
+      if (f.kase === "standard") notes.push(t("fu_note_rule", { v: eu(f.remaining), b: eu(f.baseTax), f: eu(f.fifthIncome), s: eu(f.fifthTax), e: eu(f.est) }));
+      else if (f.kase === "negative_remaining_income") notes.push(t("fu_note_neg", { f: eu(f.fifthIncome), s: eu(f.fifthTax), e: eu(f.est) }));
+      else notes.push(t("fu_note_none"));
+      if (r.saving < 0) notes.push(t("fu_note_worse", { d: e(-r.saving) }));
+      if (f.kase === "standard" && f.remaining >= A.linearFrom(filing)) notes.push(t("fu_note_linear", { l: eu(A.linearFrom(filing)) }));
+      if (r.fifth.soli > 0 && r.base.soli === 0) notes.push(t("fu_note_soli", { l: eu(A.SOLZ[filing]) }));
+      notes.push(t("fu_note_wht")); notes.push(t("fu_note_cond"));
+      if (stat) notes.push(t("fu_note_kschg", { m: e(monthly), y: stat.years, a: e(stat.amount) }));
+      notes.push(t("fu_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
   var AchatNL = {
     RATE: { starter: 0, own_home: 200, other_home: 800, non_residential: 1040, vat_exempt: 0 },   // basis points
     LIMIT: 555000, MIN_AGE: 18, MAX_AGE: 34, MAXP: 100000000,
@@ -12971,6 +13072,10 @@
       bind(["hc-price", "hc-prov", "hc-city", "hc-year", "hc-ftb", "hc-new", "hc-down"], AchatCA.render);
       AchatCA.render();
     }
+    if (page === "abfindung") {
+      bind(["fu-amount", "fu-income", "fu-filing", "fu-church", "fu-monthly", "fu-years", "fu-months"], Abfindung.render);
+      Abfindung.render();
+    }
     if (page === "abfertigung") {
       bind(["ab-start", "ab-end", "ab-gross", "ab-payments", "ab-reason", "ab-state", "ab-wt", "ab-balance", "ab-prior"], Abfertigung.render);
       Abfertigung.render();
@@ -13178,6 +13283,6 @@
     }
   }
 
-  window.CalcPronto = { Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Abfindung: Abfindung, Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

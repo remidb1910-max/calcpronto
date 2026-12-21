@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impuestos de una indemnización por despido en Alemania (Abfindung) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impuestos de una indemnización por despido en Alemania (Abfindung)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="fu-amount">Indemnización bruta (€)</label>
+  <input id="fu-amount" inputmode="decimal" autocomplete="off" value="60000">
+  <p class="small">Déjalo vacío para calcular la indemnización legal del § 1a KSchG a partir del salario mensual y la antigüedad.</p>
+  <label for="fu-income">Renta imponible de 2026 sin la indemnización (€)</label>
+  <input id="fu-income" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Renta después de gastos profesionales, gastos deducibles y mínimos (línea «zu versteuerndes Einkommen» de la liquidación); la renta común en declaración conjunta; negativa si hay pérdidas.</p>
+  <label for="fu-filing">Declaración</label>
+  <select id="fu-filing"><option value="single" selected>Individual (tarifa básica)</option><option value="joint">Matrimonio con declaración conjunta (splitting)</option></select>
+  <label for="fu-church">Impuesto eclesiástico</label>
+  <select id="fu-church"><option value="0" selected>Ninguno</option><option value="8">8 % (Baviera, Baden-Wurtemberg)</option><option value="9">9 % (demás estados)</option></select>
+  <p class="small"><b>Indemnización legal del § 1a KSchG (opcional)</b></p>
+  <label for="fu-monthly">Salario mensual bruto (€)</label>
+  <input id="fu-monthly" inputmode="decimal" autocomplete="off" value="">
+  <label for="fu-years">Años de antigüedad</label>
+  <input id="fu-years" inputmode="numeric" autocomplete="off" value="">
+  <label for="fu-months">Meses adicionales</label>
+  <input id="fu-months" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Media mensualidad por año de antigüedad; más de 6 meses cuentan como un año entero.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuestos-indemnizacion-despido-alemania/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuestos-indemnizacion-despido-alemania/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo del impuesto sobre la renta, el recargo de solidaridad y el impuesto eclesiástico alemanes sobre una indemnización cobrada en 2026 con la regla del quinto (§ 34 EStG), reglas verificadas el 21/12/2026, para la renta imponible introducida y sin deducciones por hijos. Prevalece la liquidación del Finanzamt. No es asesoramiento fiscal ni jurídico.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "abfindung", "base": "/"};</script>
+<script src="/js/t-es.js?v=6ad7d39d" defer></script>
+<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

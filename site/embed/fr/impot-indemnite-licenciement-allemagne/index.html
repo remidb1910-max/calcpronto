@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impôt sur une indemnité de licenciement en Allemagne (Abfindung) — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impôt sur une indemnité de licenciement en Allemagne (Abfindung)</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="fu-amount">Indemnité de licenciement, brute (€)</label>
+  <input id="fu-amount" inputmode="decimal" autocomplete="off" value="60000">
+  <p class="small">Laissez vide pour calculer l&#39;indemnité légale du § 1a KSchG à partir du salaire mensuel et de l&#39;ancienneté.</p>
+  <label for="fu-income">Revenu imposable de 2026 sans l&#39;indemnité (€)</label>
+  <input id="fu-income" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Revenu après frais professionnels, dépenses déductibles et abattements (ligne « zu versteuerndes Einkommen » de l&#39;avis d&#39;imposition) ; revenu commun pour un couple imposé ensemble ; négatif en cas de perte.</p>
+  <label for="fu-filing">Imposition</label>
+  <select id="fu-filing"><option value="single" selected>Individuelle (barème de base)</option><option value="joint">Couple marié imposé ensemble (splitting)</option></select>
+  <label for="fu-church">Impôt d&#39;Église</label>
+  <select id="fu-church"><option value="0" selected>Aucun</option><option value="8">8 % (Bavière, Bade-Wurtemberg)</option><option value="9">9 % (autres Länder)</option></select>
+  <p class="small"><b>Indemnité légale du § 1a KSchG (facultatif)</b></p>
+  <label for="fu-monthly">Salaire mensuel brut (€)</label>
+  <input id="fu-monthly" inputmode="decimal" autocomplete="off" value="">
+  <label for="fu-years">Années d&#39;ancienneté</label>
+  <input id="fu-years" inputmode="numeric" autocomplete="off" value="">
+  <label for="fu-months">Mois en plus</label>
+  <input id="fu-months" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Un demi-mois de salaire par année d&#39;ancienneté ; plus de 6 mois comptent pour une année entière.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/impot-indemnite-licenciement-allemagne/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/impot-indemnite-licenciement-allemagne/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif de l&#39;impôt sur le revenu, de la contribution de solidarité et de l&#39;impôt d&#39;Église allemands sur une indemnité perçue en 2026 avec la règle du cinquième (§ 34 EStG), règles vérifiées le 21/12/2026, pour le revenu imposable saisi et sans abattements pour enfants. L&#39;avis d&#39;imposition du Finanzamt fait foi. Ni conseil fiscal ni conseil juridique.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "abfindung", "base": "/"};</script>
+<script src="/js/t-fr.js?v=6ad7d39d" defer></script>
+<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

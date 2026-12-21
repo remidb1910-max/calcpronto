@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abfindungsrechner: Steuer auf die Abfindung mit Fünftelregelung — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Abfindungsrechner: Steuer auf die Abfindung mit Fünftelregelung</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="fu-amount">Abfindung, brutto (€)</label>
+  <input id="fu-amount" inputmode="decimal" autocomplete="off" value="60000">
+  <p class="small">Leer lassen, um die Regelabfindung nach § 1a KSchG aus Monatsverdienst und Beschäftigungsdauer zu berechnen.</p>
+  <label for="fu-income">Zu versteuerndes Einkommen 2026 ohne die Abfindung (€)</label>
+  <input id="fu-income" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Einkommen nach Werbungskosten, Sonderausgaben und Freibeträgen (Zeile „zu versteuerndes Einkommen“ des Steuerbescheids); bei Zusammenveranlagung das gemeinsame Einkommen; negativ bei Verlusten.</p>
+  <label for="fu-filing">Veranlagung</label>
+  <select id="fu-filing"><option value="single" selected>Einzelveranlagung (Grundtarif)</option><option value="joint">Zusammenveranlagung von Ehegatten (Splittingtarif)</option></select>
+  <label for="fu-church">Kirchensteuer</label>
+  <select id="fu-church"><option value="0" selected>Keine</option><option value="8">8 % (Bayern, Baden-Württemberg)</option><option value="9">9 % (übrige Länder)</option></select>
+  <p class="small"><b>Regelabfindung nach § 1a KSchG (optional)</b></p>
+  <label for="fu-monthly">Monatsverdienst, brutto (€)</label>
+  <input id="fu-monthly" inputmode="decimal" autocomplete="off" value="">
+  <label for="fu-years">Beschäftigungsjahre</label>
+  <input id="fu-years" inputmode="numeric" autocomplete="off" value="">
+  <label for="fu-months">Weitere Monate</label>
+  <input id="fu-months" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">0,5 Monatsverdienste je Beschäftigungsjahr; mehr als 6 Monate zählen als volles Jahr.</p>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/abfindungsrechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/abfindungsrechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung der Einkommensteuer, des Solidaritätszuschlags und der Kirchensteuer auf eine 2026 zufließende Abfindung mit Fünftelregelung (§ 34 EStG), Regeln geprüft am 21/12/2026, für das eingegebene zu versteuernde Einkommen und ohne Kinderfreibeträge. Maßgeblich ist der Steuerbescheid des Finanzamts. Keine Steuer- oder Rechtsberatung.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "abfindung", "base": "/"};</script>
+<script src="/js/t-de.js?v=6ad7d39d" defer></script>
+<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
