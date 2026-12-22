@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+<link rel="stylesheet" href="/css/style.css?v=51322019">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
 <form class="calc" onsubmit="return false">
+  <label for="ob-year">Year the notarial deed is signed</label>
+  <select id="ob-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">The date of the deed decides: from 1 January 2027, 7% for a home you will not live in (8% in 2026) and a starter limit of €615,000 (€555,000 in 2026).</p>
   <label for="ob-price">Value of the property (€)</label>
   <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
   <p class="small">The purchase price plus any charges paid to the seller, with a garden, garage or shed bought at the same time.</p>
@@ -53,12 +56,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/netherlands-transfer-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/netherlands-transfer-tax-calculator/">Explanations and official sources</a></p>
-  <p class="small">Indicative calculation of the Dutch property transfer tax for one purchase by one or two individuals, rules checked on 12/12/2026 for deeds signed in 2026: 2% for a home the buyer lives in, starter exemption, 8% for other homes, 10.4% for other property, exemption when the sale is subject to VAT. Not covered: mixed or partly rented buildings, purchases linked within 6 months, resale within 6 months, leasehold. The Belastingdienst&#39;s rules and your notary prevail.</p>
+  <p class="small">Indicative calculation of the Dutch property transfer tax for one purchase by one or two individuals, rules checked on 22/12/2026 for deeds signed in 2027 or 2026: 2% for a home the buyer lives in, starter exemption, 7% for other homes in 2027 (8% in 2026), 10.4% for other property, exemption when the sale is subject to VAT. Not covered: mixed or partly rented buildings, purchases linked within 6 months, resale within 6 months, leasehold. The Belastingdienst&#39;s rules and your notary prevail.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
-<script src="/js/t-en.js?v=6ad7d39d" defer></script>
-<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script src="/js/t-en.js?v=51322019" defer></script>
+<script src="/js/calc.js?v=51322019" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

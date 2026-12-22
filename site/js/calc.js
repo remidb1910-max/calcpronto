@@ -8583,35 +8583,39 @@
       out.innerHTML = h;
     }
   };
+  // Year of the notarial deed: 2026 (8 %, starter limit 555 000 EUR) or 2027 (7 %, Belastingplan 2027, Staatsblad 2026,
+  // 484; starter limit 615 000 EUR, Staatscourant 2025, 40375). Same rules as the ovbnl engine.
   var AchatNL = {
-    RATE: { starter: 0, own_home: 200, other_home: 800, non_residential: 1040, vat_exempt: 0 },   // basis points
-    LIMIT: 555000, MIN_AGE: 18, MAX_AGE: 34, MAXP: 100000000,
+    Y: { 2026: { other: 800, limit: 555000 }, 2027: { other: 700, limit: 615000 } }, DEF: 2027,
+    rates: function (y) { return { starter: 0, own_home: 200, other_home: AchatNL.Y[y].other, non_residential: 1040, vat_exempt: 0 }; },   // basis points
+    MIN_AGE: 18, MAX_AGE: 34, MAXP: 100000000,
     rhu: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
-    reasons: function (v, age, used) {
+    reasons: function (v, age, used, y) {
       var r = [];
       if (age === null) r.push("age_unknown"); else if (age < AchatNL.MIN_AGE) r.push("under_18"); else if (age > AchatNL.MAX_AGE) r.push("age_35_or_more");
       if (used) r.push("used_before");
-      if (v > AchatNL.LIMIT * 100) r.push("value_above_limit");
+      if (v > AchatNL.Y[y || AchatNL.DEF].limit * 100) r.push("value_above_limit");
       return r;
     },
-    // o: {value (cents), type: home | non_residential, vat (bool), buyers: [{share (bp), main (bool), age (int|null), used (bool)}]}
+    // o: {value (cents), type: home | non_residential, vat (bool), year (2026 | 2027, default 2027), buyers: [{share (bp), main (bool), age (int|null), used (bool)}]}
     compute: function (o) {
-      var A = AchatNL, rest = o.value, out = [], total = 0;
+      var A = AchatNL, rest = o.value, out = [], total = 0, y = o.year || A.DEF, R = A.rates(y);
       o.buyers.forEach(function (b, i) {
         var base = i === o.buyers.length - 1 ? rest : A.rhu(o.value * b.share, 10000), sit, rs = [];
         rest -= base;
         if (o.vat) sit = "vat_exempt";
         else if (o.type === "non_residential") sit = "non_residential";
         else if (!b.main) sit = "other_home";
-        else { rs = A.reasons(o.value, b.age, b.used); sit = rs.length ? "own_home" : "starter"; }
-        var tax = A.rhu(base * A.RATE[sit], 10000);
-        out.push({ share: b.share, base: base, sit: sit, bp: A.RATE[sit], tax: tax, reasons: rs, saved: sit === "starter" ? A.rhu(base * A.RATE.own_home, 10000) : null });
+        else { rs = A.reasons(o.value, b.age, b.used, y); sit = rs.length ? "own_home" : "starter"; }
+        var tax = A.rhu(base * R[sit], 10000);
+        out.push({ share: b.share, base: base, sit: sit, bp: R[sit], tax: tax, reasons: rs, saved: sit === "starter" ? A.rhu(base * R.own_home, 10000) : null });
         total += tax;
       });
-      return { value: o.value, buyers: out, total: total, eff: o.value ? A.rhu(total * 1000000, o.value) : 0 };
+      return { value: o.value, year: y, buyers: out, total: total, eff: o.value ? A.rhu(total * 1000000, o.value) : 0 };
     },
-    compare: function (v) {
-      return ["starter", "own_home", "other_home", "non_residential"].map(function (s) { return { sit: s, bp: AchatNL.RATE[s], tax: AchatNL.rhu(v * AchatNL.RATE[s], 10000) }; });
+    compare: function (v, y) {
+      var R = AchatNL.rates(y || AchatNL.DEF);
+      return ["starter", "own_home", "other_home", "non_residential"].map(function (s) { return { sit: s, bp: R[s], tax: AchatNL.rhu(v * R[s], 10000) }; });
     },
     age: function (raw) {
       var s = String(raw || "").trim();
@@ -8636,9 +8640,10 @@
         b1.share = 10000 - sh.c;
         buyers.push({ share: sh.c, main: $("#ob-use2").value === "main", age: a2, used: $("#ob-used2").value === "yes" });
       }
-      var type = $("#ob-type").value, vat = $("#ob-vat").value === "yes";
-      var r = A.compute({ value: pr.c, type: type, vat: vat, buyers: buyers });
+      var type = $("#ob-type").value, vat = $("#ob-vat").value === "yes", ys = $("#ob-year"), y = ys && A.Y[ys.value] ? +ys.value : A.DEF, lim = A.Y[y].limit;
+      var r = A.compute({ value: pr.c, type: type, vat: vat, year: y, buyers: buyers });
       var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
+      var L = e(lim * 100).replace(/[.,]00(?=\D|$)/, "");
       var pct = function (h) { return fmt(h / 10000, 2) + sp + "%"; }, rate = function (bp) { return fmt(bp / 100, bp % 100 ? 1 : 0) + sp + "%"; };
       var share = function (bp) { return fmt(bp / 100, bp % 100 ? 2 : 0) + sp + "%"; };
       var kv = function (key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
@@ -8653,23 +8658,23 @@
       h += "</tbody></table></div>";
       var sep = CP.lang === "fr" ? " ; " : "; ";
       r.buyers.forEach(function (b, i) {
-        if (b.reasons.length) h += "<p class='small ob-why'>" + esc(t("ob_no_starter", { b: t("ob_buyer_" + (i + 1)) }) + " " + b.reasons.map(function (x) { return t("ob_reason_" + x); }).join(sep)) + ".</p>";
+        if (b.reasons.length) h += "<p class='small ob-why'>" + esc(t("ob_no_starter", { b: t("ob_buyer_" + (i + 1)) }) + " " + b.reasons.map(function (x) { return t("ob_reason_" + x, { l: L, y: y }); }).join(sep)) + ".</p>";
       });
       var saved = r.buyers.reduce(function (s, b) { return s + (b.saved || 0); }, 0);
       if (saved) h += kv(t("ob_r_saved"), e(saved));
       h += kv(t("ob_r_all"), e(r.value + r.total), "total");
       h += head("ob_h_cases") + "<div class='table-wrap'><table class='data' id='ob-cases'><thead><tr><th>" + esc(t("ob_col_sit")) + "</th><th>" + esc(t("ob_col_rate")) +
            "</th><th>" + esc(t("ob_col_tax")) + "</th></tr></thead><tbody>";
-      A.compare(r.value).forEach(function (x) { h += "<tr><th>" + esc(t("ob_sit_" + x.sit)) + "</th><td>" + rate(x.bp) + "</td><td>" + e(x.tax) + "</td></tr>"; });
+      A.compare(r.value, y).forEach(function (x) { h += "<tr><th>" + esc(t("ob_sit_" + x.sit)) + "</th><td>" + rate(x.bp) + "</td><td>" + e(x.tax) + "</td></tr>"; });
       h += "</tbody></table></div>";
       var notes = [], sits = r.buyers.map(function (b) { return b.sit; });
       if (vat) notes.push(t("ob_note_vat"));
       if (type === "non_residential") notes.push(t("ob_note_nonres"));
-      if (sits.indexOf("starter") >= 0) notes.push(t("ob_note_starter"));
-      if (type === "home" && !vat && buyers.some(function (b) { return b.main; }) && r.value > A.LIMIT * 100) notes.push(t("ob_note_above", { d: e(r.value - A.LIMIT * 100) }));
-      if (sits.indexOf("other_home") >= 0) notes.push(t("ob_note_other"));
-      if (two) notes.push(t("ob_note_two"));
-      notes.push(t("ob_note_scope"));
+      if (sits.indexOf("starter") >= 0) notes.push(t("ob_note_starter", { l: L, y: y }));
+      if (type === "home" && !vat && buyers.some(function (b) { return b.main; }) && r.value > lim * 100) notes.push(t("ob_note_above", { d: e(r.value - lim * 100), l: L, y: y }));
+      if (sits.indexOf("other_home") >= 0) notes.push(t("ob_note_other_" + y));
+      if (two) notes.push(t("ob_note_two", { l: L }));
+      notes.push(t("ob_note_scope", { y: y }));
       notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
       out.innerHTML = h;
     }
@@ -13121,7 +13126,7 @@
       CatIE.render();
     }
     if (page === "achatnl") {
-      bind(["ob-price", "ob-type", "ob-vat", "ob-buyers", "ob-use", "ob-age", "ob-used", "ob-share2", "ob-use2", "ob-age2", "ob-used2"], AchatNL.render);
+      bind(["ob-year", "ob-price", "ob-type", "ob-vat", "ob-buyers", "ob-use", "ob-age", "ob-used", "ob-share2", "ob-use2", "ob-age2", "ob-used2"], AchatNL.render);
       AchatNL.render();
     }
     if (page === "grunderwerb") {

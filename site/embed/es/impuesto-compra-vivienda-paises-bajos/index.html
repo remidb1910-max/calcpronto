@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+<link rel="stylesheet" href="/css/style.css?v=51322019">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
 <form class="calc" onsubmit="return false">
+  <label for="ob-year">Año de la firma de la escritura</label>
+  <select id="ob-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">Cuenta la fecha de la escritura: desde el 1 de enero de 2027, 7 % por una vivienda en la que no vivirá (8 % en 2026) y límite de 615.000 € para jóvenes compradores (555.000 € en 2026).</p>
   <label for="ob-price">Valor del inmueble (€)</label>
   <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
   <p class="small">El precio y los gastos pagados al vendedor, con el jardín, el garaje o el trastero comprados a la vez.</p>
@@ -53,12 +56,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-compra-vivienda-paises-bajos/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-compra-vivienda-paises-bajos/">Explicaciones y fuentes oficiales</a></p>
-  <p class="small">Cálculo orientativo del impuesto de transmisiones neerlandés para una compra por una o dos personas, reglas verificadas el 12/12/2026 para escrituras firmadas en 2026: 2 % por la vivienda en la que vive el comprador, exención para jóvenes compradores, 8 % por otras viviendas, 10,4 % por otros inmuebles, exención cuando la venta está sujeta al IVA. No incluye: edificios mixtos o alquilados en parte, compras vinculadas en 6 meses, reventa en 6 meses, derecho de superficie (erfpacht). Prevalecen las reglas de la Belastingdienst y tu notario.</p>
+  <p class="small">Cálculo orientativo del impuesto de transmisiones neerlandés para una compra por una o dos personas, reglas verificadas el 22/12/2026 para escrituras firmadas en 2027 o en 2026: 2 % por la vivienda en la que vive el comprador, exención para jóvenes compradores, 7 % por otras viviendas en 2027 (8 % en 2026), 10,4 % por otros inmuebles, exención cuando la venta está sujeta al IVA. No incluye: edificios mixtos o alquilados en parte, compras vinculadas en 6 meses, reventa en 6 meses, derecho de superficie (erfpacht). Prevalecen las reglas de la Belastingdienst y tu notario.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
-<script src="/js/t-es.js?v=6ad7d39d" defer></script>
-<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script src="/js/t-es.js?v=51322019" defer></script>
+<script src="/js/calc.js?v=51322019" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

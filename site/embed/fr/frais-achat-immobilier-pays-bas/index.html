@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+<link rel="stylesheet" href="/css/style.css?v=51322019">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
 <form class="calc" onsubmit="return false">
+  <label for="ob-year">Année de signature de l&#39;acte notarié</label>
+  <select id="ob-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">C&#39;est la date de l&#39;acte qui compte : à partir du 1er janvier 2027, 7 % pour un logement que vous n&#39;habiterez pas (8 % en 2026) et plafond de 615 000 € pour les primo-accédants (555 000 € en 2026).</p>
   <label for="ob-price">Valeur du bien (€)</label>
   <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
   <p class="small">Le prix d&#39;achat et les charges payées au vendeur, avec le jardin, le garage ou la remise achetés en même temps.</p>
@@ -53,12 +56,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/frais-achat-immobilier-pays-bas/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/frais-achat-immobilier-pays-bas/">Explications et sources officielles</a></p>
-  <p class="small">Calcul indicatif de l&#39;overdrachtsbelasting pour un achat par une ou deux personnes, règles vérifiées le 12/12/2026 pour les actes signés en 2026 : 2 % pour le logement que l&#39;acheteur habite, exonération des primo-accédants, 8 % pour les autres logements, 10,4 % pour les autres biens, exonération quand la vente est soumise à la TVA. Hors calcul : bâtiments mixtes ou loués en partie, achats liés dans les 6 mois, revente dans les 6 mois, bail emphytéotique (erfpacht). Les règles de la Belastingdienst et votre notaire font foi.</p>
+  <p class="small">Calcul indicatif de l&#39;overdrachtsbelasting pour un achat par une ou deux personnes, règles vérifiées le 22/12/2026 pour les actes signés en 2027 ou en 2026 : 2 % pour le logement que l&#39;acheteur habite, exonération des primo-accédants, 7 % pour les autres logements en 2027 (8 % en 2026), 10,4 % pour les autres biens, exonération quand la vente est soumise à la TVA. Hors calcul : bâtiments mixtes ou loués en partie, achats liés dans les 6 mois, revente dans les 6 mois, bail emphytéotique (erfpacht). Les règles de la Belastingdienst et votre notaire font foi.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
-<script src="/js/t-fr.js?v=6ad7d39d" defer></script>
-<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script src="/js/t-fr.js?v=51322019" defer></script>
+<script src="/js/calc.js?v=51322019" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+<link rel="stylesheet" href="/css/style.css?v=51322019">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
 <form class="calc" onsubmit="return false">
+  <label for="ob-year">Jahr der notariellen Beurkundung</label>
+  <select id="ob-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">Maßgeblich ist das Datum der Urkunde: ab dem 1. Januar 2027 gelten 7 % für eine nicht selbst bewohnte Wohnung (2026: 8 %) und eine Grenze von 615.000 € für Erstkäufer (2026: 555.000 €).</p>
   <label for="ob-price">Wert der Immobilie (€)</label>
   <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
   <p class="small">Kaufpreis zuzüglich der an den Verkäufer gezahlten Kosten, mit Garten, Garage oder Schuppen, die gleichzeitig gekauft werden.</p>
@@ -53,12 +56,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/grunderwerbsteuer-niederlande-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/grunderwerbsteuer-niederlande-rechner/">Erklärungen und offizielle Quellen</a></p>
-  <p class="small">Unverbindliche Berechnung der niederländischen Grunderwerbsteuer für einen Kauf durch eine oder zwei Personen, Regeln geprüft am 12/12/2026 für Beurkundungen im Jahr 2026: 2 % für die selbst bewohnte Wohnung, Befreiung für Erstkäufer, 8 % für andere Wohnungen, 10,4 % für andere Immobilien, Befreiung bei Kauf mit Mehrwertsteuer. Nicht berücksichtigt: gemischt genutzte oder teilweise vermietete Gebäude, verbundene Käufe innerhalb von 6 Monaten, Weiterverkauf innerhalb von 6 Monaten, Erbpacht. Maßgeblich sind die Regeln der Belastingdienst und Ihr Notar.</p>
+  <p class="small">Unverbindliche Berechnung der niederländischen Grunderwerbsteuer für einen Kauf durch eine oder zwei Personen, Regeln geprüft am 22/12/2026 für Beurkundungen 2027 oder 2026: 2 % für die selbst bewohnte Wohnung, Befreiung für Erstkäufer, 7 % für andere Wohnungen im Jahr 2027 (2026: 8 %), 10,4 % für andere Immobilien, Befreiung bei Kauf mit Mehrwertsteuer. Nicht berücksichtigt: gemischt genutzte oder teilweise vermietete Gebäude, verbundene Käufe innerhalb von 6 Monaten, Weiterverkauf innerhalb von 6 Monaten, Erbpacht. Maßgeblich sind die Regeln der Belastingdienst und Ihr Notar.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
-<script src="/js/t-de.js?v=6ad7d39d" defer></script>
-<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script src="/js/t-de.js?v=51322019" defer></script>
+<script src="/js/calc.js?v=51322019" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

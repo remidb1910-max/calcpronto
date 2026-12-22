@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=6ad7d39d">
+<link rel="stylesheet" href="/css/style.css?v=51322019">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
 <form class="calc" onsubmit="return false">
+  <label for="ob-year">Anno della firma dell&#39;atto notarile</label>
+  <select id="ob-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">Conta la data dell&#39;atto: dal 1° gennaio 2027, 7 % per una casa in cui non abiterà (8 % nel 2026) e limite di 615.000 € per i giovani acquirenti (555.000 € nel 2026).</p>
   <label for="ob-price">Valore dell&#39;immobile (€)</label>
   <input id="ob-price" inputmode="decimal" autocomplete="off" value="450000">
   <p class="small">Il prezzo più le spese pagate al venditore, con giardino, garage o ripostiglio acquistati insieme.</p>
@@ -53,12 +56,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/tasse-acquisto-casa-paesi-bassi/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/tasse-acquisto-casa-paesi-bassi/">Spiegazioni e fonti ufficiali</a></p>
-  <p class="small">Calcolo indicativo dell&#39;imposta di trasferimento olandese per un acquisto da parte di una o due persone, regole verificate il 12/12/2026 per gli atti firmati nel 2026: 2 % per la casa in cui abita l&#39;acquirente, esenzione per i giovani acquirenti, 8 % per le altre case, 10,4 % per gli altri immobili, esenzione quando la vendita è soggetta a IVA. Esclusi: edifici misti o in parte affittati, acquisti collegati entro 6 mesi, rivendita entro 6 mesi, diritto di superficie (erfpacht). Fanno fede le regole della Belastingdienst e il notaio.</p>
+  <p class="small">Calcolo indicativo dell&#39;imposta di trasferimento olandese per un acquisto da parte di una o due persone, regole verificate il 22/12/2026 per gli atti firmati nel 2027 o nel 2026: 2 % per la casa in cui abita l&#39;acquirente, esenzione per i giovani acquirenti, 7 % per le altre case nel 2027 (8 % nel 2026), 10,4 % per gli altri immobili, esenzione quando la vendita è soggetta a IVA. Esclusi: edifici misti o in parte affittati, acquisti collegati entro 6 mesi, rivendita entro 6 mesi, diritto di superficie (erfpacht). Fanno fede le regole della Belastingdienst e il notaio.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "achatnl", "base": "/"};</script>
-<script src="/js/t-it.js?v=6ad7d39d" defer></script>
-<script src="/js/calc.js?v=6ad7d39d" defer></script>
+<script src="/js/t-it.js?v=51322019" defer></script>
+<script src="/js/calc.js?v=51322019" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
