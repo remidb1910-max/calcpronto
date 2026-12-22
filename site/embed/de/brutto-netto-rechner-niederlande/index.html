@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=51322019">
+<link rel="stylesheet" href="/css/style.css?v=cb768b0b">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
 <form class="calc" onsubmit="return false">
+  <label for="nl-yr">Jahr</label>
+  <select id="nl-yr"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">2027: Tarif, Steuerermäßigungen und Tabellen 2027, Expat-Regelung mit 27 %. 2026: Regeln von 2026.</p>
   <div class="row2">
     <div><label for="nl-gross">Monatliches Bruttogehalt ohne Urlaubsgeld (€)</label>
     <input id="nl-gross" inputmode="decimal" autocomplete="off" value="3000"></div>
@@ -25,9 +28,10 @@
   <div class="row2">
     <div><label for="nl-pension">Rentenbeitrag des Arbeitnehmers (€ im Monat)</label>
     <input id="nl-pension" inputmode="decimal" autocomplete="off" value="0"></div>
-    <div><label for="nl-expat">30-%-Regelung (Expat)</label>
-    <select id="nl-expat"><option value="no" selected>Nein</option><option value="standard">Ja, 30 % steuerfrei</option><option value="young">Ja, 30 % steuerfrei, unter 30 mit Master</option></select></div>
+    <div><label for="nl-expat">30-%- / 27-%-Regelung (Expat)</label>
+    <select id="nl-expat"><option value="no" selected>Nein</option><option value="standard">Ja</option><option value="young">Ja, unter 30 mit Master</option></select></div>
   </div>
+  <label class="check"><input type="checkbox" id="nl-old"> Bescheid zur 30-%-Regelung vor 2024 erteilt (30 % bleiben 2027)</label>
   <label for="nl-age">Alter</label>
   <select id="nl-age"><option value="under_aow" selected>Unter dem Rentenalter (AOW)</option><option value="aow_born_1946_or_later">Rentenalter, geboren 1946 oder später</option><option value="aow_born_1945_or_earlier">Rentenalter, geboren 1945 oder früher</option></select>
   <label class="check"><input type="checkbox" id="nl-credit" checked> Steuerermäßigungen anwenden (loonheffingskorting, nur ein Arbeitgeber)</label>
@@ -39,12 +43,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/brutto-netto-rechner-niederlande/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/brutto-netto-rechner-niederlande/">Erklärungen und offizielle Quellen</a></p>
-  <p class="small">Unverbindliche Berechnung des Nettogehalts eines in den Niederlanden ansässigen Arbeitnehmers 2026: Lohnsteuer und Volksversicherungsbeiträge nach der weißen Monatstabelle 2026 der Belastingdienst, Urlaubsgeld zum Satz der Tabelle für Sonderzahlungen, 30-%-Regelung, wenn ihre Gehaltsbedingungen erfüllt sind. Nicht enthalten: Prämien, 13. Monatsgehalt, Sachbezüge, Nichtansässige, der Monat, in dem das Rentenalter erreicht wird. Der Abzug ist eine Vorauszahlung auf die Einkommensteuer. Maßgeblich ist die Gehaltsabrechnung. Keine Steuerberatung.</p>
+  <p class="small">Unverbindliche Berechnung des Nettogehalts eines in den Niederlanden ansässigen Arbeitnehmers 2027 (oder 2026): Lohnsteuer und Volksversicherungsbeiträge nach der weißen Monatstabelle der Belastingdienst, Urlaubsgeld zum Satz der Tabelle für Sonderzahlungen, Expat-Regelung, wenn ihre Gehaltsbedingungen erfüllt sind. Nicht enthalten: Prämien, 13. Monatsgehalt, Sachbezüge, Nichtansässige, der Monat, in dem das Rentenalter erreicht wird. Der Abzug ist eine Vorauszahlung auf die Einkommensteuer. Maßgeblich ist die Gehaltsabrechnung. Keine Steuerberatung.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "salarynl", "base": "/"};</script>
-<script src="/js/t-de.js?v=51322019" defer></script>
-<script src="/js/calc.js?v=51322019" defer></script>
+<script src="/js/t-de.js?v=cb768b0b" defer></script>
+<script src="/js/calc.js?v=cb768b0b" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

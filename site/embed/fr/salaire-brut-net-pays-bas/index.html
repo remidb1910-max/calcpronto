@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=51322019">
+<link rel="stylesheet" href="/css/style.css?v=cb768b0b">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
 <form class="calc" onsubmit="return false">
+  <label for="nl-yr">Année</label>
+  <select id="nl-yr"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">2027 : barème, crédits d&#39;impôt et tables de 2027, règle des expatriés à 27 %. 2026 : règles de 2026.</p>
   <div class="row2">
     <div><label for="nl-gross">Salaire brut mensuel, hors pécule de vacances (€)</label>
     <input id="nl-gross" inputmode="decimal" autocomplete="off" value="3000"></div>
@@ -25,9 +28,10 @@
   <div class="row2">
     <div><label for="nl-pension">Cotisation de retraite du salarié (€ par mois)</label>
     <input id="nl-pension" inputmode="decimal" autocomplete="off" value="0"></div>
-    <div><label for="nl-expat">Règle des 30 % (expatrié)</label>
-    <select id="nl-expat"><option value="no" selected>Non</option><option value="standard">Oui, 30 % exonérés</option><option value="young">Oui, 30 % exonérés, moins de 30 ans avec un master</option></select></div>
+    <div><label for="nl-expat">Règle des 30 % / 27 % (expatrié)</label>
+    <select id="nl-expat"><option value="no" selected>Non</option><option value="standard">Oui</option><option value="young">Oui, moins de 30 ans avec un master</option></select></div>
   </div>
+  <label class="check"><input type="checkbox" id="nl-old"> Décision « règle des 30 % » obtenue avant 2024 (30 % maintenus en 2027)</label>
   <label for="nl-age">Âge</label>
   <select id="nl-age"><option value="under_aow" selected>Avant l&#39;âge de la pension d&#39;État (AOW)</option><option value="aow_born_1946_or_later">Âge de la pension d&#39;État, né en 1946 ou après</option><option value="aow_born_1945_or_earlier">Âge de la pension d&#39;État, né en 1945 ou avant</option></select>
   <label class="check"><input type="checkbox" id="nl-credit" checked> Appliquer les crédits d&#39;impôt (loonheffingskorting, un seul employeur)</label>
@@ -39,12 +43,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/salaire-brut-net-pays-bas/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/salaire-brut-net-pays-bas/">Explications et sources officielles</a></p>
-  <p class="small">Calcul indicatif du salaire net d&#39;un salarié résident aux Pays-Bas en 2026 : retenue à la source (impôt sur le salaire et cotisations aux assurances nationales) selon la table blanche mensuelle 2026 de la Belastingdienst, pécule de vacances au taux de la table des rémunérations exceptionnelles, règle des 30 % si ses conditions de salaire sont remplies. Non inclus : primes, treizième mois, avantages en nature, non-résidents, mois où l&#39;âge de la pension d&#39;État est atteint. La retenue est une avance sur l&#39;impôt. La fiche de paie fait foi. Pas un conseil fiscal.</p>
+  <p class="small">Calcul indicatif du salaire net d&#39;un salarié résident aux Pays-Bas en 2027 (ou en 2026) : retenue à la source (impôt sur le salaire et cotisations aux assurances nationales) selon la table blanche mensuelle de la Belastingdienst, pécule de vacances au taux de la table des rémunérations exceptionnelles, règle des expatriés si ses conditions de salaire sont remplies. Non inclus : primes, treizième mois, avantages en nature, non-résidents, mois où l&#39;âge de la pension d&#39;État est atteint. La retenue est une avance sur l&#39;impôt. La fiche de paie fait foi. Pas un conseil fiscal.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "salarynl", "base": "/"};</script>
-<script src="/js/t-fr.js?v=51322019" defer></script>
-<script src="/js/calc.js?v=51322019" defer></script>
+<script src="/js/t-fr.js?v=cb768b0b" defer></script>
+<script src="/js/calc.js?v=cb768b0b" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

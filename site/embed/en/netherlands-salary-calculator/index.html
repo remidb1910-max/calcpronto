@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=51322019">
+<link rel="stylesheet" href="/css/style.css?v=cb768b0b">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,9 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
 <form class="calc" onsubmit="return false">
+  <label for="nl-yr">Year</label>
+  <select id="nl-yr"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
+  <p class="small">2027: scale, tax credits and tables of 2027, 27% expat ruling. 2026: rules of 2026.</p>
   <div class="row2">
     <div><label for="nl-gross">Gross monthly salary, holiday allowance excluded (€)</label>
     <input id="nl-gross" inputmode="decimal" autocomplete="off" value="3000"></div>
@@ -25,9 +28,10 @@
   <div class="row2">
     <div><label for="nl-pension">Employee pension contribution (€ a month)</label>
     <input id="nl-pension" inputmode="decimal" autocomplete="off" value="0"></div>
-    <div><label for="nl-expat">30% ruling (expat)</label>
-    <select id="nl-expat"><option value="no" selected>No</option><option value="standard">Yes, 30% tax-free</option><option value="young">Yes, 30% tax-free, under 30 with a master&#39;s degree</option></select></div>
+    <div><label for="nl-expat">30% / 27% ruling (expat)</label>
+    <select id="nl-expat"><option value="no" selected>No</option><option value="standard">Yes</option><option value="young">Yes, under 30 with a master&#39;s degree</option></select></div>
   </div>
+  <label class="check"><input type="checkbox" id="nl-old"> 30% ruling granted before 2024 (30% kept in 2027)</label>
   <label for="nl-age">Age</label>
   <select id="nl-age"><option value="under_aow" selected>Under the state pension (AOW) age</option><option value="aow_born_1946_or_later">State pension age, born in 1946 or later</option><option value="aow_born_1945_or_earlier">State pension age, born in 1945 or earlier</option></select>
   <label class="check"><input type="checkbox" id="nl-credit" checked> Apply the tax credits (loonheffingskorting, one employer only)</label>
@@ -39,12 +43,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/netherlands-salary-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/netherlands-salary-calculator/">Explanations and official sources</a></p>
-  <p class="small">Indicative calculation of the net pay of an employee resident in the Netherlands in 2026: wage tax and national insurance contributions by the white monthly table 2026 of the Belastingdienst, holiday allowance at the rate of the special rewards table, 30% ruling when its salary conditions are met. Not included: bonuses, 13th month, benefits in kind, non-residents, the month the state pension age is reached. The withholding is an advance on the income tax. Your payslip is authoritative. Not tax advice.</p>
+  <p class="small">Indicative calculation of the net pay of an employee resident in the Netherlands in 2027 (or 2026): wage tax and national insurance contributions by the white monthly table of the Belastingdienst, holiday allowance at the rate of the special rewards table, expat ruling when its salary conditions are met. Not included: bonuses, 13th month, benefits in kind, non-residents, the month the state pension age is reached. The withholding is an advance on the income tax. Your payslip is authoritative. Not tax advice.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "USD", "page": "salarynl", "base": "/"};</script>
-<script src="/js/t-en.js?v=51322019" defer></script>
-<script src="/js/calc.js?v=51322019" defer></script>
+<script src="/js/t-en.js?v=cb768b0b" defer></script>
+<script src="/js/calc.js?v=cb768b0b" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

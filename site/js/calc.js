@@ -3513,61 +3513,100 @@
     }
   };
 
-  // ------------------------------------------------------------ Dutch net pay (rules of 2026)
+  // ------------------------------------------------------------ Dutch net pay (rules of 2027 and 2026)
   // Same rules as the salarynl engine of the CalcPronto AI tools: monthly wage tax and national insurance contributions
-  // (loonheffing) of the white monthly table 2026 of the Belastingdienst (Rekenvoorschriften 2026: annual wage = monthly
-  // wage x 12 rounded down to a multiple of 54 EUR, bands, credits rounded up to whole euros and cut in the order AOK,
-  // ARK, OUK, AHK, monthly amount to the cent; above 11,092.50 EUR a month, 49.50 % of the excess rounded down to the
-  // cent), holiday allowance at the rate of the white table for special rewards 2026, 30% ruling. Integers: cents, the
-  // annual table amounts in euros, percentages in hundredths.
+  // (loonheffing) of the white monthly table of the year of the Belastingdienst (annual wage = monthly wage x 12
+  // rounded down to a multiple of 54 EUR, bands, credits rounded up to whole euros and cut in the order AOK, ARK, OUK,
+  // AHK, monthly amount to the cent; above Lmax / 12 a month, 49.50 % of the excess rounded down to the cent), holiday
+  // allowance at the rate of the white table for special rewards of the year, expat ruling (2026: 30 %; 2027: 27 %, or
+  // 30 % for a ruling started before 2024). Integers: cents, the annual table amounts in euros, percentages in
+  // hundredths. Y[year]: LMAX, bands BR, credits AHK, ARK, OUK, AOK, special rewards BB, expat X = {n: [max percent,
+  // norm, norm under 30 with a master's degree] for a ruling from 2024, o: the same before 2024, w: WNT cap (cents)}.
   var SalaryNL = {
-    MIN: 100, MAX: 100000000, LV: 54, LMAX: 133110, LMAX_M: 1109250, BMAX: 4950,
-    BR: { under_aow: [[0, 3575, 0], [38883, 3756, 13900], [78426, 4950, 28752]],
-          aow_born_1946_or_later: [[0, 1785, 0], [38883, 3756, 6940], [78426, 4950, 21792]],
-          aow_born_1945_or_earlier: [[0, 1785, 0], [41123, 3756, 7340], [78426, 4950, 21351]] },
-    AHK: { under: [3115, 29736, 78426, 6398], aow: [1556, 29736, 78426, 3195] },
-    ARK: { under: [8324, 31009, 1950, 6510, 11965, 25845, 45592, 132920, 996, 5300, 5685],
-           aow: [4156, 15483, 974, 3250, 11965, 25845, 45592, 132920, 498, 2647, 2840] },
-    OUK: [2067, 46002, 59782, 15000], AOK: 540,
-    // white table for special rewards 2026: annual wage from, then [without credit, standard, adjustment] (under the AOW
-    // age) and [without, standard excl. AOK, adjustment excl. AOK, standard incl. AOK, adjustment incl. AOK]
-    BB: [[0, [3575, 0, 0], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
-         [11358, [3575, 3575, -832], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
-         [12923, [3575, 3575, -3101], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
-         [23931, [3575, 3575, -195], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
-         [29737, [3575, 3575, 445], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
-         [34719, [3575, 3575, 445], [1785, 1785, 222, 0, 0], [1785, 1785, 222, 0, 0]],
-         [37409, [3575, 3575, 445], [1785, 1785, 222, 1785, 222], [1785, 1785, 222, 1785, 222]],
-         [38884, [3756, 3756, 445], [1785, 1785, 222, 1785, 222], [3756, 3756, 222, 3756, 222]],
-         [41124, [3756, 3756, 445], [3756, 3756, 222, 3756, 222], [3756, 3756, 222, 3756, 222]],
-         [45593, [3756, 3756, 1291], [3756, 3756, 645, 3756, 645], [3756, 3756, 645, 3756, 645]],
-         [46003, [3756, 3756, 1291], [3756, 3756, 2145, 3756, 2145], [3756, 3756, 2145, 3756, 2145]],
-         [59783, [3756, 3756, 1291], [3756, 3756, 645, 3756, 645], [3756, 3756, 645, 3756, 645]],
-         [78427, [4950, 4950, 651], [4950, 4950, 325, 4950, 325], [4950, 4950, 325, 4950, 325]],
-         [143555, [4950, 4950, 0], [4950, 4950, 0, 4950, 0], [4950, 4950, 0, 4950, 0]]],
+    MIN: 100, MAX: 100000000, LV: 54, BMAX: 4950, DEF: 2027,
+    Y: {
+      2026: {
+        LMAX: 133110,
+        BR: { under_aow: [[0, 3575, 0], [38883, 3756, 13900], [78426, 4950, 28752]],
+              aow_born_1946_or_later: [[0, 1785, 0], [38883, 3756, 6940], [78426, 4950, 21792]],
+              aow_born_1945_or_earlier: [[0, 1785, 0], [41123, 3756, 7340], [78426, 4950, 21351]] },
+        AHK: { under: [3115, 29736, 78426, 6398], aow: [1556, 29736, 78426, 3195] },
+        ARK: { under: [8324, 31009, 1950, 6510, 11965, 25845, 45592, 132920, 996, 5300, 5685],
+               aow: [4156, 15483, 974, 3250, 11965, 25845, 45592, 132920, 498, 2647, 2840] },
+        OUK: [2067, 46002, 59782, 15000], AOK: 540,
+        // white table for special rewards 2026: annual wage from, then [without credit, standard, adjustment] (under the
+        // AOW age) and [without, standard excl. AOK, adjustment excl. AOK, standard incl. AOK, adjustment incl. AOK]
+        BB: [[0, [3575, 0, 0], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
+             [11358, [3575, 3575, -832], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
+             [12923, [3575, 3575, -3101], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
+             [23931, [3575, 3575, -195], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
+             [29737, [3575, 3575, 445], [1785, 0, 0, 0, 0], [1785, 0, 0, 0, 0]],
+             [34719, [3575, 3575, 445], [1785, 1785, 222, 0, 0], [1785, 1785, 222, 0, 0]],
+             [37409, [3575, 3575, 445], [1785, 1785, 222, 1785, 222], [1785, 1785, 222, 1785, 222]],
+             [38884, [3756, 3756, 445], [1785, 1785, 222, 1785, 222], [3756, 3756, 222, 3756, 222]],
+             [41124, [3756, 3756, 445], [3756, 3756, 222, 3756, 222], [3756, 3756, 222, 3756, 222]],
+             [45593, [3756, 3756, 1291], [3756, 3756, 645, 3756, 645], [3756, 3756, 645, 3756, 645]],
+             [46003, [3756, 3756, 1291], [3756, 3756, 2145, 3756, 2145], [3756, 3756, 2145, 3756, 2145]],
+             [59783, [3756, 3756, 1291], [3756, 3756, 645, 3756, 645], [3756, 3756, 645, 3756, 645]],
+             [78427, [4950, 4950, 651], [4950, 4950, 325, 4950, 325], [4950, 4950, 325, 4950, 325]],
+             [143555, [4950, 4950, 0], [4950, 4950, 0, 4950, 0], [4950, 4950, 0, 4950, 0]]],
+        X: { n: [3000, 4801300, 3649700], o: [3000, 4801300, 3649700], w: 26200000 }
+      },
+      2027: {
+        LMAX: 136944,
+        BR: { under_aow: [[0, 3584, 0], [39337, 3802, 14098], [80819, 4950, 29869]],
+              aow_born_1946_or_later: [[0, 1794, 0], [39337, 3802, 7057], [80819, 4950, 22828]],
+              aow_born_1945_or_earlier: [[0, 1794, 0], [41763, 3802, 7492], [80819, 4950, 22341]] },
+        AHK: { under: [3164, 30910, 80819, 6340], aow: [1585, 30910, 80819, 3174] },
+        ARK: { under: [8273, 30297, 1869, 6510, 12438, 26865, 47784, 136740, 1029, 5400, 5791],
+               aow: [4142, 15165, 935, 3259, 12438, 26865, 47784, 136740, 516, 2705, 2900] },
+        OUK: [2100, 46718, 60718, 15000], AOK: 549,
+        BB: [[0, [3584, 0, 0], [1794, 0, 0, 0, 0], [1794, 0, 0, 0, 0]],
+             [11478, [3584, 3584, -827], [1794, 0, 0, 0, 0], [1794, 0, 0, 0, 0]],
+             [13434, [3584, 3584, -3030], [1794, 0, 0, 0, 0], [1794, 0, 0, 0, 0]],
+             [24876, [3584, 3584, -187], [1794, 0, 0, 0, 0], [1794, 0, 0, 0, 0]],
+             [30911, [3584, 3584, 447], [1794, 0, 0, 0, 0], [1794, 0, 0, 0, 0]],
+             [35284, [3584, 3584, 447], [1794, 1794, 224, 0, 0], [1794, 1794, 224, 0, 0]],
+             [38005, [3584, 3584, 447], [1794, 1794, 224, 1794, 224], [1794, 1794, 224, 1794, 224]],
+             [39338, [3802, 3802, 447], [1794, 1794, 224, 1794, 224], [3802, 3802, 224, 3802, 224]],
+             [41764, [3802, 3802, 447], [3802, 3802, 224, 3802, 224], [3802, 3802, 224, 3802, 224]],
+             [46719, [3802, 3802, 447], [3802, 3802, 1724, 3802, 1724], [3802, 3802, 1724, 3802, 1724]],
+             [47785, [3802, 3802, 1285], [3802, 3802, 2143, 3802, 2143], [3802, 3802, 2143, 3802, 2143]],
+             [60719, [3802, 3802, 1285], [3802, 3802, 643, 3802, 643], [3802, 3802, 643, 3802, 643]],
+             [80820, [4950, 4950, 651], [4950, 4950, 326, 4950, 326], [4950, 4950, 326, 4950, 326]],
+             [147680, [4950, 4950, 0], [4950, 4950, 0, 4950, 0], [4950, 4950, 0, 4950, 0]]],
+        X: { n: [2700, 5388700, 4096100], o: [3000, 4926200, 3744600], w: 27300000 }
+      }
+    },
     BBCOL: { under_aow: 1, aow_born_1945_or_earlier: 2, aow_born_1946_or_later: 3 },
-    X_MAX_Y: 7860000, X_MAX_M: 655000, X_NORM: 4801300, X_NORM_YOUNG: 3649700,
+    P: function (y) { return SalaryNL.Y[y] || SalaryNL.Y[SalaryNL.DEF]; },
+    lmaxM: function (y) { return Math.floor(SalaryNL.P(y).LMAX * 100 / 12); },
+    // expat ruling of the year: max percent, salary norm (cents), maximum allowance a year and a month (cents)
+    xr: function (y, old, young) {
+      var X = SalaryNL.P(y).X, r = old ? X.o : X.n, maxY = Math.floor(X.w * r[0] / 10000);
+      return { pct: r[0], norm: young ? r[2] : r[1], maxY: maxY, maxM: Math.floor(maxY / 12) };
+    },
     rhu: function (n, d) { var q = Math.floor(n / d), r = n - q * d; return 2 * r >= d ? q + 1 : q; },
     ceilDiv: function (a, b) { return -Math.floor(-a / b); },
     grp: function (age) { return age === "under_aow" ? "under" : "aow"; },
-    tableWage: function (tvl) {
+    tableWage: function (tvl, y) {
       if (tvl <= 0) return 0;
-      if (tvl > SalaryNL.LMAX_M) return null;
+      if (tvl > SalaryNL.lmaxM(y)) return null;
       return Math.floor(tvl * 12 / 5400) * 54;
     },
-    x1: function (L, age) {
-      var b = SalaryNL.BR[age], r = b[0];
+    x1: function (L, age, y) {
+      var b = SalaryNL.P(y).BR[age], r = b[0];
       for (var i = 1; i < b.length; i++) if (L > b[i][0]) r = b[i];
       return Math.max(0, Math.floor((L - r[0]) * r[1] / 10000) + r[2]);
     },
-    general: function (L, age) {
-      var p = SalaryNL.AHK[SalaryNL.grp(age)];
+    general: function (L, age, y) {
+      var p = SalaryNL.P(y).AHK[SalaryNL.grp(age)];
       if (L <= p[1]) return p[0];
       if (L > p[2]) return 0;
       return Math.max(0, SalaryNL.ceilDiv(p[0] * 100000 - (L - p[1]) * p[3], 100000));
     },
-    labour: function (L, age) {
-      var p = SalaryNL.ARK[SalaryNL.grp(age)], u = 100000;
+    labour: function (L, age, y) {
+      var p = SalaryNL.P(y).ARK[SalaryNL.grp(age)], u = 100000;
       if (L > p[7]) return 0;
       var x = Math.min(p[0] * L, p[8] * u);
       x = Math.min(x + p[1] * Math.max(0, L - p[4]), p[9] * u);
@@ -3575,15 +3614,15 @@
       x -= p[3] * Math.max(0, L - p[6]);
       return Math.max(0, SalaryNL.ceilDiv(x, u));
     },
-    elderly: function (L) {
-      var p = SalaryNL.OUK;
+    elderly: function (L, y) {
+      var p = SalaryNL.P(y).OUK;
       if (L <= p[1]) return p[0];
       if (L > p[2]) return 0;
       return Math.max(0, SalaryNL.ceilDiv(p[0] * 100000 - (L - p[1]) * p[3], 100000));
     },
-    annual: function (L, age, credit, single) {
-      var E = SalaryNL, tax = E.x1(L, age), aow = age !== "under_aow";
-      var c = credit ? { ahk: E.general(L, age), ark: E.labour(L, age), ouk: aow ? E.elderly(L) : 0, aok: aow && single ? E.AOK : 0 }
+    annual: function (L, age, credit, single, y) {
+      var E = SalaryNL, tax = E.x1(L, age, y), aow = age !== "under_aow";
+      var c = credit ? { ahk: E.general(L, age, y), ark: E.labour(L, age, y), ouk: aow ? E.elderly(L, y) : 0, aok: aow && single ? E.P(y).AOK : 0 }
                      : { ahk: 0, ark: 0, ouk: 0, aok: 0 };
       var total = c.ahk + c.ark + c.ouk + c.aok;
       if (tax >= total) return { x1: tax, c: c, x: tax - total };
@@ -3591,52 +3630,54 @@
       ["aok", "ark", "ouk", "ahk"].forEach(function (k) { var cut = Math.min(c[k], left); c[k] -= cut; left -= cut; });
       return { x1: tax, c: c, x: 0 };
     },
-    withholding: function (tvl, age, credit, single) {
-      var E = SalaryNL, L = E.tableWage(tvl);
+    withholding: function (tvl, age, credit, single, yr) {
+      var E = SalaryNL, L = E.tableWage(tvl, yr);
       if (L !== null) {
-        var a = E.annual(L, age, credit, single);
-        return { L: L, above: false, x1: a.x1, c: a.c, annualTax: a.x, without: E.rhu(E.x1(L, age) * 100, 12),
+        var a = E.annual(L, age, credit, single, yr);
+        return { L: L, above: false, x1: a.x1, c: a.c, annualTax: a.x, without: E.rhu(E.x1(L, age, yr) * 100, 12),
                  tax: E.rhu(a.x * 100, 12), arkM: E.rhu(a.c.ark * 100, 12), over: 0, top: 0 };
       }
-      var top = E.annual(E.LMAX, age, credit, single), over = Math.floor((tvl - E.LMAX_M) * E.BMAX / 10000);
-      var y = E.rhu(top.x * 100, 12), yw = E.rhu(E.x1(E.LMAX, age) * 100, 12);
+      var LM = E.P(yr).LMAX, top = E.annual(LM, age, credit, single, yr), over = Math.floor((tvl - E.lmaxM(yr)) * E.BMAX / 10000);
+      var y = E.rhu(top.x * 100, 12), yw = E.rhu(E.x1(LM, age, yr) * 100, 12);
       return { L: null, above: true, x1: top.x1, c: top.c, annualTax: null, without: yw + over, tax: y + over, arkM: 0, over: over, top: y };
     },
-    bbRate: function (wage, age, credit, single) {
-      var E = SalaryNL, row = E.BB[0];
-      for (var i = 0; i < E.BB.length; i++) if (wage >= E.BB[i][0]) row = E.BB[i];
+    bbRate: function (wage, age, credit, single, y) {
+      var E = SalaryNL, BB = E.P(y).BB, row = BB[0];
+      for (var i = 0; i < BB.length; i++) if (wage >= BB[i][0]) row = BB[i];
       var c = row[E.BBCOL[age]];
       if (!credit) return { from: row[0], std: c[0], adj: 0, rate: c[0] };
       var s = age === "under_aow" ? [c[1], c[2]] : (single ? [c[3], c[4]] : [c[1], c[2]]);
       return { from: row[0], std: s[0], adj: s[1], rate: s[0] + s[1] };
     },
     bbTax: function (amount, rate) { var x = amount * rate; return x >= 0 ? Math.floor(x / 10000) : -Math.floor(-x / 10000); },
-    // o: {gross, pension (cents a month), holiday, expat (hundredths of a percent), age, credit, single, young, prev (euros or null)}
+    // o: {gross, pension (cents a month), holiday, expat (hundredths of a percent), age, credit, single, young, prev (euros or
+    // null), year (2026 | 2027, default 2027), old (ruling started before 2024)}
     compute: function (o) {
-      var E = SalaryNL;
+      var E = SalaryNL, yr = E.Y[o.year] ? +o.year : E.DEF, xr = E.xr(yr, !!o.old, !!o.young);
       if (!(o.gross >= E.MIN)) return { error: "min" };
       if (o.gross > E.MAX) return { error: "max" };
       if (!(o.holiday >= 0 && o.holiday <= 2000 && o.holiday === Math.floor(o.holiday))) return { error: "holiday" };
       if (!(o.pension >= 0 && o.pension <= o.gross && o.pension === Math.floor(o.pension))) return { error: "pension" };
+      if (!(o.expat >= 0 && o.expat <= xr.pct && o.expat === Math.floor(o.expat))) return { error: "expat" };
       var single = !!o.single && o.age !== "under_aow", credit = !!o.credit;
       var wage = o.gross - o.pension, holiday = E.rhu(o.gross * 12 * o.holiday, 10000);
-      var ru = { requested: o.expat, applied: false, allowance: 0, holidayFree: 0, norm: o.young ? E.X_NORM_YOUNG : E.X_NORM, taxableAnnual: null };
+      var ru = { requested: o.expat, applied: false, allowance: 0, holidayFree: 0, norm: xr.norm, maxY: xr.maxY, pct: xr.pct, taxableAnnual: null };
       var allowance = 0, holFree = 0;
       if (o.expat) {
-        allowance = Math.min(E.rhu(wage * o.expat, 10000), E.X_MAX_M);
-        holFree = Math.min(E.rhu(holiday * o.expat, 10000), Math.max(0, E.X_MAX_Y - 12 * allowance));
+        allowance = Math.min(E.rhu(wage * o.expat, 10000), xr.maxM);
+        holFree = Math.min(E.rhu(holiday * o.expat, 10000), Math.max(0, xr.maxY - 12 * allowance));
         ru.taxableAnnual = 12 * (wage - allowance) + holiday - holFree;
         if (ru.taxableAnnual > ru.norm) { ru.applied = true; ru.allowance = allowance; ru.holidayFree = holFree; }
         else { allowance = 0; holFree = 0; }
       }
-      var taxable = wage - allowance, w = E.withholding(taxable, o.age, credit, single), net = o.gross - o.pension - w.tax, hol = null;
+      var taxable = wage - allowance, w = E.withholding(taxable, o.age, credit, single, yr), net = o.gross - o.pension - w.tax, hol = null;
       if (holiday) {
         var ht = holiday - holFree, jl = o.prev !== null && o.prev !== undefined ? o.prev : Math.floor((12 * taxable + ht) / 100);
-        var rate = E.bbRate(jl, o.age, credit, single), tax = E.bbTax(ht, rate.rate);
+        var rate = E.bbRate(jl, o.age, credit, single, yr), tax = E.bbTax(ht, rate.rate);
         hol = { gross: holiday, free: holFree, taxable: ht, wage: jl, rate: rate, tax: tax, net: holiday - tax };
       }
       var annualGross = 12 * o.gross + holiday, annualNet = 12 * net + (hol ? hol.net : 0);
-      return { gross: o.gross, pension: o.pension, wage: wage, allowance: allowance, taxable: taxable, w: w, net: net, hol: hol, ru: ru,
+      return { year: yr, gross: o.gross, pension: o.pension, wage: wage, allowance: allowance, taxable: taxable, w: w, net: net, hol: hol, ru: ru,
                annualGross: annualGross, annualNet: annualNet, annualTax: 12 * w.tax + (hol ? hol.tax : 0),
                share10: E.rhu(annualNet * 1000, annualGross) };
     },
@@ -3651,13 +3692,15 @@
       var pv = $("#nl-pension").value.trim() === "" ? 0 : val("nl-pension"), pc = Math.round(pv * 100);
       if (!isFinite(pv) || Math.abs(pv * 100 - pc) > 1e-6) { out.innerHTML = "<p class='hint'>" + esc(t("nl_err_pension")) + "</p>"; return; }
       var age = $("#nl-age").value, ex = $("#nl-expat").value, credit = $("#nl-credit").checked;
-      var r = E.compute({ gross: cents, pension: pc, holiday: hh, expat: ex === "no" ? 0 : 3000, young: ex === "young",
-                          age: age, credit: credit, single: false, prev: null });
+      var ys = $("#nl-yr"), yr = ys && E.Y[ys.value] ? +ys.value : E.DEF, ob = $("#nl-old"), old = !!(ob && ob.checked);
+      var r = E.compute({ gross: cents, pension: pc, holiday: hh, expat: ex === "no" ? 0 : E.xr(yr, old, false).pct, young: ex === "young",
+                          age: age, credit: credit, single: false, prev: null, year: yr, old: old });
       if (r.error) { out.innerHTML = "<p class='hint'>" + esc(t("nl_err_" + r.error)) + "</p>"; return; }
       var EUR = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR" });
       var g = function (c) { return EUR.format(c / 100); };
       var ge = function (e) { return EUR.format(e); };
       var pc2 = function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var pc0 = function (h) { return fmt(h / 100, h % 100 ? 2 : 0) + (CP.lang === "en" ? "%" : " %"); };
       var kv = function (k, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(k) + "</span><b>" + v + "</b></div>"; };
       var w = r.w, h = "<div class='big'><span>" + t("nl_big") + "</span><strong>" + g(r.net) + "</strong></div>";
       h += "<p class='small'>" + esc(t("nl_year", { y: g(r.annualNet), p: fmt(r.share10 / 10, 1) })) + "</p>";
@@ -3678,7 +3721,7 @@
         if (w.c.aok) h += row(t("nl_r_aok"), "− " + ge(w.c.aok));
         h += row(t("nl_r_yearly"), ge(w.annualTax));
       } else {
-        h += row(t("nl_r_top"), g(w.top)) + row(t("nl_r_above"), "+ " + g(w.over));
+        h += row(t("nl_r_top", { m: g(E.lmaxM(yr)) }), g(w.top)) + row(t("nl_r_above"), "+ " + g(w.over));
       }
       h += "<tr><th>" + esc(t("nl_r_monthly")) + "</th><th>" + g(w.tax) + "</th></tr></tbody></table></div>";
       if (r.hol) {
@@ -3693,15 +3736,17 @@
       h += row(t("nl_y_gross"), g(r.annualGross)) + row(t("nl_y_tax"), "− " + g(r.annualTax));
       h += "<tr><th>" + esc(t("nl_y_net")) + "</th><th>" + g(r.annualNet) + "</th></tr></tbody></table></div>";
       var notes = [];
-      if (w.above) notes.push(t("nl_note_above"));
+      if (w.above) notes.push(t("nl_note_above", { m: g(E.lmaxM(yr)) }));
       if (!credit) notes.push(t("nl_note_nocredit"));
       else if (w.tax === 0) notes.push(t("nl_note_zero"));
-      if (age !== "under_aow") notes.push(t("nl_note_aow"));
+      if (age !== "under_aow") notes.push(t("nl_note_aow", { a: pc2(E.P(yr).BR[age][0][1]), b: pc2(E.P(yr).BR.under_aow[0][1]) }));
       if (r.pension) notes.push(t("nl_note_pension"));
-      if (r.ru.requested) notes.push(r.ru.applied ? t("nl_note_expat") : t("nl_note_expat_no", { t: g(r.ru.taxableAnnual), n: ge(r.ru.norm / 100) }));
+      var ge0 = function (e) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(e); };
+      if (r.ru.requested) notes.push(r.ru.applied ? t("nl_note_expat", { p: pc0(r.ru.requested), x: ge0(r.ru.maxY / 100) }) : t("nl_note_expat_no", { t: g(r.ru.taxableAnnual), n: ge(r.ru.norm / 100) }));
+      if (r.ru.requested && yr === 2027) notes.push(t("nl_note_x27"));
       if (r.hol) notes.push(t("nl_note_holiday"));
       notes.push(t("nl_note_social"));
-      notes.push(t("nl_note_rules"));
+      notes.push(t("nl_note_rules", { y: yr }));
       notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
       out.innerHTML = h;
     }
@@ -12827,7 +12872,7 @@
     if (page === "salarynl") {
       var sl = CP.prefillNl;
       if (sl) { $("#nl-gross").value = sl.gross; $("#nl-holiday").value = sl.holiday; $("#nl-pension").value = sl.pension; $("#nl-expat").value = sl.expat; $("#nl-age").value = sl.age; }
-      bind(["nl-gross", "nl-holiday", "nl-pension", "nl-expat", "nl-age", "nl-credit"], SalaryNL.render);
+      bind(["nl-yr", "nl-gross", "nl-holiday", "nl-pension", "nl-expat", "nl-old", "nl-age", "nl-credit"], SalaryNL.render);
       SalaryNL.render();
     }
     if (page === "salarybe") {
