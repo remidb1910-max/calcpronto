@@ -6411,6 +6411,109 @@
     }
   };
 
+  // ------------------------------------------------------------ Canada: tax on a capital gain (2026)
+  // Same rules as the cgca engine of the CalcPronto AI tools (texts read on 23 December 2026): capital gain = proceeds −
+  // (adjusted cost base + outlays); principal residence: taxable part = gain × (years owned − (1 + years designated)) ÷
+  // years owned, rounded down to the cent (none when 1 + designated ≥ owned; a loss on a home is not counted); losses of
+  // the year against the gains of the year; taxable capital gain = half of the net gain (to the cent, half up); net
+  // capital losses of other years up to the taxable capital gain; income tax with and without the taxable amount by
+  // SalaryCA.core, the gain and the other income being a negative factor F (added to the taxable income, no
+  // contributions). Amounts in cents (Number; products stay below 2^53).
+  var CgtCA = {
+    MAXS: 10000000, MAX: 100000000, TABLE: [5000, 10000, 25000, 50000, 100000, 250000, 500000],
+    idiv: function (n, d) { var q = Math.floor(n / d); if (q * d > n) q -= 1; else if ((q + 1) * d <= n) q += 1; return q; },   // n >= 0
+    rdiv: function (n, d) { var q = CgtCA.idiv(n, d), r = n - q * d; return q + (2 * r >= d ? 1 : 0); },
+    tcg: function (net) { return net > 0 ? CgtCA.rdiv(net, 2) : 0; },
+    ncl: function (net) { return net < 0 ? CgtCA.rdiv(-net, 2) : 0; },
+    pct: function (part, whole) { return whole <= 0 || part <= 0 ? 0 : CgtCA.rdiv(part * 10000, whole); },   // hundredths of a %
+    tax: function (prov, s, extra) {
+      var r = SalaryCA.core(prov, BigInt(s), BigInt(-extra));
+      return { fed: Number(r.fed), prov: Number(r.prov), total: Number(r.tax), A: Number(r.A), I: r.I !== undefined ? Number(r.I) : null };
+    },
+    home: function (gain, owned, des) {
+      var b = 1 + des, taxable = gain <= 0 || b >= owned ? 0 : CgtCA.idiv(gain * (owned - b), owned);
+      return { b: b, owned: owned, des: des, taxable: taxable, exempt: Math.max(0, gain) - taxable, num: Math.min(b, owned) };
+    },
+    gl: function (sale, pr, og, cl, prior) {
+      var counted = pr ? pr.taxable : Math.max(0, sale), saleLoss = pr ? 0 : Math.max(0, -sale);
+      var gains = counted + og, losses = cl + saleLoss, net = gains - losses, tcg = CgtCA.tcg(net), used = Math.min(prior, tcg);
+      return { counted: counted, saleLoss: saleLoss, gains: gains, losses: losses, lossesUsed: Math.min(losses, gains), net: net, tcg: tcg,
+               ncl: CgtCA.ncl(net), priorUsed: used, priorLeft: prior - used, added: tcg - used };
+    },
+    onGain: function (prov, s, oi, added) {
+      var t0 = CgtCA.tax(prov, s, oi), t1 = CgtCA.tax(prov, s, oi + added);
+      return { t0: t0, t1: t1, fed: t1.fed - t0.fed, prov: t1.prov - t0.prov, total: t1.total - t0.total };
+    },
+    // o: {prov, salary, other, proceeds, acb, outlays, home (bool), owned, des, gains, losses, prior}: cents and years
+    compute: function (o) {
+      var C = CgtCA, sale = o.proceeds - (o.acb + o.outlays), pr = o.home ? C.home(sale, o.owned, o.des) : null;
+      var g = C.gl(sale, pr, o.gains, o.losses, o.prior), t = C.onGain(o.prov, o.salary, o.other, g.added);
+      var more = C.gl(sale, pr, o.gains + 100000, o.losses, o.prior), next = C.onGain(o.prov, o.salary, o.other, more.added).total - t.total;
+      var netPos = Math.max(0, g.net), base = C.tax(o.prov, o.salary, o.other).total, rows = [];
+      C.TABLE.forEach(function (d) {
+        var gc = d * 100, tc = C.tcg(gc), tx = C.tax(o.prov, o.salary, o.other + tc).total - base;
+        rows.push({ gain: gc, taxable: tc, tax: tx, rate: C.pct(tx, gc), after: gc - tx });
+      });
+      return { sale: sale, pr: pr, g: g, t: t, next: next, net: netPos, rate: C.pct(t.total, netPos), after: netPos - t.total, rows: rows };
+    },
+    amount: function (id, max) {             // cents (0 if empty), NaN if invalid
+      var p = SalaryCA.parse($(id).value);
+      if (p.s === "") return 0;
+      var c = Math.round(p.v * 100);
+      if (!isFinite(p.v) || p.v < 0 || p.v > (max || CgtCA.MAX) || Math.abs(p.v * 100 - c) > 1e-6) return NaN;
+      return c;
+    },
+    years: function (id, min) { var s = $(id).value.trim(); if (!/^\d{1,3}$/.test(s)) return NaN; var n = parseInt(s, 10); return n >= min && n <= 100 ? n : NaN; },
+    render: function () {
+      var C = CgtCA, out = $("#result"), prov = $("#gc-prov").value;
+      if (SalaryCA.ORDER.indexOf(prov) < 0) prov = "ON";
+      if (["#gc-proceeds", "#gc-gains", "#gc-losses"].every(function (id) { return $(id).value.trim() === ""; })) { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var o = { prov: prov, salary: C.amount("#gc-salary", C.MAXS), other: C.amount("#gc-other"), proceeds: C.amount("#gc-proceeds"), acb: C.amount("#gc-acb"),
+                outlays: C.amount("#gc-outlays"), gains: C.amount("#gc-gains"), losses: C.amount("#gc-losses"), prior: C.amount("#gc-prior"),
+                home: $("#gc-home").value === "yes", owned: 0, des: 0 };
+      if ([o.salary, o.other, o.proceeds, o.acb, o.outlays, o.gains, o.losses, o.prior].some(function (v) { return !isFinite(v); })) { out.innerHTML = "<p class='hint'>" + esc(t("gc_err_amount")) + "</p>"; return; }
+      if (o.home) {
+        o.owned = C.years("#gc-owned", 1); o.des = C.years("#gc-designated", 0);
+        if (!isFinite(o.owned) || !isFinite(o.des) || o.des > o.owned) { out.innerHTML = "<p class='hint'>" + esc(t("gc_err_years")) + "</p>"; return; }
+      }
+      var r = C.compute(o), qc = prov === "QC", name = t("ca_p_" + prov), g = r.g;
+      var CAD = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "CAD" });
+      var m = function (c) { return CAD.format(c / 100); }, neg = function (c) { return "− " + m(c); };
+      var pc = function (h) { return fmt(h / 100, 2) + (CP.lang === "en" ? "%" : " %"); };
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var h = "<div class='big'><span>" + esc(t("gc_big")) + "</span><strong>" + m(r.t.total) + "</strong></div>";
+      if (r.net > 0) h += "<p class='small' id='gc-share'>" + esc(t("gc_share", { p: pc(r.rate), a: m(r.after) })) + "</p>";
+      if (o.proceeds || o.acb || o.outlays) h += kv("sale", t(r.sale < 0 ? "gc_r_loss" : "gc_r_gain"), m(Math.abs(r.sale)));
+      if (r.pr && r.pr.exempt > 0) h += kv("exempt", t("gc_r_exempt"), neg(r.pr.exempt));
+      if (o.gains || o.losses) h += kv("gains", t("gc_r_gains"), m(g.gains));
+      if (g.losses) h += kv("losses", t("gc_r_losses"), neg(g.lossesUsed));
+      h += kv("net", t("gc_r_net"), m(r.net)) + kv("taxable", t("gc_r_taxable"), m(g.tcg));
+      if (o.prior) h += kv("prior", t("gc_r_prior"), neg(g.priorUsed));
+      h += kv("fed", t(qc ? "gc_r_fed_qc" : "gc_r_fed"), m(r.t.fed));
+      h += kv("prov", t(qc ? "gc_r_prov_qc" : "gc_r_prov", { p: name }), m(r.t.prov));
+      h += kv("total", t("gc_r_total"), m(r.t.total), "total");
+      h += kv("before", t("gc_r_before"), m(r.t.t0.total)) + kv("after", t("gc_r_after"), m(r.t.t1.total)) + kv("next", t("gc_r_next"), m(r.next));
+      h += chart([{ l: t("gc_ch_after"), v: r.after }, { l: t("ch_tax"), v: r.t.total }]);
+      if (r.pr) {
+        if (r.sale > 0 && r.pr.taxable > 0) h += "<p class='small' id='gc-home-note'>" + esc(t("gc_home_note", { d: String(r.pr.des), o: String(r.pr.owned), e: m(r.pr.exempt), t: m(r.pr.taxable) })) + "</p>";
+        else if (r.sale > 0) h += "<p class='small' id='gc-home-note'>" + esc(t("gc_home_full", { e: m(r.pr.exempt) })) + "</p>";
+        else if (r.sale < 0) h += "<p class='small' id='gc-home-note'>" + esc(t("gc_home_loss")) + "</p>";
+      }
+      if (g.ncl) h += "<p class='small' id='gc-ncl'>" + esc(t("gc_ncl", { x: m(g.ncl) })) + "</p>";
+      if (o.prior) h += "<p class='small' id='gc-prior-left'>" + esc(t("gc_prior_left", { x: m(g.priorLeft) })) + "</p>";
+      var row = function (cells, th) { var tag = th ? "th" : "td"; return "<tr>" + cells.map(function (c) { return "<" + tag + ">" + c + "</" + tag + ">"; }).join("") + "</tr>"; };
+      h += "<h3>" + esc(t("gc_h_table")) + "</h3><div class='table-wrap'><table class='data' id='gc-tab'><thead>";
+      h += row([esc(t("gc_col_gain")), esc(t("gc_col_taxable")), esc(t("gc_col_tax")), esc(t("gc_col_rate")), esc(t("gc_col_after"))], true) + "</thead><tbody>";
+      r.rows.forEach(function (x) { h += row([m(x.gain), m(x.taxable), m(x.tax), pc(x.rate), m(x.after)]); });
+      h += "</tbody></table></div>";
+      var notes = [t("gc_note_rule"), t("gc_note_method")];
+      if (o.home) notes.push(t("gc_note_home"));
+      notes.push(t("gc_note_scope"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK self-employed (sole trader) tax 2026/27
   // Same rules as the selfemployeduk engine of the CalcPronto AI tools (texts read on 17 December 2026): profit =
   // turnover minus the expenses, or minus the £1,000 trading allowance (never more than the turnover; « best »: the
@@ -13268,6 +13371,10 @@
       bind(["rs-prov", "rs-salary", "rs-contrib", "rs-limit", "rs-earned", "rs-pa", "rs-unused", "rs-age"], Rrsp.render);
       Rrsp.render();
     }
+    if (page === "cgca" && SalaryCA.ok) {
+      bind(["gc-prov", "gc-salary", "gc-other", "gc-proceeds", "gc-acb", "gc-outlays", "gc-home", "gc-owned", "gc-designated", "gc-gains", "gc-losses", "gc-prior"], CgtCA.render);
+      CgtCA.render();
+    }
     if (page === "preavisbe") {
       bind(["pb-who", "pb-start", "pb-sent", "pb-method", "pb-pension", "pb-salary", "pb-13", "pb-dp", "pb-extra", "pb-medical"], PreavisBE.render);
       PreavisBE.render();
@@ -13451,6 +13558,6 @@
     }
   }
 
-  window.CalcPronto = { Abfindung: Abfindung, Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, CgtUK: CgtUK, ErbStDE: ErbStDE, Rrsp: Rrsp, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { Abfindung: Abfindung, Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, CgtUK: CgtUK, ErbStDE: ErbStDE, Rrsp: Rrsp, CgtCA: CgtCA, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasse sulle plusvalenze in Canada — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=7f88ccad">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Tasse sulle plusvalenze in Canada</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+<form class="calc" onsubmit="return false">
+  <label for="gc-prov">Provincia o territorio (al 31 dicembre 2026)</label>
+  <select id="gc-prov"><option value="AB">Alberta</option><option value="BC">Columbia Britannica</option><option value="MB">Manitoba</option><option value="NB">Nuovo Brunswick</option><option value="NL">Terranova e Labrador</option><option value="NS">Nuova Scozia</option><option value="NT">Territori del Nord-Ovest</option><option value="NU">Nunavut</option><option value="ON" selected>Ontario</option><option value="PE">Isola del Principe Edoardo</option><option value="QC">Québec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select>
+  <label for="gc-salary">Reddito da lavoro 2026 (CA$)</label>
+  <input id="gc-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Stipendio lordo; CPP/QPP ed EI sono calcolati su di esso. 0 se nessuno.</p>
+  <label for="gc-other">Altri redditi imponibili 2026 (CA$, facoltativo)</label>
+  <input id="gc-other" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Interessi, pensione, affitti netti…: si aggiungono al reddito senza contributi.</p>
+  <label for="gc-proceeds">Prezzo di vendita (CA$)</label>
+  <input id="gc-proceeds" inputmode="decimal" autocomplete="off" value="150000">
+  <label for="gc-acb">Costo fiscale rettificato (CA$)</label>
+  <input id="gc-acb" inputmode="decimal" autocomplete="off" value="100000">
+  <p class="small">Prezzo d&#39;acquisto più spese d&#39;acquisto (commissioni, spese legali) e migliorie.</p>
+  <label for="gc-outlays">Spese di vendita (CA$, facoltativo)</label>
+  <input id="gc-outlays" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Commissioni, spese legali, agente immobiliare…</p>
+  <label for="gc-home">Questo bene era la mia residenza principale</label>
+  <select id="gc-home"><option value="no" selected>No</option><option value="yes">Sì</option></select>
+  <label for="gc-owned">Anni di proprietà</label>
+  <input id="gc-owned" inputmode="numeric" autocomplete="off" value="">
+  <label for="gc-designated">Anni designati come residenza principale</label>
+  <input id="gc-designated" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Anni d&#39;imposta terminati dopo l&#39;acquisto, compreso quello della vendita. Parte esente = plusvalenza × (1 + anni designati) ÷ anni di proprietà.</p>
+  <details class="more">
+    <summary>Altre plusvalenze e minusvalenze 2026 (facoltativo)</summary>
+    <label for="gc-gains">Altre plusvalenze 2026 (CA$)</label>
+    <input id="gc-gains" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-losses">Minusvalenze 2026 (CA$)</label>
+    <input id="gc-losses" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-prior">Minusvalenze nette di altri anni (CA$)</label>
+    <input id="gc-prior" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Importo dell&#39;avviso di accertamento (già al 50 %).</p>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/tasse-plusvalenze-canada/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/tasse-plusvalenze-canada/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo, regole verificate il 23/12/2026 (canada.ca, revenuquebec.ca, laws-lois.justice.gc.ca), per un residente in Canada che chiede solo gli importi personali di base. L&#39;esenzione a vita, l&#39;imposta minima alternativa, altri crediti e le prestazioni legate al reddito netto possono cambiare il risultato. Non è una consulenza fiscale né d&#39;investimento.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "CAD", "page": "cgca", "base": "/"};</script>
+<script src="/js/t-it.js?v=7f88ccad" defer></script>
+<script src="/js/calc.js?v=7f88ccad" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

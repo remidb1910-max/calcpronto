@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impuesto sobre las ganancias de capital en Canadá — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=7f88ccad">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impuesto sobre las ganancias de capital en Canadá</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="gc-prov">Provincia o territorio (a 31 de diciembre de 2026)</label>
+  <select id="gc-prov"><option value="AB">Alberta</option><option value="BC">Columbia Británica</option><option value="MB">Manitoba</option><option value="NB">Nuevo Brunswick</option><option value="NL">Terranova y Labrador</option><option value="NS">Nueva Escocia</option><option value="NT">Territorios del Noroeste</option><option value="NU">Nunavut</option><option value="ON" selected>Ontario</option><option value="PE">Isla del Príncipe Eduardo</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukón</option></select>
+  <label for="gc-salary">Rendimientos del trabajo 2026 (CAD)</label>
+  <input id="gc-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Salario bruto; el CPP/QPP y el EI se calculan sobre él. 0 si no hay.</p>
+  <label for="gc-other">Otras rentas imponibles 2026 (CAD, opcional)</label>
+  <input id="gc-other" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Intereses, pensión, alquiler neto…: se suman a la renta sin cotizaciones.</p>
+  <label for="gc-proceeds">Precio de venta (CAD)</label>
+  <input id="gc-proceeds" inputmode="decimal" autocomplete="off" value="150000">
+  <label for="gc-acb">Coste de adquisición ajustado (CAD)</label>
+  <input id="gc-acb" inputmode="decimal" autocomplete="off" value="100000">
+  <p class="small">Precio de compra más gastos de adquisición (comisiones, honorarios) y mejoras.</p>
+  <label for="gc-outlays">Gastos de venta (CAD, opcional)</label>
+  <input id="gc-outlays" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Comisiones, honorarios, agente inmobiliario…</p>
+  <label for="gc-home">Este bien era mi vivienda principal</label>
+  <select id="gc-home"><option value="no" selected>No</option><option value="yes">Sí</option></select>
+  <label for="gc-owned">Años de propiedad</label>
+  <input id="gc-owned" inputmode="numeric" autocomplete="off" value="">
+  <label for="gc-designated">Años designados como vivienda principal</label>
+  <input id="gc-designated" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Años fiscales terminados tras la compra, incluido el de la venta. Parte exenta = ganancia × (1 + años designados) ÷ años de propiedad.</p>
+  <details class="more">
+    <summary>Otras ganancias y pérdidas de 2026 (opcional)</summary>
+    <label for="gc-gains">Otras ganancias de capital de 2026 (CAD)</label>
+    <input id="gc-gains" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-losses">Pérdidas de capital de 2026 (CAD)</label>
+    <input id="gc-losses" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-prior">Pérdidas netas de capital de otros años (CAD)</label>
+    <input id="gc-prior" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Importe de tu notificación de liquidación (ya al 50 %).</p>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-ganancias-capital-canada/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-ganancias-capital-canada/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo, normas verificadas el 23/12/2026 (canada.ca, revenuquebec.ca, laws-lois.justice.gc.ca), para un residente en Canadá que solo aplica los mínimos personales. La exención vitalicia, el impuesto mínimo alternativo, otros créditos y las prestaciones que dependen de la renta neta pueden cambiar el resultado. No es asesoramiento fiscal ni de inversión.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "CAD", "page": "cgca", "base": "/"};</script>
+<script src="/js/t-es.js?v=7f88ccad" defer></script>
+<script src="/js/calc.js?v=7f88ccad" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

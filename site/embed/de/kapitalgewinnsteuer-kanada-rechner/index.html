@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kapitalgewinnsteuer Kanada: Rechner — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=7f88ccad">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Kapitalgewinnsteuer Kanada: Rechner</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="gc-prov">Provinz oder Territorium (am 31. Dezember 2026)</label>
+  <select id="gc-prov"><option value="AB">Alberta</option><option value="BC">British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Neufundland und Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Nordwest-Territorien</option><option value="NU">Nunavut</option><option value="ON" selected>Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Québec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select>
+  <label for="gc-salary">Arbeitseinkommen 2026 (CA$)</label>
+  <input id="gc-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Bruttogehalt; CPP/QPP und EI werden darauf berechnet. 0, wenn keines.</p>
+  <label for="gc-other">Andere steuerpflichtige Einkünfte 2026 (CA$, optional)</label>
+  <input id="gc-other" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Zinsen, Rente, Netto-Mieteinkünfte…: ohne Sozialabgaben zum Einkommen addiert.</p>
+  <label for="gc-proceeds">Verkaufspreis (CA$)</label>
+  <input id="gc-proceeds" inputmode="decimal" autocomplete="off" value="150000">
+  <label for="gc-acb">Anschaffungskosten (adjusted cost base, CA$)</label>
+  <input id="gc-acb" inputmode="decimal" autocomplete="off" value="100000">
+  <p class="small">Kaufpreis plus Erwerbskosten (Provisionen, Anwaltskosten) und Verbesserungen.</p>
+  <label for="gc-outlays">Verkaufskosten (CA$, optional)</label>
+  <input id="gc-outlays" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Provisionen, Anwaltskosten, Makler…</p>
+  <label for="gc-home">Diese Immobilie war mein Hauptwohnsitz</label>
+  <select id="gc-home"><option value="no" selected>Nein</option><option value="yes">Ja</option></select>
+  <label for="gc-owned">Besitzjahre</label>
+  <input id="gc-owned" inputmode="numeric" autocomplete="off" value="">
+  <label for="gc-designated">Als Hauptwohnsitz bestimmte Jahre</label>
+  <input id="gc-designated" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Steuerjahre nach dem Kauf, Verkaufsjahr eingeschlossen. Steuerfrei = Gewinn × (1 + bestimmte Jahre) ÷ Besitzjahre.</p>
+  <details class="more">
+    <summary>Weitere Gewinne und Verluste 2026 (optional)</summary>
+    <label for="gc-gains">Weitere Kapitalgewinne 2026 (CA$)</label>
+    <input id="gc-gains" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-losses">Kapitalverluste 2026 (CA$)</label>
+    <input id="gc-losses" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-prior">Netto-Kapitalverluste anderer Jahre (CA$)</label>
+    <input id="gc-prior" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Betrag aus Ihrem Steuerbescheid (bereits zu 50 %).</p>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/kapitalgewinnsteuer-kanada-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/kapitalgewinnsteuer-kanada-rechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 23/12/2026 (canada.ca, revenuquebec.ca, laws-lois.justice.gc.ca), für in Kanada ansässige Personen, die nur die Grundfreibeträge geltend machen. Die lebenslange Befreiung, die alternative Mindeststeuer, andere Steuergutschriften und einkommensabhängige Leistungen können das Ergebnis ändern. Keine Steuer- oder Anlageberatung.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "CAD", "page": "cgca", "base": "/"};</script>
+<script src="/js/t-de.js?v=7f88ccad" defer></script>
+<script src="/js/calc.js?v=7f88ccad" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canada Capital Gains Tax Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=7f88ccad">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Canada Capital Gains Tax Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="gc-prov">Province or territory (on December 31, 2026)</label>
+  <select id="gc-prov"><option value="AB">Alberta</option><option value="BC">British Columbia</option><option value="MB">Manitoba</option><option value="NB">New Brunswick</option><option value="NL">Newfoundland and Labrador</option><option value="NS">Nova Scotia</option><option value="NT">Northwest Territories</option><option value="NU">Nunavut</option><option value="ON" selected>Ontario</option><option value="PE">Prince Edward Island</option><option value="QC">Quebec</option><option value="SK">Saskatchewan</option><option value="YT">Yukon</option></select>
+  <label for="gc-salary">Employment income 2026 (CA$)</label>
+  <input id="gc-salary" inputmode="decimal" autocomplete="off" value="80000">
+  <p class="small">Gross salary; CPP/QPP and EI are computed on it. 0 if none.</p>
+  <label for="gc-other">Other taxable income 2026 (CA$, optional)</label>
+  <input id="gc-other" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Interest, pension, net rental income…: added to your income without payroll contributions.</p>
+  <label for="gc-proceeds">Selling price (CA$)</label>
+  <input id="gc-proceeds" inputmode="decimal" autocomplete="off" value="150000">
+  <label for="gc-acb">Adjusted cost base (CA$)</label>
+  <input id="gc-acb" inputmode="decimal" autocomplete="off" value="100000">
+  <p class="small">Purchase price plus acquisition costs (commissions, legal fees) and capital improvements.</p>
+  <label for="gc-outlays">Selling costs (CA$, optional)</label>
+  <input id="gc-outlays" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Commissions, legal fees, real estate agent…</p>
+  <label for="gc-home">This property was my principal residence</label>
+  <select id="gc-home"><option value="no" selected>No</option><option value="yes">Yes</option></select>
+  <label for="gc-owned">Years owned</label>
+  <input id="gc-owned" inputmode="numeric" autocomplete="off" value="">
+  <label for="gc-designated">Years designated as principal residence</label>
+  <input id="gc-designated" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Tax years ending after the purchase, the year of sale included. Exempt part = gain × (1 + years designated) ÷ years owned.</p>
+  <details class="more">
+    <summary>Other gains and losses of 2026 (optional)</summary>
+    <label for="gc-gains">Other capital gains of 2026 (CA$)</label>
+    <input id="gc-gains" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-losses">Capital losses of 2026 (CA$)</label>
+    <input id="gc-losses" inputmode="decimal" autocomplete="off" value="">
+    <label for="gc-prior">Net capital losses of other years (CA$)</label>
+    <input id="gc-prior" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Amount on your notice of assessment (already at 50%).</p>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/canada-capital-gains-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/canada-capital-gains-tax-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation, rules checked on 23/12/2026 (canada.ca, revenuquebec.ca, laws-lois.justice.gc.ca), for an individual resident in Canada who claims only the basic personal amounts. The lifetime capital gains exemption, the alternative minimum tax, other credits and benefits that depend on net income can change the result. This is neither tax nor investment advice.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "CAD", "page": "cgca", "base": "/"};</script>
+<script src="/js/t-en.js?v=7f88ccad" defer></script>
+<script src="/js/calc.js?v=7f88ccad" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
