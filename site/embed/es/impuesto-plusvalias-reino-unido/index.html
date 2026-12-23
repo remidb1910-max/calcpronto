@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impuesto sobre plusvalías en Reino Unido — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=eb247b60">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Impuesto sobre plusvalías en Reino Unido</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="cgt-income">Ingresos 2026/27 antes de la Personal Allowance (£)</label>
+  <input id="cgt-income" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Salario, pensiones, beneficio de autónomo, alquileres, intereses y dividendos del 6 de abril de 2026 al 5 de abril de 2027. 0 si no hay.</p>
+  <label for="cgt-gains">Ganancias en acciones, fondos, cripto y otros bienes (£)</label>
+  <input id="cgt-gains" inputmode="decimal" autocomplete="off" value="20000">
+  <p class="small">Total de las ganancias del año, cada una = precio de venta menos precio de compra y gastos.</p>
+  <label for="cgt-property">Ganancias en inmuebles residenciales del Reino Unido que nunca fueron tu vivienda (£)</label>
+  <input id="cgt-property" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Piso alquilado, segunda residencia… Mismos tipos, pero declaración y pago en 60 días.</p>
+  <label for="cgt-losses">Pérdidas de 2026/27 (£)</label>
+  <input id="cgt-losses" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Pérdidas en bienes vendidos en el mismo año fiscal.</p>
+  <label for="cgt-bf">Pérdidas de años anteriores (£)</label>
+  <input id="cgt-bf" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Pérdidas no usadas ya declaradas al HMRC.</p>
+  <label for="cgt-badr">Ganancias con Business Asset Disposal Relief (£)</label>
+  <input id="cgt-badr" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Venta total o parcial de tu negocio, o de participaciones en tu sociedad comercial (al menos 5 %, 2 años).</p>
+  <label for="cgt-used">Business Asset Disposal Relief ya usada en años anteriores (£)</label>
+  <input id="cgt-used" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Ganancias por las que ya la pediste: el límite de por vida es de 1.000.000 £.</p>
+  <details class="more">
+    <summary>Venta de tu vivienda (opcional)</summary>
+    <label for="cgt-home">Ganancia en tu vivienda (£)</label>
+    <input id="cgt-home" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Solo si no fue tu vivienda habitual durante todo el tiempo.</p>
+    <label for="cgt-owned">Meses de propiedad</label>
+    <input id="cgt-owned" inputmode="numeric" autocomplete="off" value="">
+    <label for="cgt-lived">Meses como vivienda única o habitual</label>
+    <input id="cgt-lived" inputmode="numeric" autocomplete="off" value="">
+    <label for="cgt-after">Meses entre la mudanza y la venta</label>
+    <input id="cgt-after" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">0 si viviste allí hasta la venta.</p>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-plusvalias-reino-unido/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-plusvalias-reino-unido/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo, reglas verificadas el 23/12/2026 (gov.uk, legislation.gov.uk), para un particular residente en Inglaterra, Gales o Irlanda del Norte, a partir de las ganancias ya calculadas bien por bien, con la Personal Allowance estándar. No incluye contribuyentes escoceses, trusts, no residentes, aportaciones a pensiones, Gift Aid ni otras desgravaciones. Prevalece el cálculo del HMRC.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "GBP", "page": "cgtuk", "base": "/"};</script>
+<script src="/js/t-es.js?v=eb247b60" defer></script>
+<script src="/js/calc.js?v=eb247b60" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steuer auf Veräußerungsgewinne in Großbritannien — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=eb247b60">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Steuer auf Veräußerungsgewinne in Großbritannien</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
+<form class="calc" onsubmit="return false">
+  <label for="cgt-income">Einkommen 2026/27 vor der Personal Allowance (£)</label>
+  <input id="cgt-income" inputmode="decimal" autocomplete="off" value="45000">
+  <p class="small">Gehalt, Renten, Gewinn aus Selbstständigkeit, Mieten, Zinsen und Dividenden vom 6. April 2026 bis 5. April 2027. 0, wenn keines.</p>
+  <label for="cgt-gains">Gewinne aus Aktien, Fonds, Krypto und anderen Vermögenswerten (£)</label>
+  <input id="cgt-gains" inputmode="decimal" autocomplete="off" value="20000">
+  <p class="small">Summe der Gewinne des Jahres, jeweils Verkaufspreis minus Kaufpreis und Kosten.</p>
+  <label for="cgt-property">Gewinne aus britischen Wohnimmobilien, die nie Ihr Zuhause waren (£)</label>
+  <input id="cgt-property" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Vermietete Wohnung, Zweitwohnung … Gleiche Sätze, aber Meldung und Zahlung binnen 60 Tagen.</p>
+  <label for="cgt-losses">Verluste 2026/27 (£)</label>
+  <input id="cgt-losses" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Verluste aus Verkäufen im selben Steuerjahr.</p>
+  <label for="cgt-bf">Verlustvortrag aus früheren Jahren (£)</label>
+  <input id="cgt-bf" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Noch nicht genutzte, bei HMRC gemeldete Verluste.</p>
+  <label for="cgt-badr">Gewinne mit Business Asset Disposal Relief (£)</label>
+  <input id="cgt-badr" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Verkauf Ihres Unternehmens oder eines Teils davon oder von Anteilen an Ihrer Handelsgesellschaft (mindestens 5 %, 2 Jahre).</p>
+  <label for="cgt-used">In früheren Jahren genutzte Business Asset Disposal Relief (£)</label>
+  <input id="cgt-used" inputmode="decimal" autocomplete="off" value="">
+  <p class="small">Gewinne, für die Sie sie schon beantragt haben: Die Lebensgrenze beträgt 1.000.000 £.</p>
+  <details class="more">
+    <summary>Verkauf Ihrer Wohnung (optional)</summary>
+    <label for="cgt-home">Gewinn aus Ihrer Wohnung (£)</label>
+    <input id="cgt-home" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Nur wenn sie nicht während der ganzen Besitzzeit Ihr Hauptwohnsitz war.</p>
+    <label for="cgt-owned">Monate im Besitz</label>
+    <input id="cgt-owned" inputmode="numeric" autocomplete="off" value="">
+    <label for="cgt-lived">Monate als einziger oder Hauptwohnsitz</label>
+    <input id="cgt-lived" inputmode="numeric" autocomplete="off" value="">
+    <label for="cgt-after">Monate zwischen Auszug und Verkauf</label>
+    <input id="cgt-after" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">0, wenn Sie bis zum Verkauf dort wohnten.</p>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Ergebnis</h2>
+    <div id="result"><p class="hint">Füllen Sie die Felder aus, um das Ergebnis zu sehen.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/kapitalgewinnsteuer-uk-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/kapitalgewinnsteuer-uk-rechner/">Erklärungen und offizielle Quellen</a></p>
+  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 23/12/2026 (gov.uk, legislation.gov.uk), für eine in England, Wales oder Nordirland ansässige Person, auf Basis bereits je Vermögenswert ermittelter Gewinne, mit normaler Personal Allowance. Schottische Steuerpflichtige, Trusts, Nichtansässige, Rentenbeiträge, Gift Aid und andere Entlastungen sind nicht enthalten. Maßgeblich ist die Berechnung von HMRC.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "GBP", "page": "cgtuk", "base": "/"};</script>
+<script src="/js/t-de.js?v=eb247b60" defer></script>
+<script src="/js/calc.js?v=eb247b60" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
