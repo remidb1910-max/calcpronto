@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indemnización por despido en Irlanda — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=22ccc133">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indemnización por despido en Irlanda</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rx-start">Fecha de alta en la empresa</label>
+  <input id="rx-start" type="date" min="1940-01-01" max="2027-12-31" value="2009-09-01">
+  <label for="rx-end">Fecha del despido (último día de trabajo)</label>
+  <input id="rx-end" type="date" min="1940-01-01" max="2027-12-31" value="2026-11-30">
+  <label for="rx-pay">Salario bruto semanal habitual (€)</label>
+  <input id="rx-pay" inputmode="decimal" autocomplete="off" value="550">
+  <p class="small">Con primas y complementos regulares; salario mensual ÷ 4,33. Para la indemnización legal solo cuentan 600 € por semana.</p>
+  <label for="rx-dob">Fecha de nacimiento (opcional)</label>
+  <input id="rx-dob" type="date" min="1940-01-01" max="2027-12-31" value="">
+  <p class="small">El tiempo trabajado antes de los 16 años no cuenta.</p>
+  <label for="rx-nr">Días no computables (opcional)</label>
+  <input id="rx-nr" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Ausencias de los últimos 3 años por suspensión temporal (lay-off), huelga, enfermedad de más de 26 semanas o accidente laboral de más de 52 semanas.</p>
+  <details class="more" open>
+    <summary>Indemnización adicional de la empresa (ex gratia) y su impuesto</summary>
+    <label for="rx-lump">Indemnización adicional además de la legal (€)</label>
+    <input id="rx-lump" inputmode="decimal" autocomplete="off" value="60000">
+    <p class="small">Déjalo vacío si la empresa solo paga la indemnización legal.</p>
+    <label for="rx-avg">Salario anual medio de los últimos 3 años (€)</label>
+    <input id="rx-avg" inputmode="decimal" autocomplete="off" value="45000">
+    <p class="small">Toda la retribución imponible de los últimos 36 meses ÷ 3 (para el SCSB). Déjalo vacío para no calcular el SCSB.</p>
+    <label for="rx-pen">Capital de pensión exento, recibido o por recibir (€, opcional)</label>
+    <input id="rx-pen" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Su valor actual, según tu plan de pensiones; 0 si no tienes o has renunciado a él.</p>
+    <label for="rx-excess">¿Has obtenido más que la exención básica en los últimos 10 años?</label>
+    <select id="rx-excess"><option value="no" selected>No</option><option value="yes">Sí</option></select>
+    <label for="rx-prev">Exenciones ya usadas en indemnizaciones anteriores (€, opcional)</label>
+    <input id="rx-prev" inputmode="decimal" autocomplete="off" value="">
+    <label for="rx-brk">Días de excedencia o lay-off (opcional)</label>
+    <input id="rx-brk" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Se excluyen de los años completos de servicio para las exenciones fiscales.</p>
+    <label for="rx-income">Otros ingresos imponibles de 2026 (€)</label>
+    <input id="rx-income" inputmode="decimal" autocomplete="off" value="42000">
+    <p class="small">Salario del año (tras aportaciones a la pensión) y otros ingresos: la parte imponible se suma.</p>
+    <label for="rx-status">Situación fiscal</label>
+    <select id="rx-status"><option value="single" selected>Soltero</option><option value="single_parent">Familia monoparental</option><option value="married_one_income">Matrimonio o pareja civil, un solo ingreso</option></select>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Resultado</h2>
+    <div id="result"><p class="hint">Rellena los campos para ver el resultado.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/calculadora-indemnizacion-despido-irlanda/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/calculadora-indemnizacion-despido-irlanda/">Explicaciones y fuentes oficiales</a></p>
+  <p class="small">Cálculo orientativo, reglas verificadas el 24/12/2026 (gov.ie, revenue.ie). El salario semanal, la antigüedad computable y el capital de pensión se toman tal como los introduces; el impuesto sobre la parte imponible sigue los tipos de 2026 (soltero, familia monoparental o matrimonio con un ingreso). Prevalecen las decisiones del Ministerio y de Revenue. No es asesoramiento jurídico ni fiscal.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "redie", "base": "/"};</script>
+<script src="/js/t-es.js?v=22ccc133" defer></script>
+<script src="/js/calc.js?v=22ccc133" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

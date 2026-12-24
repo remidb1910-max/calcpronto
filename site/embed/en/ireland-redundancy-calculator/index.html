@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ireland Redundancy Calculator — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=22ccc133">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Ireland Redundancy Calculator</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculator</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rx-start">Start of employment</label>
+  <input id="rx-start" type="date" min="1940-01-01" max="2027-12-31" value="2009-09-01">
+  <label for="rx-end">Redundancy date (last day of employment)</label>
+  <input id="rx-end" type="date" min="1940-01-01" max="2027-12-31" value="2026-11-30">
+  <label for="rx-pay">Normal gross weekly pay (€)</label>
+  <input id="rx-pay" inputmode="decimal" autocomplete="off" value="550">
+  <p class="small">With regular bonuses and allowances; monthly pay ÷ 4.33. Only €600 a week counts for statutory redundancy.</p>
+  <label for="rx-dob">Date of birth (optional)</label>
+  <input id="rx-dob" type="date" min="1940-01-01" max="2027-12-31" value="">
+  <p class="small">Service before your 16th birthday does not count.</p>
+  <label for="rx-nr">Days not counted as service (optional)</label>
+  <input id="rx-nr" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Absences of the last 3 years for temporary lay-off, strike, illness over 26 weeks or occupational sick leave over 52 weeks.</p>
+  <details class="more" open>
+    <summary>Extra lump sum from your employer (ex gratia) and its tax</summary>
+    <label for="rx-lump">Extra lump sum on top of statutory redundancy (€)</label>
+    <input id="rx-lump" inputmode="decimal" autocomplete="off" value="60000">
+    <p class="small">Leave empty if your employer pays only the statutory amount.</p>
+    <label for="rx-avg">Average annual pay over the last 3 years (€)</label>
+    <input id="rx-avg" inputmode="decimal" autocomplete="off" value="45000">
+    <p class="small">All taxable pay of the last 36 months ÷ 3 (for the SCSB). Leave empty to skip the SCSB.</p>
+    <label for="rx-pen">Tax-free pension lump sum, received or due (€, optional)</label>
+    <input id="rx-pen" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Its present value, from your pension scheme; 0 if you have none or waived it.</p>
+    <label for="rx-excess">Relief above the basic exemption claimed in the last 10 years?</label>
+    <select id="rx-excess"><option value="no" selected>No</option><option value="yes">Yes</option></select>
+    <label for="rx-prev">Exemptions already used on earlier lump sums (€, optional)</label>
+    <input id="rx-prev" inputmode="decimal" autocomplete="off" value="">
+    <label for="rx-brk">Days of career break or lay-off (optional)</label>
+    <input id="rx-brk" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Excluded from the complete years of service used for the tax exemptions.</p>
+    <label for="rx-income">Other taxable income of 2026 (€)</label>
+    <input id="rx-income" inputmode="decimal" autocomplete="off" value="42000">
+    <p class="small">Salary of the year (after pension contributions) and other income: the taxable part is added to it.</p>
+    <label for="rx-status">Tax situation</label>
+    <select id="rx-status"><option value="single" selected>Single</option><option value="single_parent">Single parent</option><option value="married_one_income">Married or civil partners, one income</option></select>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Result</h2>
+    <div id="result"><p class="hint">Fill in the fields to see the result.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/ireland-redundancy-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/ireland-redundancy-calculator/">Explanations and official sources</a></p>
+  <p class="small">Indicative calculation, rules checked on 24/12/2026 (gov.ie, revenue.ie). The weekly wage, reckonable service and pension lump sum are taken as you enter them; the tax on the taxable part uses the 2026 rates (single, single parent or married with one income). The Department&#39;s and Revenue&#39;s decisions prevail. Not legal or tax advice.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "redie", "base": "/"};</script>
+<script src="/js/t-en.js?v=22ccc133" defer></script>
+<script src="/js/calc.js?v=22ccc133" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

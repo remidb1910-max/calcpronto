@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indennità di licenziamento in Irlanda — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=22ccc133">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indennità di licenziamento in Irlanda</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rx-start">Data di assunzione</label>
+  <input id="rx-start" type="date" min="1940-01-01" max="2027-12-31" value="2009-09-01">
+  <label for="rx-end">Data del licenziamento (ultimo giorno di lavoro)</label>
+  <input id="rx-end" type="date" min="1940-01-01" max="2027-12-31" value="2026-11-30">
+  <label for="rx-pay">Stipendio lordo settimanale abituale (€)</label>
+  <input id="rx-pay" inputmode="decimal" autocomplete="off" value="550">
+  <p class="small">Con premi e indennità regolari; stipendio mensile ÷ 4,33. Per l&#39;indennità legale contano solo 600 € a settimana.</p>
+  <label for="rx-dob">Data di nascita (facoltativa)</label>
+  <input id="rx-dob" type="date" min="1940-01-01" max="2027-12-31" value="">
+  <p class="small">Il servizio prima dei 16 anni non conta.</p>
+  <label for="rx-nr">Giorni non computabili (facoltativo)</label>
+  <input id="rx-nr" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Assenze degli ultimi 3 anni per sospensione (lay-off), sciopero, malattia oltre 26 settimane o infortunio sul lavoro oltre 52 settimane.</p>
+  <details class="more" open>
+    <summary>Indennità aggiuntiva del datore di lavoro (ex gratia) e relativa imposta</summary>
+    <label for="rx-lump">Indennità aggiuntiva oltre a quella legale (€)</label>
+    <input id="rx-lump" inputmode="decimal" autocomplete="off" value="60000">
+    <p class="small">Lascia vuoto se il datore di lavoro paga solo l&#39;indennità legale.</p>
+    <label for="rx-avg">Stipendio annuo medio degli ultimi 3 anni (€)</label>
+    <input id="rx-avg" inputmode="decimal" autocomplete="off" value="45000">
+    <p class="small">Tutta la retribuzione imponibile degli ultimi 36 mesi ÷ 3 (per lo SCSB). Lascia vuoto per non calcolare lo SCSB.</p>
+    <label for="rx-pen">Capitale pensionistico esente, ricevuto o spettante (€, facoltativo)</label>
+    <input id="rx-pen" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Il suo valore attuale, indicato dal fondo pensione; 0 se non ne hai o vi hai rinunciato.</p>
+    <label for="rx-excess">Hai ottenuto più dell&#39;esenzione di base negli ultimi 10 anni?</label>
+    <select id="rx-excess"><option value="no" selected>No</option><option value="yes">Sì</option></select>
+    <label for="rx-prev">Esenzioni già usate su indennità precedenti (€, facoltativo)</label>
+    <input id="rx-prev" inputmode="decimal" autocomplete="off" value="">
+    <label for="rx-brk">Giorni di aspettativa o lay-off (facoltativo)</label>
+    <input id="rx-brk" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Esclusi dagli anni completi di servizio usati per le esenzioni fiscali.</p>
+    <label for="rx-income">Altri redditi imponibili del 2026 (€)</label>
+    <input id="rx-income" inputmode="decimal" autocomplete="off" value="42000">
+    <p class="small">Stipendio dell&#39;anno (dopo i contributi pensionistici) e altri redditi: la parte imponibile si aggiunge.</p>
+    <label for="rx-status">Situazione fiscale</label>
+    <select id="rx-status"><option value="single" selected>Single</option><option value="single_parent">Genitore solo</option><option value="married_one_income">Coniugati o uniti civilmente, un reddito</option></select>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Risultato</h2>
+    <div id="result"><p class="hint">Compila i campi per vedere il risultato.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/calcolo-indennita-licenziamento-irlanda/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/calcolo-indennita-licenziamento-irlanda/">Spiegazioni e fonti ufficiali</a></p>
+  <p class="small">Calcolo indicativo, regole verificate il 24/12/2026 (gov.ie, revenue.ie). Stipendio settimanale, anzianità computabile e capitale pensionistico sono presi come inseriti; l&#39;imposta sulla parte imponibile segue le aliquote 2026 (single, genitore solo o coniugati con un reddito). Prevalgono le decisioni del Ministero e di Revenue. Non è una consulenza legale o fiscale.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "redie", "base": "/"};</script>
+<script src="/js/t-it.js?v=22ccc133" defer></script>
+<script src="/js/calc.js?v=22ccc133" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>

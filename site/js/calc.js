@@ -6514,6 +6514,135 @@
     }
   };
 
+  // ------------------------------------------------------------ Irish redundancy (statutory lump sum, tax on ex gratia pay)
+  // Same rules as the redundancyie engine of the CalcPronto AI tools (texts read on 24 December 2026): statutory
+  // redundancy = (2 × years + 1) weeks × weekly pay capped at 600 EUR, years = days from start to redundancy, both
+  // included, less non-reckonable days and days before the 16th birthday, ÷ 365 to two decimals (half up); 104 weeks
+  // of continuous employment and age 16. Ex gratia: tax-free up to the largest of 10,160 + 765 × complete years
+  // (+ 10,000 − pension lump sum unless relief above the basic exemption in the last 10 years) and the SCSB (average
+  // pay × years ÷ 15 − pension lump sum capped at 200,000), within 200,000 for life less earlier exemptions; the rest
+  // is taxed with SalaryIE's 2026 bands, credits and USC (income tax and USC with and without it, no PRSI).
+  // Integers: cents and day numbers.
+  var RedIE = {
+    CAP: 60000, BASIC: 1016000, PER: 76500, INC: 1000000, LIFE: 20000000, RCS_CAP: 20000000, MAXW: 10000000, MAX: 10000000000,
+    MAXI: 1000000000, TABLE: [2, 5, 10, 15, 20, 25, 30], MIN: dayNum("1940-01-01"), MAXD: dayNum("2027-12-31"),
+    rhu: function (n, d) { return SalaryIE.rhu(n, d); },
+    ymd: function (n) { var d = new Date(n * 86400000); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]; },
+    addYears: function (n, k) { var p = RedIE.ymd(n); return Math.round(Date.UTC(p[0] + k, p[1], p[2]) / 86400000); },   // 29 Feb → 1 Mar
+    years: function (s, e, excl) {
+      var s2 = s + excl, after = e + 1;
+      if (s2 >= after) return 0;
+      var k = RedIE.ymd(after)[0] - RedIE.ymd(s2)[0];
+      while (k > 0 && RedIE.addYears(s2, k) > after) k--;
+      return k;
+    },
+    notice: function (s, e) {
+      var days = e - s + 1, y = RedIE.years(s, e, 0), w = 0;
+      if (days >= 91) w = 1;
+      [[2, 2], [5, 4], [10, 6], [15, 8]].forEach(function (x) { if (y >= x[0]) w = x[1]; });
+      return w;
+    },
+    statutory: function (s, e, weekly, dob, nr) {
+      var R = RedIE, employed = e - s + 1, from = s, under = 0, b16 = dob === null ? null : R.addYears(dob, 16);
+      if (b16 !== null && b16 > s) { from = Math.min(b16, e + 1); under = from - s; }
+      var days = employed - under;
+      if (nr > days) return null;
+      days -= nr;
+      var y100 = R.rhu(days * 100, 365), w100 = 2 * y100 + 100, capped = Math.min(weekly, R.CAP), amount = R.rhu(w100 * capped, 100);
+      var weeksEmp = Math.floor(employed / 7), reasons = [];
+      if (weeksEmp < 104) reasons.push("weeks");
+      if (b16 !== null && e < b16) reasons.push("age");
+      return { employed: employed, under: under, days: days, years: Math.floor(days / 365), extra: days % 365, y100: y100, w100: w100,
+               weekly: weekly, capped: capped, isCapped: weekly > R.CAP, ifEligible: amount, eligible: !reasons.length,
+               amount: reasons.length ? 0 : amount, reasons: reasons, weeksEmp: weeksEmp, notice: R.notice(s, e) };
+    },
+    exemptions: function (years, avg, rcs, excess, prev) {
+      var R = RedIE, basic = R.BASIC + R.PER * years, inc = excess ? 0 : Math.max(0, R.INC - rcs), bt = basic + inc;
+      var scsb = avg === null ? null : Math.max(0, R.rhu(avg * years, 15) - Math.min(rcs, R.RCS_CAP));
+      var best = scsb === null || scsb <= bt ? bt : scsb, method = scsb !== null && scsb > bt ? "scsb" : (inc > 0 ? "basic_increased" : "basic");
+      var left = Math.max(0, R.LIFE - prev);
+      return { basic: basic, inc: inc, bt: bt, scsb: scsb, best: best, method: method, left: left, capped: best > left, avail: Math.min(best, left) };
+    },
+    yearTax: function (total, status) {
+      var E = SalaryIE, band = E.BAND[status], std = Math.min(total, band), high = Math.max(0, total - band);
+      var gt = E.rhu(std * 20, 100) + E.rhu(high * 40, 100);
+      var cr = E.PERSONAL[status] + Math.min(E.EMPLOYEE, E.rhu(total * 20, 100)) + (status === "single_parent" ? E.SPCCC : 0);
+      return { it: Math.max(0, gt - cr), usc: E.usc(total, false).total };
+    },
+    tax: function (taxable, income, status) {
+      var a = RedIE.yearTax(income, status), b = RedIE.yearTax(income + taxable, status), it = b.it - a.it, u = b.usc - a.usc;
+      return { it: it, usc: u, total: it + u, rate: taxable ? RedIE.rhu((it + u) * 10000, taxable) : 0 };
+    },
+    // o: {s, e, dob (day numbers, dob null if none), weekly, nr, lump, avg (null if none), rcs, excess, prev, brk, income (cents/days), status}
+    compute: function (o) {
+      var R = RedIE, st = R.statutory(o.s, o.e, o.weekly, o.dob, o.nr);
+      if (!st || o.brk >= st.employed) return null;
+      var years = R.years(o.s, o.e, o.brk), ex = R.exemptions(years, o.avg, o.rcs, o.excess, o.prev);
+      var free = Math.min(o.lump, ex.avail), taxable = o.lump - free, tx = R.tax(taxable, o.income, o.status), rows = [];
+      R.TABLE.forEach(function (y) { var w = 200 * y + 100; rows.push({ years: y, w100: w, amount: R.rhu(w * Math.min(o.weekly, R.CAP), 100) }); });
+      var pkg = st.amount + o.lump;
+      return { st: st, years: years, ex: ex, free: free, taxable: taxable, tax: tx, pkg: pkg, after: pkg - tx.total, lumpAfter: o.lump - tx.total, rows: rows };
+    },
+    amount: function (id, max, optional) {   // cents; null (optional) or 0 if empty; NaN if invalid
+      var s = $(id).value.trim();
+      if (s === "") return optional ? null : 0;
+      var v = num(s), c = Math.round(v * 100);
+      if (!isFinite(v) || v < 0 || v > max || Math.abs(v * 100 - c) > 1e-6) return NaN;
+      return c;
+    },
+    days: function (id) { var s = $(id).value.trim(); if (s === "") return 0; return /^\d{1,5}$/.test(s) ? parseInt(s, 10) : NaN; },
+    date: function (id) { var n = dayNum($(id).value); return isFinite(n) && n >= RedIE.MIN && n <= RedIE.MAXD ? n : NaN; },
+    render: function () {
+      var R = RedIE, out = $("#result");
+      if ($("#rx-start").value.trim() === "" || $("#rx-end").value.trim() === "" || $("#rx-pay").value.trim() === "") { out.innerHTML = "<p class='hint'>" + t("fill_fields") + "</p>"; return; }
+      var s = R.date("#rx-start"), e = R.date("#rx-end"), dobRaw = $("#rx-dob").value.trim(), dob = dobRaw === "" ? null : R.date("#rx-dob");
+      if (!isFinite(s) || !isFinite(e) || e < s || (dob !== null && (!isFinite(dob) || dob >= s))) { out.innerHTML = "<p class='hint'>" + esc(t("rx_err_dates")) + "</p>"; return; }
+      var o = { s: s, e: e, dob: dob, weekly: R.amount("#rx-pay", R.MAXW / 100, false), nr: R.days("#rx-nr"), lump: R.amount("#rx-lump", R.MAX / 100, false),
+                avg: R.amount("#rx-avg", R.MAX / 100, true), rcs: R.amount("#rx-pen", R.MAX / 100, false), excess: $("#rx-excess").value === "yes",
+                prev: R.amount("#rx-prev", R.MAX / 100, false), brk: R.days("#rx-brk"), income: R.amount("#rx-income", R.MAXI / 100, false),
+                status: SalaryIE.STATUSES.indexOf($("#rx-status").value) >= 0 ? $("#rx-status").value : "single" };
+      var bad = [o.weekly, o.nr, o.lump, o.rcs, o.prev, o.brk, o.income].some(function (v) { return !isFinite(v); }) || (o.avg !== null && !isFinite(o.avg)) || !(o.weekly > 0);
+      var r = bad ? null : R.compute(o);
+      if (!r) { out.innerHTML = "<p class='hint'>" + esc(t("rx_err_amount")) + "</p>"; return; }
+      var m = function (c) { return money(c / 100, "EUR"); }, neg = function (c) { return "− " + m(c); }, sp = CP.lang === "en" ? "" : " ";
+      var pc = function (h) { return fmt(h / 100, 2) + sp + "%"; }, st = r.st, ex = r.ex;
+      var kv = function (k, key, v, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "' data-k='" + k + "'><span>" + esc(key) + "</span><b>" + v + "</b></div>"; };
+      var wk = function (n) { return n === 0 ? t("rx_weeks_0") : (n === 1 ? t("rx_weeks_1") : t("rx_weeks_n", { n: String(n) })); };
+      var h = "<div class='big'><span>" + esc(t("rx_big")) + "</span><strong>" + m(st.amount) + "</strong></div>";
+      h += "<p class='small' id='rx-svc'>" + esc(t("rx_service", { y: String(st.years), d: String(st.extra), x: fmt(st.y100 / 100, 2) })) + "</p>";
+      if (!st.eligible) {
+        var why = st.reasons.map(function (k) { return k === "weeks" ? t("rx_why_weeks", { n: String(st.weeksEmp) }) : t("rx_why_age"); }).join(CP.lang === "fr" ? " ; " : "; ");
+        h += "<p class='small' id='rx-not'>" + esc(t("rx_not", { why: why, a: m(st.ifEligible) })) + "</p>";
+      }
+      h += kv("weeks", t("rx_r_weeks"), fmt(st.w100 / 100, 2));
+      h += kv("pay", t("rx_r_pay"), st.isCapped ? esc(t("rx_r_cap", { a: m(st.capped) })) : m(st.capped));
+      h += kv("stat", t("rx_r_stat"), m(st.amount), o.lump ? "" : "total");
+      h += kv("notice", t("rx_r_notice"), esc(wk(st.notice)));
+      if (o.lump) {
+        h += "<h3>" + esc(t("rx_h_tax")) + "</h3>";
+        h += kv("lump", t("rx_r_lump"), m(o.lump)) + kv("years", t("rx_r_years"), String(r.years)) + kv("basic", t("rx_r_basic"), m(ex.basic));
+        if (ex.inc) h += kv("inc", t("rx_r_inc"), m(ex.inc));
+        if (ex.scsb !== null) h += kv("scsb", t("rx_r_scsb"), m(ex.scsb));
+        if (o.prev || ex.capped) h += kv("left", t("rx_r_cap_left"), m(ex.left));
+        h += kv("free", t("rx_r_free"), m(r.free)) + kv("taxable", t("rx_r_taxable"), m(r.taxable));
+        h += kv("it", t("rx_r_it"), neg(r.tax.it)) + kv("usc", t("rx_r_usc"), neg(r.tax.usc)) + kv("tax", t("rx_r_tax"), neg(r.tax.total));
+        h += kv("lumpafter", t("rx_r_after_lump"), m(r.lumpAfter)) + kv("pkg", t("rx_r_package"), m(r.pkg)) + kv("after", t("rx_r_after"), m(r.after), "total");
+        h += "<p class='small' id='rx-method'>" + esc(t("rx_method_" + ex.method)) + (r.taxable ? " " + esc(t("rx_rate", { p: pc(r.tax.rate) })) : "") + "</p>";
+        if (ex.capped) h += "<p class='small' id='rx-capped'>" + esc(t("rx_capped")) + "</p>";
+      }
+      h += chart([{ l: t("rx_ch_stat"), v: st.amount }, { l: t("rx_ch_free"), v: r.free }, { l: t("rx_ch_after"), v: r.taxable - r.tax.total }, { l: t("ch_tax"), v: r.tax.total }]);
+      var row = function (cells, th) { var tag = th ? "th" : "td"; return "<tr>" + cells.map(function (c) { return "<" + tag + ">" + c + "</" + tag + ">"; }).join("") + "</tr>"; };
+      h += "<h3>" + esc(t("rx_h_table")) + "</h3><div class='table-wrap'><table class='data' id='rx-tab'><thead>";
+      h += row([esc(t("rx_col_years")), esc(t("rx_col_weeks")), esc(t("rx_col_amount"))], true) + "</thead><tbody>";
+      r.rows.forEach(function (x) { h += row([String(x.years), fmt(x.w100 / 100, 2), m(x.amount)]); });
+      h += "</tbody></table></div>";
+      var notes = [t("rx_note_rule"), t("rx_note_cond")];
+      if (o.lump) notes.push(t("rx_note_tax"));
+      notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
+      out.innerHTML = h;
+    }
+  };
+
   // ------------------------------------------------------------ UK self-employed (sole trader) tax 2026/27
   // Same rules as the selfemployeduk engine of the CalcPronto AI tools (texts read on 17 December 2026): profit =
   // turnover minus the expenses, or minus the £1,000 trading allowance (never more than the turnover; « best »: the
@@ -13375,6 +13504,10 @@
       bind(["gc-prov", "gc-salary", "gc-other", "gc-proceeds", "gc-acb", "gc-outlays", "gc-home", "gc-owned", "gc-designated", "gc-gains", "gc-losses", "gc-prior"], CgtCA.render);
       CgtCA.render();
     }
+    if (page === "redie") {
+      bind(["rx-start", "rx-end", "rx-pay", "rx-dob", "rx-nr", "rx-lump", "rx-avg", "rx-pen", "rx-excess", "rx-prev", "rx-brk", "rx-income", "rx-status"], RedIE.render);
+      RedIE.render();
+    }
     if (page === "preavisbe") {
       bind(["pb-who", "pb-start", "pb-sent", "pb-method", "pb-pension", "pb-salary", "pb-13", "pb-dp", "pb-extra", "pb-medical"], PreavisBE.render);
       PreavisBE.render();
@@ -13558,6 +13691,6 @@
     }
   }
 
-  window.CalcPronto = { Abfindung: Abfindung, Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, CgtUK: CgtUK, ErbStDE: ErbStDE, Rrsp: Rrsp, CgtCA: CgtCA, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
+  window.CalcPronto = { RedIE: RedIE, Abfindung: Abfindung, Abfertigung: Abfertigung, AchatAT: AchatAT, PreavisBE: PreavisBE, SalaryAT: SalaryAT, SelfPT: SelfPT, PreavisLU: PreavisLU, SelfUK: SelfUK, CgtUK: CgtUK, ErbStDE: ErbStDE, Rrsp: Rrsp, CgtCA: CgtCA, Transitie: Transitie, CatIE: CatIE, AchatCA: AchatCA, AchatNL: AchatNL, AchatIE: AchatIE, Isoc: Isoc, SuccBE: SuccBE, Portage: Portage, Retraite: Retraite, AchatLu: AchatLu, Encadrement: Encadrement, EncadrementBdx: EncadrementBdx, EncadrementLyon: EncadrementLyon, EncadrementLille: EncadrementLille, EncadrementMtp: EncadrementMtp, Rachat: Rachat, SalaryPT: SalaryPT, SalaryIE: SalaryIE, NewHome: NewHome, Usufruit: Usufruit, AvDeces: AvDeces, Tam: Tam, RachatAv: RachatAv, Crypto: Crypto, CasaIt: CasaIt, ImtPt: ImtPt, Itp: Itp, SalaryCA: SalaryCA, Ahv: Ahv, RegBE: RegBE, Tfr: Tfr, Despido: Despido, Sdlt: Sdlt, Grunderwerb: Grunderwerb, Preavis: Preavis, AllocFam: AllocFam, Ifi: Ifi, PvMob: PvMob, BonusVE: BonusVE, Trajet: Trajet, Seuil: Seuil, Marge: Marge, LatePay: LatePay, LoanIns: LoanIns, DebtRatio: DebtRatio, Irl: Irl, HomeServices: HomeServices, ChildSupport: ChildSupport, IJ: IJ, FinCdd: FinCdd, Overtime: Overtime, Savings: Savings, Sasu: Sasu, Employer: Employer, Rental: Rental, Prepay: Prepay, Salary: Salary, IncomeTax: IncomeTax, Notary: Notary, Micro: Micro, Ptz: Ptz, Severance: Severance, Conges: Conges, SalaryDE: SalaryDE, SalaryUK: SalaryUK, SalaryES: SalaryES, SalaryIT: SalaryIT, SalaryBE: SalaryBE, SalaryLU: SalaryLU, SalaryNL: SalaryNL, SalaryCH: SalaryCH, QstGE: QstGE, Lohnsteuer2026: Lohnsteuer2026, BD: BD, Unemployment: Unemployment, PropertyGain: PropertyGain, Per: Per, Mileage: Mileage, Malus: Malus, CarteGrise: CarteGrise, Succession: Succession, Loan: Loan, Capacity: Capacity, VAT: VAT, Schengen: Schengen, BizDays: BizDays, EU261: EU261, dayNum: dayNum, isoOf: isoOf, num: num };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

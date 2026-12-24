@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indemnité de licenciement en Irlande — CalcPronto</title>
+<meta name="robots" content="noindex, follow">
+<base target="_blank">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css?v=22ccc133">
+</head>
+<body class="embed">
+<main class="embed-main">
+<h1 class="embed-h">Indemnité de licenciement en Irlande</h1>
+<div class="grid">
+  <section class="card" aria-labelledby="calc-h">
+    <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
+<form class="calc" onsubmit="return false">
+  <label for="rx-start">Date d&#39;entrée dans l&#39;entreprise</label>
+  <input id="rx-start" type="date" min="1940-01-01" max="2027-12-31" value="2009-09-01">
+  <label for="rx-end">Date du licenciement (dernier jour d&#39;emploi)</label>
+  <input id="rx-end" type="date" min="1940-01-01" max="2027-12-31" value="2026-11-30">
+  <label for="rx-pay">Salaire brut hebdomadaire habituel (€)</label>
+  <input id="rx-pay" inputmode="decimal" autocomplete="off" value="550">
+  <p class="small">Primes et indemnités régulières comprises ; salaire mensuel ÷ 4,33. Seuls 600 € par semaine comptent pour l&#39;indemnité légale.</p>
+  <label for="rx-dob">Date de naissance (facultatif)</label>
+  <input id="rx-dob" type="date" min="1940-01-01" max="2027-12-31" value="">
+  <p class="small">L&#39;ancienneté avant 16 ans ne compte pas.</p>
+  <label for="rx-nr">Jours non comptés dans l&#39;ancienneté (facultatif)</label>
+  <input id="rx-nr" inputmode="numeric" autocomplete="off" value="">
+  <p class="small">Absences des 3 dernières années pour chômage technique (lay-off), grève, maladie de plus de 26 semaines ou accident du travail de plus de 52 semaines.</p>
+  <details class="more" open>
+    <summary>Indemnité supplémentaire de l&#39;employeur (ex gratia) et son impôt</summary>
+    <label for="rx-lump">Indemnité supplémentaire en plus de l&#39;indemnité légale (€)</label>
+    <input id="rx-lump" inputmode="decimal" autocomplete="off" value="60000">
+    <p class="small">Laissez vide si l&#39;employeur ne verse que l&#39;indemnité légale.</p>
+    <label for="rx-avg">Salaire annuel moyen des 3 dernières années (€)</label>
+    <input id="rx-avg" inputmode="decimal" autocomplete="off" value="45000">
+    <p class="small">Toute la rémunération imposable des 36 derniers mois ÷ 3 (pour le SCSB). Laissez vide pour ne pas calculer le SCSB.</p>
+    <label for="rx-pen">Capital de retraite exonéré, reçu ou à recevoir (€, facultatif)</label>
+    <input id="rx-pen" inputmode="decimal" autocomplete="off" value="">
+    <p class="small">Sa valeur actuelle, donnée par votre régime de retraite ; 0 si vous n&#39;en avez pas ou y avez renoncé.</p>
+    <label for="rx-excess">Exonération supérieure à l&#39;exonération de base obtenue ces 10 dernières années ?</label>
+    <select id="rx-excess"><option value="no" selected>Non</option><option value="yes">Oui</option></select>
+    <label for="rx-prev">Exonérations déjà utilisées sur des indemnités antérieures (€, facultatif)</label>
+    <input id="rx-prev" inputmode="decimal" autocomplete="off" value="">
+    <label for="rx-brk">Jours de congé sabbatique ou de lay-off (facultatif)</label>
+    <input id="rx-brk" inputmode="numeric" autocomplete="off" value="">
+    <p class="small">Exclus des années complètes d&#39;ancienneté retenues pour les exonérations d&#39;impôt.</p>
+    <label for="rx-income">Autres revenus imposables de 2026 (€)</label>
+    <input id="rx-income" inputmode="decimal" autocomplete="off" value="42000">
+    <p class="small">Salaire de l&#39;année (après cotisations de retraite) et autres revenus : la part imposable s&#39;y ajoute.</p>
+    <label for="rx-status">Situation fiscale</label>
+    <select id="rx-status"><option value="single" selected>Célibataire</option><option value="single_parent">Parent isolé</option><option value="married_one_income">Couple marié ou pacsé, un seul revenu</option></select>
+  </details>
+</form>  </section>
+  <section class="card" aria-live="polite" aria-labelledby="res-h">
+    <h2 id="res-h" style="margin-top:0;font-size:1.05rem">Résultat</h2>
+    <div id="result"><p class="hint">Renseignez les champs pour voir le résultat.</p></div>
+  </section>
+</div>
+<footer class="embed-foot">
+  <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/calcul-indemnite-licenciement-irlande/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/calcul-indemnite-licenciement-irlande/">Explications et sources officielles</a></p>
+  <p class="small">Calcul indicatif, règles vérifiées le 24/12/2026 (gov.ie, revenue.ie). Le salaire hebdomadaire, l&#39;ancienneté retenue et le capital de retraite sont pris tels que saisis ; l&#39;impôt sur la part imposable suit le barème 2026 (célibataire, parent isolé ou couple à un revenu). Les décisions du ministère et de Revenue font foi. Ce n&#39;est pas un conseil juridique ou fiscal.</p>
+</footer>
+</main>
+<script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "redie", "base": "/"};</script>
+<script src="/js/t-fr.js?v=22ccc133" defer></script>
+<script src="/js/calc.js?v=22ccc133" defer></script>
+<script>
+(function(){if(window.parent===window)return;var last=0;
+function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
+if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);addEventListener("load",send);setTimeout(send,400)})();
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "36866810948e4181a4713c1a745a7d79"}'></script></body>
+</html>
