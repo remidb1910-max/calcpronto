@@ -1,7 +1,7 @@
 """Send the pages added by the last push to the IndexNow engines (Bing, Yandex, Seznam, Naver).
 
 The key is the 32-character file name served at the root of the site (site/<key>.txt). The first time the key
-is published, every page of the sitemap is sent once; afterwards only the pages that were not in the sitemap of
+is published, every page of the two sitemaps is sent once; afterwards only the pages that were in neither sitemap of
 the previous commit.
 """
 
@@ -31,8 +31,10 @@ keys = [os.path.basename(p)[:-4] for p in glob.glob("site/*.txt") if re.fullmatc
 if not keys:
     sys.exit("No IndexNow key file in site/: nothing sent.")
 key = keys[0]
-current = locs(open("site/sitemap.xml", encoding="utf-8").read())
-before = set(locs(previous("site/sitemap.xml")))
+# sitemap-longtail.xml (since 26/12/2026): pages kept out of Google only; Bing and the other IndexNow engines still index them.
+MAPS = ["site/sitemap.xml", "site/sitemap-longtail.xml"]
+current = [u for m in MAPS if os.path.exists(m) for u in locs(open(m, encoding="utf-8").read())]
+before = {u for m in MAPS for u in locs(previous(m))}
 first_time = not previous(f"site/{key}.txt")
 urls = current if (first_time or not before) else [u for u in current if u not in before]
 print(f"{len(current)} pages in the sitemap, {len(before)} in the previous commit, {len(urls)} to send")
