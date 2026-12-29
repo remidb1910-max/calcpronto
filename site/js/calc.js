@@ -3752,16 +3752,19 @@
     }
   };
 
-  // ------------------------------------------------------------ Swiss net pay (rules of 2026)
+  // ------------------------------------------------------------ Swiss net pay (rules of 2027; 2026 for QstGE)
   // Same rules as the salarych engine of the CalcPronto AI tools: employee's AHV/IV/EO 5.3 % of the whole salary
   // (retirees: on the part above 16,800 CHF a year), unemployment insurance 1.1 % up to 148,200 CHF a year (not from the
   // reference age), non-occupational accident insurance at the insurer's rate up to 148,200 CHF, occupational pension:
   // the contribution given (12 a year) or half the age credit of the LPP minimum on the coordinated salary. The year's
-  // contributions are spread over the 12 or 13 payments, each rounded to 5 centimes (half up). Integers: centimes,
-  // rates in thousandths of a percent.
+  // contributions are spread over the 12 or 13 payments, each rounded to 5 centimes (half up). Only the LPP limits
+  // differ between 2026 and 2027 (the form uses YEAR; the Geneva calculator passes 2026). Integers: centimes, rates in
+  // thousandths of a percent.
   var SalaryCH = {
-    DEN: 100000, AHV: 5300, ALV: 1100, ALV_CAP: 14820000, UVG_CAP: 14820000, FRANCHISE: 1680000,
-    LPP_MIN: 2268000, LPP_COORD: 2646000, LPP_UP: 9072000, LPP_MINC: 378000,
+    YEAR: 2027, DEN: 100000, AHV: 5300, ALV: 1100, ALV_CAP: 14820000, UVG_CAP: 14820000, FRANCHISE: 1680000,
+    // LPP limits of YEAR: compulsory above, coordination deduction, upper limit, minimum coordinated salary
+    LPP_MIN: 2304000, LPP_COORD: 2688000, LPP_UP: 9216000, LPP_MINC: 384000,
+    LPP: { 2026: [2268000, 2646000, 9072000, 378000], 2027: [2304000, 2688000, 9216000, 384000] },
     CREDITS: [[25, 34, 7000], [35, 44, 10000], [45, 54, 15000], [55, 65, 18000]],
     NBU_DEF: 1000, NBU_MAX: 5000, MIN_Y: 300000, MAX_Y: 1000000000,
     // age groups of the form: [LPP age used, reference age reached]
@@ -3773,26 +3776,28 @@
       for (var i = 0; i < SalaryCH.CREDITS.length; i++) { var c = SalaryCH.CREDITS[i]; if (age >= c[0] && age <= c[1]) return c[2]; }
       return 0;
     },
-    coord: function (annual) {
-      var E = SalaryCH;
-      if (annual <= E.LPP_MIN) return 0;
-      return Math.max(Math.min(annual, E.LPP_UP) - E.LPP_COORD, E.LPP_MINC);
+    coord: function (annual, year) {
+      var L = SalaryCH.LPP[year || SalaryCH.YEAR];
+      if (annual <= L[0]) return 0;
+      return Math.max(Math.min(annual, L[2]) - L[1], L[3]);
     },
-    // o: {annual (centimes a year), payments (12 or 13), age, retired, nbu (thousandths of a percent), bvg (centimes a month or null)}
+    // o: {annual (centimes a year), payments (12 or 13), age, retired, nbu (thousandths of a percent), bvg (centimes a
+    // month or null), year (2026 or 2027, default YEAR)}
     compute: function (o) {
-      var E = SalaryCH, n = o.payments;
+      var E = SalaryCH, n = o.payments, y = o.year || E.YEAR;
+      if (!E.LPP[y]) return { error: "year" };
       if (!(o.annual >= E.MIN_Y)) return { error: "min" };
       if (o.annual > E.MAX_Y) return { error: "max" };
       if (!(o.nbu >= 0 && o.nbu <= E.NBU_MAX && o.nbu === Math.floor(o.nbu))) return { error: "nbu" };
       if (o.bvg !== null && !(o.bvg >= 0 && 12 * o.bvg <= o.annual && o.bvg === Math.floor(o.bvg))) return { error: "bvg" };
       var ahvBase = o.retired ? Math.max(0, o.annual - E.FRANCHISE) : o.annual;
       var alvBase = o.retired ? 0 : Math.min(o.annual, E.ALV_CAP), nbuBase = Math.min(o.annual, E.UVG_CAP);
-      var coord = o.retired ? 0 : E.coord(o.annual), credit = coord ? E.credit(o.age, o.retired) : 0, rate = Math.floor(credit / 2);
+      var coord = o.retired ? 0 : E.coord(o.annual, y), credit = coord ? E.credit(o.age, o.retired) : 0, rate = Math.floor(credit / 2);
       var lines = { ahv: E.r05(ahvBase * E.AHV, E.DEN * n), alv: E.r05(alvBase * E.ALV, E.DEN * n), nbu: E.r05(nbuBase * o.nbu, E.DEN * n),
                     bvg: o.bvg === null ? E.r05(coord * rate, E.DEN * n) : E.rhu(12 * o.bvg, n) };
       var total = lines.ahv + lines.alv + lines.nbu + lines.bvg, annualTotal = total * n, annualNet = o.annual - annualTotal;
       return { annual: o.annual, payments: n, gross: E.rhu(o.annual, n), ahvBase: ahvBase, alvBase: alvBase, nbuBase: nbuBase,
-               coord: coord, credit: credit, rate: rate, given: o.bvg !== null, mandatory: o.annual > E.LPP_MIN && !o.retired,
+               coord: coord, credit: credit, rate: rate, given: o.bvg !== null, mandatory: o.annual > E.LPP[y][0] && !o.retired, year: y,
                lines: lines, total: total, net: E.rhu(annualNet, n), annualTotal: annualTotal, annualNet: annualNet,
                ded10: E.rhu(annualTotal * 1000, o.annual), net10: E.rhu(annualNet * 1000, o.annual) };
     },
@@ -3858,8 +3863,8 @@
   // Same rules as the qstge engine of the CalcPronto AI tools: official tariffs A0, B0-B5, C0-C5, H1-H5 of the Geneva
   // tax administration (ASCII files tar26GE and tar27GE, generated block below), annual model: rate of the annual income
   // (salary x payments + family allowances x 12) looked up against 12 x the monthly bracket starts, applied to the income
-  // paid in the month; tax rounded to the centime (half up). Net after the 2026 social contributions of SalaryCH (2027:
-  // tax only). Integers: centimes, rates in hundredths of a percent.
+  // paid in the month; tax rounded to the centime (half up). Net after the 2026 social contributions of SalaryCH (year
+  // 2026 passed; 2027: tax only). Integers: centimes, rates in hundredths of a percent.
   var QstGE = {
     // BEGIN GENERATED QSTGE TARIFFS (agent-factory/withholding-tax-geneva/tariffs/gen_tariffs.py; do not edit)
     T: {
@@ -3955,7 +3960,7 @@
                 taxMonth: S.rhu((gross + o.fa) * bp, 10000), tax13: n === 13 ? S.rhu(gross * bp, 10000) : 0,
                 taxYear: S.rhu(baseYear * bp, 10000), social: null };
       if (o.year === E.SOCIAL_YEAR) {
-        var s = S.compute({ annual: o.annual, payments: n, age: o.age, retired: o.retired, nbu: o.nbu, bvg: o.bvg });
+        var s = S.compute({ annual: o.annual, payments: n, age: o.age, retired: o.retired, nbu: o.nbu, bvg: o.bvg, year: E.SOCIAL_YEAR });
         if (s.error) return { error: s.error };
         r.social = s;
         r.netMonth = gross + o.fa - s.total - r.taxMonth;
