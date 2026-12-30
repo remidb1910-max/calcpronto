@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=90e571ed">
+<link rel="stylesheet" href="/css/style.css?v=8b91974c">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -28,6 +28,9 @@
   <select id="rb-own"><option value="yes" selected>Einzige Wohnung, selbst bewohnt</option><option value="no">Zweitwohnung, Kapitalanlage</option></select>
   <p class="small">Einzige Wohnung: Sie kaufen die ganze Immobilie als Hauptwohnsitz und besitzen keine andere ganze Wohnung, in Belgien oder im Ausland (oder verkaufen sie rechtzeitig: 2 Jahre in Flandern und Brüssel, 3 Jahre in Wallonien).</p>
   <div id="rb-fl-opts">
+    <label for="rb-agr">Kaufvorvertrag unterzeichnet</label>
+    <select id="rb-agr"><option value="2027" selected>Ab dem 1. Januar 2027 (3 %)</option><option value="2026">Bis zum 31. Dezember 2026 (2 %)</option></select>
+    <p class="small">Flandern: Das Datum des Kaufvorvertrags (compromis), nicht der Urkunde, bestimmt den Satz für die einzige eigene Wohnung. Ein 2026 unterzeichneter Vorvertrag behält 2 %, auch wenn die Urkunde 2027 unterzeichnet wird; der Notar vermerkt es in der Urkunde.</p>
     <div class="row2">
       <div><label for="rb-core">Flämische Kernstadt oder flämischer Rand um Brüssel</label>
       <select id="rb-core"><option value="no" selected>Nein</option><option value="yes">Ja</option></select></div>
@@ -49,12 +52,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/registrierungsgebuehren-belgien/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/registrierungsgebuehren-belgien/">Erklärungen und offizielle Quellen</a></p>
-  <p class="small">Unverbindliche Berechnung der belgischen Registrierungsgebühren für Privatpersonen beim Kauf einer bestehenden Wohnung oder eines Baugrundstücks, nach den am 4. Dezember 2026 geltenden Regeln, geprüft am 04/12/2026 (in Flandern für einen bis 31. Dezember 2026 unterzeichneten Vorvertrag). Nicht erfasst: Neubauten mit MwSt., Gesellschaften, Teilkäufe, Sozialwohnungen und andere ermäßigte Sätze, Notarkosten. Maßgeblich sind die Regionalverwaltung und Ihr Notar. Keine Rechts- oder Steuerberatung.</p>
+  <p class="small">Unverbindliche Berechnung der belgischen Registrierungsgebühren für Privatpersonen beim Kauf einer bestehenden Wohnung oder eines Baugrundstücks, nach den am 1. Januar 2027 geltenden Regeln, geprüft am 30/12/2026 (in Flandern 3 % für die einzige eigene Wohnung bei einem ab dem 1. Januar 2027 unterzeichneten Vorvertrag, 2 % bei einem früheren). Nicht erfasst: Neubauten mit MwSt., Gesellschaften, Teilkäufe, Sozialwohnungen und andere ermäßigte Sätze, Notarkosten. Maßgeblich sind die Regionalverwaltung und Ihr Notar. Keine Rechts- oder Steuerberatung.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "regbe", "base": "/"};</script>
-<script src="/js/t-de.js?v=90e571ed" defer></script>
-<script src="/js/calc.js?v=90e571ed" defer></script>
+<script src="/js/t-de.js?v=8b91974c" defer></script>
+<script src="/js/calc.js?v=8b91974c" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

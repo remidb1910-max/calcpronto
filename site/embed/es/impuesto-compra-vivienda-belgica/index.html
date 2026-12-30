@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=90e571ed">
+<link rel="stylesheet" href="/css/style.css?v=8b91974c">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -28,6 +28,9 @@
   <select id="rb-own"><option value="yes" selected>Única vivienda, para vivir en ella</option><option value="no">Segunda vivienda, inversión</option></select>
   <p class="small">Única vivienda: compra el inmueble entero para fijar en él su residencia principal y no posee otra vivienda entera, en Bélgica ni en el extranjero (o la vende a tiempo: 2 años en Flandes y Bruselas, 3 años en Valonia).</p>
   <div id="rb-fl-opts">
+    <label for="rb-agr">Contrato de compraventa firmado</label>
+    <select id="rb-agr"><option value="2027" selected>Desde el 1 de enero de 2027 (3 %)</option><option value="2026">Hasta el 31 de diciembre de 2026 (2 %)</option></select>
+    <p class="small">Flandes: la fecha del contrato de compraventa (compromis), no la de la escritura, fija el tipo de la única vivienda propia. Un contrato firmado en 2026 conserva el 2 % aunque la escritura se firme en 2027; el notario lo indica en la escritura.</p>
     <div class="row2">
       <div><label for="rb-core">Ciudad central flamenca o periferia flamenca de Bruselas</label>
       <select id="rb-core"><option value="no" selected>No</option><option value="yes">Sí</option></select></div>
@@ -49,12 +52,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/impuesto-compra-vivienda-belgica/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/impuesto-compra-vivienda-belgica/">Explicaciones y fuentes oficiales</a></p>
-  <p class="small">Cálculo orientativo de los derechos de registro belgas pagados por particulares en la compra de una vivienda existente o de un solar, según las reglas vigentes el 4 de diciembre de 2026, verificadas el 04/12/2026 (en Flandes, para un contrato firmado hasta el 31 de diciembre de 2026). No cubre: viviendas nuevas con IVA, sociedades, compras parciales, viviendas sociales y otros tipos reducidos, gastos de notario. Prevalecen la administración regional y su notario. No es asesoramiento jurídico ni fiscal.</p>
+  <p class="small">Cálculo orientativo de los derechos de registro belgas pagados por particulares en la compra de una vivienda existente o de un solar, según las reglas vigentes el 1 de enero de 2027, verificadas el 30/12/2026 (en Flandes, 3 % para la única vivienda propia si el contrato se firma desde el 1 de enero de 2027, 2 % si se firmó antes). No cubre: viviendas nuevas con IVA, sociedades, compras parciales, viviendas sociales y otros tipos reducidos, gastos de notario. Prevalecen la administración regional y su notario. No es asesoramiento jurídico ni fiscal.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "regbe", "base": "/"};</script>
-<script src="/js/t-es.js?v=90e571ed" defer></script>
-<script src="/js/calc.js?v=90e571ed" defer></script>
+<script src="/js/t-es.js?v=8b91974c" defer></script>
+<script src="/js/calc.js?v=8b91974c" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=90e571ed">
+<link rel="stylesheet" href="/css/style.css?v=8b91974c">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -28,6 +28,9 @@
   <select id="rb-own"><option value="yes" selected>Seul logement, pour y habiter</option><option value="no">Second logement, investissement</option></select>
   <p class="small">Seul logement : vous achetez la totalité du bien pour y établir votre résidence principale et ne possédez pas d&#39;autre logement entier, en Belgique ou à l&#39;étranger (ou vous le vendez dans le délai : 2 ans en Flandre et à Bruxelles, 3 ans en Wallonie).</p>
   <div id="rb-fl-opts">
+    <label for="rb-agr">Compromis de vente signé</label>
+    <select id="rb-agr"><option value="2027" selected>À partir du 1er janvier 2027 (3 %)</option><option value="2026">Au plus tard le 31 décembre 2026 (2 %)</option></select>
+    <p class="small">Flandre : c&#39;est la date du compromis qui fixe le taux de l&#39;habitation propre et unique, pas celle de l&#39;acte. Un compromis signé en 2026 garde 2 % même si l&#39;acte est passé en 2027 ; le notaire l&#39;indique dans l&#39;acte.</p>
     <div class="row2">
       <div><label for="rb-core">Ville-centre ou périphérie flamande de Bruxelles</label>
       <select id="rb-core"><option value="no" selected>Non</option><option value="yes">Oui</option></select></div>
@@ -49,12 +52,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/droits-enregistrement-belgique/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/droits-enregistrement-belgique/">Explications et sources officielles</a></p>
-  <p class="small">Calcul indicatif des droits d&#39;enregistrement payés par des particuliers sur l&#39;achat d&#39;une habitation existante ou d&#39;un terrain à bâtir en Belgique, aux règles en vigueur le 4 décembre 2026, vérifiées le 04/12/2026 (en Flandre, pour un compromis signé jusqu&#39;au 31 décembre 2026). Non couverts : logements neufs soumis à la TVA, sociétés, achats partiels ou démembrés, acheteurs dont une partie seulement remplit les conditions, logements sociaux et autres taux réduits, frais de notaire. L&#39;administration régionale et votre notaire font foi. Ni conseil juridique ni conseil fiscal.</p>
+  <p class="small">Calcul indicatif des droits d&#39;enregistrement payés par des particuliers sur l&#39;achat d&#39;une habitation existante ou d&#39;un terrain à bâtir en Belgique, aux règles en vigueur le 1er janvier 2027, vérifiées le 30/12/2026 (en Flandre, 3 % pour l&#39;habitation propre et unique si le compromis est signé à partir du 1er janvier 2027, 2 % s&#39;il a été signé avant). Non couverts : logements neufs soumis à la TVA, sociétés, achats partiels ou démembrés, acheteurs dont une partie seulement remplit les conditions, logements sociaux et autres taux réduits, frais de notaire. L&#39;administration régionale et votre notaire font foi. Ni conseil juridique ni conseil fiscal.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "regbe", "base": "/"};</script>
-<script src="/js/t-fr.js?v=90e571ed" defer></script>
-<script src="/js/calc.js?v=90e571ed" defer></script>
+<script src="/js/t-fr.js?v=8b91974c" defer></script>
+<script src="/js/calc.js?v=8b91974c" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

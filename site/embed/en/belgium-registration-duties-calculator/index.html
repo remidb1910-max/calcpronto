@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=90e571ed">
+<link rel="stylesheet" href="/css/style.css?v=8b91974c">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -28,6 +28,9 @@
   <select id="rb-own"><option value="yes" selected>Only home, to live in</option><option value="no">Second home, investment</option></select>
   <p class="small">Only home: you buy the whole property to make it your main residence and own no other whole dwelling, in Belgium or abroad (or you sell it in time: 2 years in Flanders and Brussels, 3 years in Wallonia).</p>
   <div id="rb-fl-opts">
+    <label for="rb-agr">Sale agreement signed</label>
+    <select id="rb-agr"><option value="2027" selected>From 1 January 2027 (3%)</option><option value="2026">By 31 December 2026 (2%)</option></select>
+    <p class="small">Flanders: the date of the sale agreement (compromis), not of the deed, sets the rate for the only own home. An agreement signed in 2026 keeps 2% even if the deed is signed in 2027; the notary states it in the deed.</p>
     <div class="row2">
       <div><label for="rb-core">Flemish core city or Flemish periphery of Brussels</label>
       <select id="rb-core"><option value="no" selected>No</option><option value="yes">Yes</option></select></div>
@@ -49,12 +52,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/belgium-registration-duties-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/belgium-registration-duties-calculator/">Explanations and official sources</a></p>
-  <p class="small">Indicative calculation of the registration duties paid by individuals on the purchase of an existing home or of building land in Belgium, at the rules in force on 4 December 2026, checked on 04/12/2026 (in Flanders, for a sale agreement signed until 31 December 2026). Not covered: new homes with VAT, companies, partial or split purchases, co-buyers of whom only some meet the conditions, social housing and other reduced rates, notary fees. The regional administration and your notary prevail. Not legal or tax advice.</p>
+  <p class="small">Indicative calculation of the registration duties paid by individuals on the purchase of an existing home or of building land in Belgium, at the rules in force on 1 January 2027, checked on 30/12/2026 (in Flanders, 3% for the only own home when the sale agreement is signed from 1 January 2027, 2% when it was signed before). Not covered: new homes with VAT, companies, partial or split purchases, co-buyers of whom only some meet the conditions, social housing and other reduced rates, notary fees. The regional administration and your notary prevail. Not legal or tax advice.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "regbe", "base": "/"};</script>
-<script src="/js/t-en.js?v=90e571ed" defer></script>
-<script src="/js/calc.js?v=90e571ed" defer></script>
+<script src="/js/t-en.js?v=8b91974c" defer></script>
+<script src="/js/calc.js?v=8b91974c" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
