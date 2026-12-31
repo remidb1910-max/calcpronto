@@ -1523,15 +1523,16 @@
     DUR: [[10, 15], [8, 12], [2, 13], [0, 10]],                              // [deferral, repayment] years by tranche
     MAX: 1000000000,                                                          // 10 000 000 € in cents
     halfUp: function (num, den) { return Math.floor((2 * num + den) / (2 * den)); },
-    // Amounts in cents; zone "A" (also A bis), "B1", "B2" or "C"; works in cents or null when not given.
-    compute: function (zone, persons, rfr, cost, op, works) {
+    // Amounts in cents; zone "A" (also A bis), "B1", "B2" or "C"; works in cents or null when not given; overseas: dwelling
+    // in Guadeloupe, Guyane, Martinique, La Réunion or Mayotte (old dwelling with works in every zone, finance law for 2027).
+    compute: function (zone, persons, rfr, cost, op, works, overseas) {
       var i8 = Math.min(persons, 8) - 1, c = Ptz.COEF10[i8];
       var scaled = Math.max(rfr * 9, cost), tranche = null;                   // resources x 9, exact
       for (var k = 0; k < 4; k++) if (scaled * 10 <= Ptz.LIMIT[zone][k] * 100 * 9 * c) { tranche = k + 1; break; }
       var ceiling = Ptz.CEIL[zone][i8], cap = Ptz.COST[zone][Math.min(persons, 5) - 1];
       var costTaken = Math.min(cost, cap * 100), reasons = [];
       if (scaled >= ceiling * 100 * 9) reasons.push("ceiling");                    // strictly below (CCH L31-10-3 II)
-      if (op === "old_with_works" && zone !== "B2" && zone !== "C") reasons.push("zone");
+      if (op === "old_with_works" && zone !== "B2" && zone !== "C" && !overseas) reasons.push("zone");
       if (op === "old_with_works" && works !== null && works * 100 < cost * 25) reasons.push("works");
       var r = { tranche: tranche, ceiling: ceiling, cap: cap, coef: c, retained: Ptz.halfUp(scaled, 9),
                 perCoef: Ptz.halfUp(scaled * 10, 9 * c), floorApplies: cost > rfr * 9, costTaken: costTaken, reasons: reasons,
@@ -1554,7 +1555,8 @@
       if (Math.round(rfr * 100) > Ptz.MAX || rc > Ptz.MAX) { out.innerHTML = "<p class='hint'>" + esc(t("pz_max")) + "</p>"; return; }
       if (works !== null && works > rc) { out.innerHTML = "<p class='hint'>" + esc(t("pz_works_max")) + "</p>"; return; }
       var zv = $("#pz-zone").value, zone = zv === "Abis" ? "A" : zv;
-      var r = Ptz.compute(zone, +$("#pz-persons").value, Math.round(rfr * 100), rc, op, works);
+      var dom = !!$("#pz-overseas").checked;
+      var r = Ptz.compute(zone, +$("#pz-persons").value, Math.round(rfr * 100), rc, op, works, dom);
       var e = function (c) { return money(c / 100, "EUR"); };
       var e0 = function (n) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n); };
       var pc = function (x) { return fmt(x, 0) + (CP.lang === "en" ? "%" : " %"); };
@@ -1585,7 +1587,7 @@
         if (op === "new_individual") notes.push(t("pz_note_house"));
       }
       if (r.floorApplies) notes.push(t("pz_note_floor", { x: e(r.retained) }));
-      if (op === "old_with_works") notes.push(t("pz_note_old"));
+      if (op === "old_with_works") notes.push(t(dom ? "pz_note_old_dom" : "pz_note_old"));
       notes.push(t("pz_note_conditions"));
       notes.forEach(function (n) { h += "<p class='small'>" + esc(n) + "</p>"; });
       out.innerHTML = h;
@@ -13171,7 +13173,7 @@
     if (page === "ptz") {
       var pz = CP.prefillPtz;
       if (pz) { $("#pz-zone").value = pz.zone; $("#pz-persons").value = pz.persons; $("#pz-rfr").value = pz.rfr; $("#pz-cost").value = pz.cost; $("#pz-type").value = pz.type; }
-      bind(["pz-zone", "pz-persons", "pz-rfr", "pz-type", "pz-cost", "pz-works"], Ptz.render);
+      bind(["pz-zone", "pz-persons", "pz-rfr", "pz-type", "pz-cost", "pz-works", "pz-overseas"], Ptz.render);
       Ptz.render();
     }
     if (page === "severance") {

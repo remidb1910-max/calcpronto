@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=77531cb5">
+<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -23,15 +23,16 @@
       <select id="pz-persons"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8 o más</option></select></div>
   </div>
   <p class="small"><a href="https://www.service-public.gouv.fr/simulateur/calcul/zonage-abc" rel="noopener" target="_blank">consultar la zona de mi municipio →</a></p>
-  <label for="pz-rfr">Renta fiscal de referencia del hogar, año N-2 (€) <span class="help">(2024 para una oferta de préstamo en 2026, total de todos los futuros ocupantes)</span></label>
+  <label for="pz-rfr">Renta fiscal de referencia del hogar, año N-2 (€) <span class="help">(2025 para una oferta de préstamo en 2027, total de todos los futuros ocupantes)</span></label>
   <input id="pz-rfr" inputmode="decimal" autocomplete="off" value="36000">
   <label for="pz-type">Tipo de compra</label>
-  <select id="pz-type"><option value="new_collective" selected>Piso nuevo (edificio colectivo)</option><option value="new_individual">Casa unifamiliar nueva</option><option value="new_assisted">Nueva en PSLA, bail réel solidaire (BRS), IVA del 5,5 % o transformación de locales</option><option value="old_with_works">Usada con obras (zonas B2 y C)</option><option value="social_sale">Vivienda social vendida a su ocupante</option></select>
+  <select id="pz-type"><option value="new_collective" selected>Piso nuevo (edificio colectivo)</option><option value="new_individual">Casa unifamiliar nueva</option><option value="new_assisted">Nueva en PSLA, bail réel solidaire (BRS), IVA del 5,5 % o transformación de locales</option><option value="old_with_works">Usada con obras (zonas B2 y C, todas las zonas en ultramar)</option><option value="social_sale">Vivienda social vendida a su ocupante</option></select>
   <label for="pz-cost">Coste total de la operación (€ con IVA) <span class="help">(precio, obras, honorarios de agencia; sin gastos de notaría)</span></label>
   <input id="pz-cost" inputmode="decimal" autocomplete="off" value="150000">
   <div id="pz-works-box" hidden>
     <label for="pz-works">Importe de las obras (€, incluido en el coste total)</label>
     <input id="pz-works" inputmode="decimal" autocomplete="off" placeholder="0">
+    <label class="check"><input type="checkbox" id="pz-overseas"> Vivienda en Guadalupe, Guayana Francesa, Martinica, Reunión o Mayotte</label>
   </div>
 </form>  </section>
   <section class="card" aria-live="polite" aria-labelledby="res-h">
@@ -41,12 +42,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/calculadora-ptz-prestamo-tipo-cero-francia/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/calculadora-ptz-prestamo-tipo-cero-francia/">Explicaciones y fuentes oficiales</a></p>
-  <p class="small">Cálculo orientativo del préstamo a tipo cero francés para una oferta emitida hasta el 31 de diciembre de 2027, con las reglas vigentes el 27 de noviembre de 2026 (código de la construcción y de la vivienda). El banco comprueba los requisitos (primera vivienda, residencia principal, obras, eficiencia energética) y fija el importe: prevalece su oferta de préstamo. No es asesoramiento financiero.</p>
+  <p class="small">Cálculo orientativo del préstamo a tipo cero francés para una oferta emitida del 1 de enero de 2027 al 31 de diciembre de 2030, con las reglas vigentes el 1 de enero de 2027 (código de la construcción y de la vivienda, ley de presupuestos para 2027). El banco comprueba los requisitos (primera vivienda, residencia principal, obras, eficiencia energética) y fija el importe: prevalece su oferta de préstamo. No es asesoramiento financiero.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "ptz", "base": "/"};</script>
-<script src="/js/t-es.js?v=77531cb5" defer></script>
-<script src="/js/calc.js?v=77531cb5" defer></script>
+<script src="/js/t-es.js?v=b413f1d9" defer></script>
+<script src="/js/calc.js?v=b413f1d9" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

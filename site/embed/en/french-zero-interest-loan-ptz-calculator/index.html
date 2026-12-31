@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=77531cb5">
+<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -23,15 +23,16 @@
       <select id="pz-persons"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8 or more</option></select></div>
   </div>
   <p class="small"><a href="https://www.service-public.gouv.fr/simulateur/calcul/zonage-abc" rel="noopener" target="_blank">find the zone of my commune →</a></p>
-  <label for="pz-rfr">Household reference tax income, year N-2 (EUR) <span class="help">(2024 for a loan offer in 2026, total of all future occupants)</span></label>
+  <label for="pz-rfr">Household reference tax income, year N-2 (EUR) <span class="help">(2025 for a loan offer in 2027, total of all future occupants)</span></label>
   <input id="pz-rfr" inputmode="decimal" autocomplete="off" value="36000">
   <label for="pz-type">Type of purchase</label>
-  <select id="pz-type"><option value="new_collective" selected>New apartment (collective building)</option><option value="new_individual">New individual house</option><option value="new_assisted">New through PSLA, bail réel solidaire (BRS), 5.5% VAT or conversion of premises</option><option value="old_with_works">Older home with works (zones B2 and C)</option><option value="social_sale">Social housing sold to its occupant</option></select>
+  <select id="pz-type"><option value="new_collective" selected>New apartment (collective building)</option><option value="new_individual">New individual house</option><option value="new_assisted">New through PSLA, bail réel solidaire (BRS), 5.5% VAT or conversion of premises</option><option value="old_with_works">Older home with works (zones B2 and C, every zone overseas)</option><option value="social_sale">Social housing sold to its occupant</option></select>
   <label for="pz-cost">Total cost of the operation (EUR incl. VAT) <span class="help">(price, works, agency fees; excluding notary fees)</span></label>
   <input id="pz-cost" inputmode="decimal" autocomplete="off" value="150000">
   <div id="pz-works-box" hidden>
     <label for="pz-works">Cost of the works (EUR, included in the total cost)</label>
     <input id="pz-works" inputmode="decimal" autocomplete="off" placeholder="0">
+    <label class="check"><input type="checkbox" id="pz-overseas"> Home in Guadeloupe, French Guiana, Martinique, Réunion or Mayotte</label>
   </div>
 </form>  </section>
   <section class="card" aria-live="polite" aria-labelledby="res-h">
@@ -41,12 +42,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/french-zero-interest-loan-ptz-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/french-zero-interest-loan-ptz-calculator/">Explanations and official sources</a></p>
-  <p class="small">Indicative calculation of the French zero-interest home loan for an offer issued until 31 December 2027, with the rules in force on 27 November 2026 (French construction and housing code). The bank checks the conditions (first-time buyer, main residence, works, energy performance) and sets the amount: its loan offer is binding. Not financial advice.</p>
+  <p class="small">Indicative calculation of the French zero-interest home loan for an offer issued from 1 January 2027 to 31 December 2030, with the rules in force on 1 January 2027 (French construction and housing code, finance law for 2027). The bank checks the conditions (first-time buyer, main residence, works, energy performance) and sets the amount: its loan offer is binding. Not financial advice.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "ptz", "base": "/"};</script>
-<script src="/js/t-en.js?v=77531cb5" defer></script>
-<script src="/js/calc.js?v=77531cb5" defer></script>
+<script src="/js/t-en.js?v=b413f1d9" defer></script>
+<script src="/js/calc.js?v=b413f1d9" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

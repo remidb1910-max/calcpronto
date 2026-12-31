@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=77531cb5">
+<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -23,15 +23,16 @@
       <select id="pz-persons"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8 oder mehr</option></select></div>
   </div>
   <p class="small"><a href="https://www.service-public.gouv.fr/simulateur/calcul/zonage-abc" rel="noopener" target="_blank">Zone meiner Gemeinde finden →</a></p>
-  <label for="pz-rfr">Steuerliches Referenzeinkommen des Haushalts, Jahr N-2 (€) <span class="help">(2024 für ein Darlehensangebot 2026, Summe aller künftigen Bewohner)</span></label>
+  <label for="pz-rfr">Steuerliches Referenzeinkommen des Haushalts, Jahr N-2 (€) <span class="help">(2025 für ein Darlehensangebot 2027, Summe aller künftigen Bewohner)</span></label>
   <input id="pz-rfr" inputmode="decimal" autocomplete="off" value="36000">
   <label for="pz-type">Art des Kaufs</label>
-  <select id="pz-type"><option value="new_collective" selected>Neue Wohnung (Mehrfamilienhaus)</option><option value="new_individual">Neues Einfamilienhaus</option><option value="new_assisted">Neubau im PSLA, bail réel solidaire (BRS), mit 5,5 % MwSt. oder Umbau von Räumen</option><option value="old_with_works">Bestand mit Arbeiten (Zonen B2 und C)</option><option value="social_sale">An den Bewohner verkaufte Sozialwohnung</option></select>
+  <select id="pz-type"><option value="new_collective" selected>Neue Wohnung (Mehrfamilienhaus)</option><option value="new_individual">Neues Einfamilienhaus</option><option value="new_assisted">Neubau im PSLA, bail réel solidaire (BRS), mit 5,5 % MwSt. oder Umbau von Räumen</option><option value="old_with_works">Bestand mit Arbeiten (Zonen B2 und C, in Übersee alle Zonen)</option><option value="social_sale">An den Bewohner verkaufte Sozialwohnung</option></select>
   <label for="pz-cost">Gesamtkosten des Vorhabens (€ inkl. MwSt.) <span class="help">(Preis, Arbeiten, Maklergebühr; ohne Notarkosten)</span></label>
   <input id="pz-cost" inputmode="decimal" autocomplete="off" value="150000">
   <div id="pz-works-box" hidden>
     <label for="pz-works">Kosten der Arbeiten (€, in den Gesamtkosten enthalten)</label>
     <input id="pz-works" inputmode="decimal" autocomplete="off" placeholder="0">
+    <label class="check"><input type="checkbox" id="pz-overseas"> Wohnung in Guadeloupe, Französisch-Guayana, Martinique, Réunion oder Mayotte</label>
   </div>
 </form>  </section>
   <section class="card" aria-live="polite" aria-labelledby="res-h">
@@ -41,12 +42,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/ptz-nullzinsdarlehen-frankreich-rechner/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/ptz-nullzinsdarlehen-frankreich-rechner/">Erklärungen und offizielle Quellen</a></p>
-  <p class="small">Unverbindliche Berechnung des französischen Nullzinsdarlehens für ein Angebot bis 31. Dezember 2027 nach den am 27. November 2026 geltenden Regeln (Code de la construction et de l&#39;habitation). Die Bank prüft die Voraussetzungen (Ersterwerb, Hauptwohnung, Arbeiten, Energieeffizienz) und legt den Betrag fest: Maßgeblich ist ihr Darlehensangebot. Keine Finanzberatung.</p>
+  <p class="small">Unverbindliche Berechnung des französischen Nullzinsdarlehens für ein Angebot vom 1. Januar 2027 bis 31. Dezember 2030 nach den am 1. Januar 2027 geltenden Regeln (Code de la construction et de l&#39;habitation, Haushaltsgesetz 2027). Die Bank prüft die Voraussetzungen (Ersterwerb, Hauptwohnung, Arbeiten, Energieeffizienz) und legt den Betrag fest: Maßgeblich ist ihr Darlehensangebot. Keine Finanzberatung.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "ptz", "base": "/"};</script>
-<script src="/js/t-de.js?v=77531cb5" defer></script>
-<script src="/js/calc.js?v=77531cb5" defer></script>
+<script src="/js/t-de.js?v=b413f1d9" defer></script>
+<script src="/js/calc.js?v=b413f1d9" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

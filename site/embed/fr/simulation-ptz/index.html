@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=77531cb5">
+<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -23,15 +23,16 @@
       <select id="pz-persons"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8 ou plus</option></select></div>
   </div>
   <p class="small"><a href="https://www.service-public.gouv.fr/simulateur/calcul/zonage-abc" rel="noopener" target="_blank">trouver la zone de ma commune →</a></p>
-  <label for="pz-rfr">Revenu fiscal de référence du foyer, année N-2 (€) <span class="help">(2024 pour une offre de prêt en 2026, total de tous les futurs occupants)</span></label>
+  <label for="pz-rfr">Revenu fiscal de référence du foyer, année N-2 (€) <span class="help">(2025 pour une offre de prêt en 2027, total de tous les futurs occupants)</span></label>
   <input id="pz-rfr" inputmode="decimal" autocomplete="off" value="36000">
   <label for="pz-type">Type d&#39;achat</label>
-  <select id="pz-type"><option value="new_collective" selected>Appartement neuf (immeuble collectif)</option><option value="new_individual">Maison individuelle neuve</option><option value="new_assisted">Neuf en PSLA, bail réel solidaire (BRS), TVA à 5,5 % ou transformation de locaux</option><option value="old_with_works">Ancien avec travaux (zones B2 et C)</option><option value="social_sale">Logement social vendu à son occupant</option></select>
+  <select id="pz-type"><option value="new_collective" selected>Appartement neuf (immeuble collectif)</option><option value="new_individual">Maison individuelle neuve</option><option value="new_assisted">Neuf en PSLA, bail réel solidaire (BRS), TVA à 5,5 % ou transformation de locaux</option><option value="old_with_works">Ancien avec travaux (zones B2 et C, toutes zones en outre-mer)</option><option value="social_sale">Logement social vendu à son occupant</option></select>
   <label for="pz-cost">Coût total de l&#39;opération (€ TTC) <span class="help">(prix, travaux, frais d&#39;agence ; hors frais de notaire)</span></label>
   <input id="pz-cost" inputmode="decimal" autocomplete="off" value="150000">
   <div id="pz-works-box" hidden>
     <label for="pz-works">Montant des travaux (€, compris dans le coût total)</label>
     <input id="pz-works" inputmode="decimal" autocomplete="off" placeholder="0">
+    <label class="check"><input type="checkbox" id="pz-overseas"> Logement en Guadeloupe, en Guyane, en Martinique, à La Réunion ou à Mayotte</label>
   </div>
 </form>  </section>
   <section class="card" aria-live="polite" aria-labelledby="res-h">
@@ -41,12 +42,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/simulation-ptz/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/simulation-ptz/">Explications et sources officielles</a></p>
-  <p class="small">Calcul indicatif du prêt à taux zéro pour une offre émise jusqu&#39;au 31 décembre 2027, avec les règles en vigueur au 27 novembre 2026 (code de la construction et de l&#39;habitation). La banque vérifie les conditions (primo-accession, résidence principale, travaux, performance énergétique) et fixe le montant : son offre de prêt fait foi. Ce n&#39;est pas un conseil financier.</p>
+  <p class="small">Calcul indicatif du prêt à taux zéro pour une offre émise du 1er janvier 2027 au 31 décembre 2030, avec les règles en vigueur au 1er janvier 2027 (code de la construction et de l&#39;habitation, loi de finances pour 2027). La banque vérifie les conditions (primo-accession, résidence principale, travaux, performance énergétique) et fixe le montant : son offre de prêt fait foi. Ce n&#39;est pas un conseil financier.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "ptz", "base": "/"};</script>
-<script src="/js/t-fr.js?v=77531cb5" defer></script>
-<script src="/js/calc.js?v=77531cb5" defer></script>
+<script src="/js/t-fr.js?v=b413f1d9" defer></script>
+<script src="/js/calc.js?v=b413f1d9" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
