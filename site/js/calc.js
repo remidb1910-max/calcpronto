@@ -7930,13 +7930,14 @@
   };
 
   // ------------------------------------------------------------ Luxembourg home purchase duties (Bëllegen Akt)
-  // Same rules as the regdutieslu engine of the CalcPronto AI tools (rules in force on 6 December 2026): registration
+  // Same rules as the regdutieslu engine of the CalcPronto AI tools (rules in force on 31 December 2026): registration
   // duty 6 % (5 % + 2/10) and transcription duty 1 % of the price, each rounded to the cent half up; Bëllegen Akt tax
-  // credit of 40,000 euros per buyer (amended law of 30 July 2002, art. 6 and 9) for a main residence, applied in
-  // proportion to each buyer's share (art. 8: each share of the duties rounded to the cent half up), at least 100 euros
-  // collected when a credit applies (art. 8); bill no. 8806 (45,000 euros, not voted) shown apart. Cents in, cents out.
+  // credit of 45,000 euros per buyer for deeds from 16 July 2026 (amended law of 30 July 2002, art. 6 and 9, law of 18
+  // December 2026) for a main residence, applied in proportion to each buyer's share (art. 8: each share of the duties
+  // rounded to the cent half up), at least 100 euros collected when a credit applies (art. 8); the former cap of 40,000
+  // euros (deeds before 16 July 2026) shown apart. Cents in, cents out.
   var AchatLu = {
-    REG: 600, TRANS: 100, CAP: 4000000, BILL: 4500000, MIN: 10000, MINP: 10000, MAXP: 100000000,
+    REG: 600, TRANS: 100, CAP: 4500000, PREV: 4000000, MIN: 10000, MINP: 10000, MAXP: 100000000,
     rdiv: function (n, d) { return Math.floor((2 * n + d) / (2 * d)); },
     // o: {price (cents), buyers: [[share in hundredths of a percent, main residence, credit already used (cents)], ...], cap}
     compute: function (o) {
@@ -7952,8 +7953,8 @@
                payable: payable, saving: duties - payable, share: C.rdiv(payable * 10000, o.price), grand: o.price + payable };
     },
     scenarios: function (price, buyers) {
-      var law = AchatLu.compute({ price: price, buyers: buyers }), bill = AchatLu.compute({ price: price, buyers: buyers, cap: AchatLu.BILL });
-      return [["no_credit", law.duties], ["law", law.payable], ["bill_8806", bill.payable]];
+      var law = AchatLu.compute({ price: price, buyers: buyers }), prev = AchatLu.compute({ price: price, buyers: buyers, cap: AchatLu.PREV });
+      return [["no_credit", law.duties], ["law", law.payable], ["previous_cap", prev.payable]];
     },
     render: function () {
       var C = AchatLu, out = $("#result"), n = $("#bk-buyers").value === "2" ? 2 : 1;
@@ -7978,7 +7979,7 @@
       }
       var main = $("#bk-use").value === "main";
       var buyers = shares.map(function (s, j) { return [s, main, used[j]]; });
-      var r = C.compute({ price: pr.c, buyers: buyers }), bill = C.compute({ price: pr.c, buyers: buyers, cap: C.BILL });
+      var r = C.compute({ price: pr.c, buyers: buyers }), prev = C.compute({ price: pr.c, buyers: buyers, cap: C.PREV });
       var e = function (c) { return money(c / 100, "EUR"); }, sp = CP.lang === "en" ? "" : " ";
       var e0 = function (c) { return new Intl.NumberFormat(LOCALE, { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(c / 100); };
       var pct = function (bp) { return fmt(bp / 100, bp % 100 ? 2 : 0) + sp + "%"; };
@@ -7996,7 +7997,7 @@
       h += "<p class='small'><b>" + esc(t("bk_h_scen")) + "</b></p><div class='table-wrap'><table class='data' id='bk-scen'><thead><tr><th>" + esc(t("bk_col_case")) +
            "</th><th>" + esc(t("bk_col_pay")) + "</th></tr></thead><tbody>";
       C.scenarios(pr.c, buyers.map(function (b) { return [b[0], true, b[2]]; })).forEach(function (x) {
-        var lab = t(x[0] === "bill_8806" ? "bk_sc_bill" : "bk_sc_" + x[0], { c: e0(x[0] === "bill_8806" ? C.BILL : C.CAP) });
+        var lab = t("bk_sc_" + x[0].replace("previous_cap", "prev"), { c: e0(x[0] === "previous_cap" ? C.PREV : C.CAP) });
         var v = x[0] === "no_credit" ? r.duties : x[1];
         var b = function (s) { return x[0] === cur ? "<b>" + s + "</b>" : s; };
         h += "<tr><th>" + b(esc(lab)) + "</th><td>" + b(e(v)) + "</td></tr>";
@@ -8012,7 +8013,7 @@
         });
         if (r.floor) notes.push(t("bk_note_min"));
         if (n === 2) notes.push(t("bk_note_shares"));
-        if (bill.payable !== r.payable) notes.push(t("bk_note_bill", { b: e(bill.payable), d: e(r.payable - bill.payable) }));
+        if (prev.payable !== r.payable) notes.push(t("bk_note_prev", { b: e(prev.payable), d: e(prev.payable - r.payable) }));
         notes.push(t("bk_note_cond"));
       }
       notes.push(t("bk_note_scope"));
