@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
+<link rel="stylesheet" href="/css/style.css?v=057ca270">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -18,20 +18,20 @@
 <form class="calc" onsubmit="return false">
   <div class="row2">
     <div><label for="ta-year">Anno dell&#39;autorizzazione</label>
-    <select id="ta-year"><option value="2026" selected>2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
+    <select id="ta-year"><option value="2027" selected>2027</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
     <div><label for="ta-region">Luogo</label>
     <select id="ta-region"><option value="other" selected>Fuori dall&#39;Île-de-France</option><option value="idf">Île-de-France (regione di Parigi)</option></select></div>
   </div>
-  <p class="small">Anno in cui è stato rilasciato il permesso di costruire o accettata la dichiarazione preventiva: si applicano i suoi valori, qualunque sia la fine dei lavori.</p>
+  <p class="small">Anno in cui è stato rilasciato il permesso di costruire o accettata la dichiarazione preventiva: si applicano i suoi valori, qualunque sia la fine dei lavori. 2027: regole della legge di bilancio per il 2027 (2026: autorizzazioni fino al 30 dicembre).</p>
   <label for="ta-use">Uso</label>
-  <select id="ta-use"><option value="main_residence" selected>Abitazione principale o sua pertinenza</option><option value="other">Seconda casa, casa in affitto, negozio, ufficio</option><option value="business">Locale industriale o artigianale, magazzino</option></select>
+  <select id="ta-use"><option value="main_residence" selected>Abitazione principale (fino al 2026: con le pertinenze)</option><option value="other">Seconda casa, casa in affitto, negozio, ufficio (nel 2027: anche un garage)</option><option value="business">Locale industriale o artigianale, magazzino</option><option value="annex">Pertinenza diversa da un parcheggio, casetta da giardino (2027: non tassata)</option></select>
   <div class="row2">
     <div><label for="ta-surface">Nuova superficie imponibile (m²)</label>
     <input id="ta-surface" inputmode="decimal" autocomplete="off" value="20"></div>
     <div><label for="ta-existing">Superficie già costruita dell&#39;abitazione (m²)</label>
     <input id="ta-existing" inputmode="decimal" autocomplete="off" value="120"></div>
   </div>
-  <p class="small">Livelli chiusi e coperti con altezza oltre 1,80 m, misurati all&#39;interno dei muri (casetta, garage, veranda, ampliamento, casa). Per una casa nuova, superficie esistente 0; per una casetta o un ampliamento, la superficie attuale della casa e delle pertinenze.</p>
+  <p class="small">Livelli chiusi e coperti con altezza oltre 1,80 m, misurati all&#39;interno dei muri (garage, veranda, ampliamento, casa; casetta da giardino fino al 2026), arrotondati al m² inferiore nel 2027. Per una casa nuova, superficie esistente 0; per un ampliamento, la superficie attuale della casa (e, fino al 2026, delle pertinenze).</p>
   <div class="row2">
     <div><label for="ta-pool">Piscina: superficie della vasca (m²)</label>
     <input id="ta-pool" inputmode="decimal" autocomplete="off" value="0"></div>
@@ -57,12 +57,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/taxe-amenagement-francia/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/taxe-amenagement-francia/">Spiegazioni e fonti ufficiali</a></p>
-  <p class="small">Calcolo indicativo della taxe d&#39;aménagement francese di un progetto autorizzato nel 2024, 2025 o 2026, ai valori forfettari dell&#39;anno dell&#39;autorizzazione e alle aliquote inserite, regole verificate il 06/12/2026. Ogni quota è arrotondata all&#39;euro inferiore, come negli esempi di service-public.gouv.fr: l&#39;avviso può differire di 1 € per quota. Non coperti: esenzioni facoltative deliberate localmente (casette fino a 20 m², abitazioni con PTZ…), edilizia sociale, cambi di destinazione, ricostruzioni, settori ZAC e PUP, la tassa di archeologia preventiva. Fa fede l&#39;avviso della DGFiP. Non è consulenza legale o fiscale.</p>
+  <p class="small">Calcolo indicativo della taxe d&#39;aménagement francese per un progetto autorizzato nel 2024, 2025, 2026 (fino al 30 dicembre) o 2027, ai valori forfettari dell&#39;anno dell&#39;autorizzazione e alle aliquote inserite, regole verificate il 01/01/2027 (per il 2027: legge di bilancio per il 2027). Ogni quota è arrotondata all&#39;euro inferiore, come negli esempi di service-public.gouv.fr: l&#39;avviso può differire di 1 € per quota. Non coperti: esenzioni facoltative deliberate localmente (abitazioni con PTZ…), edilizia sociale, cambi di destinazione, ricostruzioni, settori ZAC e PUP, la tassa di archeologia preventiva e, per il 2027, l&#39;ampliamento di un&#39;abitazione principale di meno di 100 m². Fa fede l&#39;avviso della DGFiP. Non è una consulenza legale o fiscale.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "tam", "base": "/"};</script>
-<script src="/js/t-it.js?v=b413f1d9" defer></script>
-<script src="/js/calc.js?v=b413f1d9" defer></script>
+<script src="/js/t-it.js?v=057ca270" defer></script>
+<script src="/js/calc.js?v=057ca270" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

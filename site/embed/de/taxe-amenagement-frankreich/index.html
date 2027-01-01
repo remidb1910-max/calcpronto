@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
+<link rel="stylesheet" href="/css/style.css?v=057ca270">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -18,20 +18,20 @@
 <form class="calc" onsubmit="return false">
   <div class="row2">
     <div><label for="ta-year">Jahr der Genehmigung</label>
-    <select id="ta-year"><option value="2026" selected>2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
+    <select id="ta-year"><option value="2027" selected>2027</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
     <div><label for="ta-region">Ort</label>
     <select id="ta-region"><option value="other" selected>Außerhalb der Île-de-France</option><option value="idf">Île-de-France (Großraum Paris)</option></select></div>
   </div>
-  <p class="small">Jahr, in dem die Baugenehmigung erteilt oder die Bauanzeige angenommen wurde: Seine Werte gelten, unabhängig vom Ende der Arbeiten.</p>
+  <p class="small">Jahr, in dem die Baugenehmigung erteilt oder die Bauanzeige angenommen wurde: Seine Werte gelten, unabhängig vom Ende der Arbeiten. 2027: Regeln des Haushaltsgesetzes 2027 (2026: Genehmigungen bis 30. Dezember).</p>
   <label for="ta-use">Nutzung</label>
-  <select id="ta-use"><option value="main_residence" selected>Hauptwohnsitz oder Nebengebäude davon</option><option value="other">Zweitwohnsitz, Mietwohnung, Laden, Büro</option><option value="business">Industrie- oder Handwerksgebäude, Lager</option></select>
+  <select id="ta-use"><option value="main_residence" selected>Hauptwohnsitz (bis 2026: mit Nebengebäuden)</option><option value="other">Zweitwohnsitz, Mietwohnung, Laden, Büro (2027: auch Garage)</option><option value="business">Industrie- oder Handwerksgebäude, Lager</option><option value="annex">Nebengebäude außer Stellplätzen, Gartenhaus (2027: steuerfrei)</option></select>
   <div class="row2">
     <div><label for="ta-surface">Neue steuerpflichtige Fläche (m²)</label>
     <input id="ta-surface" inputmode="decimal" autocomplete="off" value="20"></div>
     <div><label for="ta-existing">Vorhandene Fläche der Wohnung (m²)</label>
     <input id="ta-existing" inputmode="decimal" autocomplete="off" value="120"></div>
   </div>
-  <p class="small">Geschlossene und überdachte Ebenen mit mehr als 1,80 m Raumhöhe, innen gemessen (Gartenhaus, Garage, Wintergarten, Anbau, Haus). Bei einem Neubau ist die vorhandene Fläche 0; bei Gartenhaus oder Anbau die heutige Fläche des Hauses mit Nebengebäuden.</p>
+  <p class="small">Geschlossene und überdachte Ebenen mit mehr als 1,80 m Raumhöhe, innen gemessen (Garage, Wintergarten, Anbau, Haus; Gartenhaus bis 2026), 2027 auf den m² abgerundet. Bei einem Neubau ist die vorhandene Fläche 0; bei einem Anbau die heutige Fläche des Hauses (bis 2026 mit Nebengebäuden).</p>
   <div class="row2">
     <div><label for="ta-pool">Pool: Beckenfläche (m²)</label>
     <input id="ta-pool" inputmode="decimal" autocomplete="off" value="0"></div>
@@ -57,12 +57,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/taxe-amenagement-frankreich/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/taxe-amenagement-frankreich/">Erklärungen und offizielle Quellen</a></p>
-  <p class="small">Unverbindliche Berechnung der französischen Taxe d&#39;aménagement für ein 2024, 2025 oder 2026 genehmigtes Vorhaben, mit den Pauschalwerten des Genehmigungsjahres und den eingegebenen Sätzen, Regeln geprüft am 06/12/2026. Jeder Anteil wird auf den Euro abgerundet, wie in den Beispielen von service-public.gouv.fr: Der Bescheid kann je Anteil um 1 € abweichen. Nicht erfasst: örtlich beschlossene Befreiungen (Gartenhäuser bis 20 m², PTZ-Wohnungen…), Sozialwohnungen, Nutzungsänderungen, Wiederaufbau, ZAC- und PUP-Gebiete, die Abgabe für präventive Archäologie. Maßgeblich ist der Bescheid der DGFiP. Keine Rechts- oder Steuerberatung.</p>
+  <p class="small">Unverbindliche Berechnung der französischen Taxe d&#39;aménagement für ein 2024, 2025, 2026 (bis 30. Dezember) oder 2027 genehmigtes Vorhaben, zu den Pauschalwerten des Genehmigungsjahres und den eingegebenen Sätzen, Regeln geprüft am 01/01/2027 (für 2027: Haushaltsgesetz 2027). Jeder Anteil wird auf den Euro abgerundet, wie in den Beispielen von service-public.gouv.fr: Der Bescheid kann je Anteil um 1 € abweichen. Nicht abgedeckt: örtlich beschlossene Befreiungen (PTZ-Wohnungen…), Sozialwohnungen, Nutzungsänderungen, Wiederaufbau, ZAC- und PUP-Gebiete, die Abgabe für präventive Archäologie und für 2027 der Anbau an einen Hauptwohnsitz unter 100 m². Maßgeblich ist der Bescheid der DGFiP. Keine Rechts- oder Steuerberatung.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "tam", "base": "/"};</script>
-<script src="/js/t-de.js?v=b413f1d9" defer></script>
-<script src="/js/calc.js?v=b413f1d9" defer></script>
+<script src="/js/t-de.js?v=057ca270" defer></script>
+<script src="/js/calc.js?v=057ca270" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

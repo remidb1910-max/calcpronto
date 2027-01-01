@@ -8301,37 +8301,57 @@
   // constructions of 5 m² or less and basins of 10 m² or less not taxed; outdoor parking spaces. Bases rounded to the
   // nearest euro, each part rounded down to the euro. Integers: 1/100 m², thousandths of a percent, euros.
   var Tam = {
-    V: { 2024: [914, 1036, 258, 3000, 6000], 2025: [930, 1054, 262, 3052, 6105], 2026: [892, 1011, 251, 2928, 5857] },
+    V: { 2024: [914, 1036, 258, 3000, 6000], 2025: [930, 1054, 262, 3052, 6105], 2026: [892, 1011, 251, 2928, 5857], 2027: [916, 1039, 257, 3009, 6019] },
     ALLOW: 100, SMALL: 5, POOLFREE: 10, SINGLE: 1500, LARGE: 3000, CMIN: 1000, CNORM: 5000, CMAX: 20000, DMAX: 2500, RMAX: 1000,
     MAXM2: 1000000, MAXPOOL: 10000, MAXSP: 100000,
+    // authorisations of 2027: finance law for 2027 (loi n° 2026-1330, art. 89 and 90), as the devtaxfr engine
+    REFORM: 2027, SINGLE27: 2000, LARGE27: 500,
+    reform: function (year) { return year >= Tam.REFORM; },
     values: function (year, idf) {
       var v = Tam.V[year], value = idf ? v[1] : v[0];
       return { value: value, half: Math.floor(value / 2), pool: v[2], parking: v[3], parkingMax: v[4] };
     },
     rbase: function (c) { return Math.floor((c + 50) / 100); },
     part: function (base, m) { return Math.floor(base * m / 100000); },
-    split: function (s, use, existing) {
+    // null: extension of a main home below 100 m² authorised in 2027 (not calculated, as the engine)
+    split: function (s, use, existing, year) {
       if (use === "business") return [s, 0];
-      if (use === "main_residence") { var room = Math.max(0, Tam.ALLOW * 100 - existing), a = Math.min(s, room); return [a, s - a]; }
+      if (use === "annex" || s === 0) return [0, 0];
+      if (use === "main_residence") {
+        if (Tam.reform(year)) {
+          if (existing > 0 && existing < Tam.ALLOW * 100) return null;
+          var a27 = existing ? 0 : Math.min(s, Tam.ALLOW * 100);
+          return [a27, s - a27];
+        }
+        var room = Math.max(0, Tam.ALLOW * 100 - existing), a = Math.min(s, room); return [a, s - a];
+      }
       return [0, s];
     },
     // o: {surface, existing, pool (1/100 m²), spaces, spaceValue (euros or null), use, rc, rd, rr (thousandths of %), idf, year}
+    // returns {error: key} for an annex before 2027 or an extension of a main home below 100 m² in 2027
     compute: function (o) {
       var T0 = Tam, v = T0.values(o.year, o.idf), sv = o.spaceValue === null || o.spaceValue === undefined ? v.parking : o.spaceValue;
-      var small = o.surface > 0 && o.surface <= T0.SMALL * 100, taxable = small ? 0 : o.surface;
-      var sp = T0.split(taxable, o.use, o.existing || 0);
+      var R = T0.reform(o.year), annex = o.use === "annex";
+      if (annex && o.surface && !R) return { error: "ta_err_annex_year" };
+      var surf = R ? Math.floor(o.surface / 100) * 100 : o.surface;       // 2027: rounded down to the m²
+      var existing = o.use === "main_residence" ? (R ? Math.floor((o.existing || 0) / 100) * 100 : (o.existing || 0)) : 0;
+      var small = o.surface > 0 && surf <= T0.SMALL * 100 && !annex, taxable = (small || annex) ? 0 : surf;
+      var sp = T0.split(taxable, o.use, existing, o.year);
+      if (sp === null) return { error: "ta_err_extension" };
       var construction = T0.rbase(sp[0] * v.half + sp[1] * v.value);
       var poolFree = o.pool > 0 && o.pool <= T0.POOLFREE * 100, pool = poolFree ? 0 : T0.rbase(o.pool * v.pool);
       var parking = o.spaces * sv, base = construction + pool + parking;
       var rr = o.idf ? o.rr : 0;
       var commune = T0.part(base, o.rc), department = T0.part(base, o.rd), region = T0.part(base, rr), total = commune + department + region;
-      var titles = total <= T0.SINGLE ? (total ? [total * 100] : []) : [total * 50, total * 50];
+      var single = R ? T0.SINGLE27 : T0.SINGLE;
+      var titles = total <= single ? (total ? [total * 100] : []) : [total * 50, total * 50];
       var noAllow = null;
       if (sp[0]) { var b2 = T0.rbase(taxable * v.value) + pool + parking; noAllow = T0.part(b2, o.rc) + T0.part(b2, o.rd) + T0.part(b2, rr); }
       return { values: v, spaceValue: sv, small: small, taxable: taxable, allowed: sp[0], full: sp[1], poolFree: poolFree,
                construction: construction, pool: pool, parking: parking, base: base, commune: commune, department: department,
-               region: region, total: total, perPoint: base, titles: titles, large: o.surface >= T0.LARGE * 100,
-               noAllow: noAllow, saving: noAllow === null ? 0 : noAllow - total };
+               region: region, total: total, perPoint: base, titles: titles, large: surf >= (R ? T0.LARGE27 : T0.LARGE) * 100 && !annex,
+               noAllow: noAllow, saving: noAllow === null ? 0 : noAllow - total, measured: surf, existing: existing,
+               annex: annex && o.surface > 0, reform: R };
     },
     // a string to an integer number of 1/unit (scale 100 for m², 1000 for rates), or NaN; "" -> 0 when empty is allowed
     scaled: function (s, scale) {
@@ -8368,6 +8388,11 @@
       if (!isFinite(rr) || rr < 0 || rr > T0.RMAX) { hint("ta_err_rr"); return; }
       if (s === 0 && pc === 0 && nsp === 0) { hint("ta_err_empty"); return; }
       var r = T0.compute({ surface: s, existing: ex, pool: pc, spaces: nsp, spaceValue: sv, use: use, rc: rc, rd: rd, rr: rr, idf: idf, year: year });
+      if (r.error === "ta_err_extension") {
+        var rf = T0.compute({ surface: s, existing: 0, pool: pc, spaces: nsp, spaceValue: sv, use: "other", rc: rc, rd: rd, rr: rr, idf: idf, year: year });
+        hint("ta_err_extension", { n: e(rf.total) }); return;
+      }
+      if (r.error) { hint(r.error); return; }
       var sp = CP.lang === "en" ? "" : " ", pct = function (m) { return fmt(m / 1000, m % 1000 === 0 ? 0 : (m % 100 === 0 ? 1 : (m % 10 === 0 ? 2 : 3))) + sp + "%"; };
       var m2 = function (c) { return t("ta_m2", { q: fmt(c / 100, c % 100 ? 2 : 0) }); };
       var kv = function (key, val, cls) { return "<div class='kv" + (cls ? " " + cls : "") + "'><span>" + esc(key) + "</span><b>" + val + "</b></div>"; };
@@ -8396,19 +8421,25 @@
       });
       h += "</tbody></table></div>";
       var notes = [];
+      if (r.reform && r.measured !== s && !r.annex) notes.push(t("ta_note_round", { m: m2(r.measured), s: m2(s) }));
+      if (r.annex) notes.push(t("ta_note_annex", { s: m2(s) }));
       if (r.small) notes.push(t("ta_note_small", { s: m2(s) }));
-      if (use === "main_residence" && r.taxable) {
+      if (use === "main_residence" && r.taxable && r.reform) {
+        notes.push(r.allowed ? t("ta_note_allow27", { a: m2(r.allowed), h: e0(v.half), v: e0(v.value), n: e(r.noAllow) }) : t("ta_note_no_allow27", { e: m2(r.existing) }));
+        notes.push(t("ta_note_rp"));
+      } else if (use === "main_residence" && r.taxable) {
         notes.push(r.allowed ? t("ta_note_allow", { a: m2(r.allowed), h: e0(v.half), v: e0(v.value), n: e(r.noAllow) }) : t("ta_note_no_allow", { e: m2(ex) }));
         notes.push(t("ta_note_rp"));
       } else if (use === "business" && r.taxable) notes.push(t("ta_note_business"));
       if (r.poolFree) notes.push(t("ta_note_pool_free"));
-      else if (pc) notes.push(t("ta_note_pool", { s: m2(pc), v: e0(v.pool) }));
+      else if (pc) notes.push(t(r.reform ? "ta_note_pool27" : "ta_note_pool", { s: m2(pc), v: e0(v.pool) }));
       if (nsp) notes.push(t(sv === null ? "ta_note_parking" : "ta_note_parking_voted", { n: nsp, v: e0(r.spaceValue) }));
       if (rc > T0.CNORM) notes.push(t("ta_note_rate_high"));
       if (rc === 0) notes.push(t("ta_note_rate_zero"));
-      if (r.large) notes.push(t("ta_note_large"));
+      if (r.large) notes.push(t(r.reform ? "ta_note_large27" : "ta_note_large"));
+      if (year === 2026) notes.push(t("ta_note_31dec"));
       notes.push(t("ta_note_declare"));
-      notes.push(t("ta_note_scope"));
+      notes.push(t(r.reform ? "ta_note_scope27" : "ta_note_scope"));
       notes.forEach(function (x) { h += "<p class='small'>" + esc(x) + "</p>"; });
       out.innerHTML = h;
     }

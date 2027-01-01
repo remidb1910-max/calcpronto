@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
+<link rel="stylesheet" href="/css/style.css?v=057ca270">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -18,20 +18,20 @@
 <form class="calc" onsubmit="return false">
   <div class="row2">
     <div><label for="ta-year">Year of the permit</label>
-    <select id="ta-year"><option value="2026" selected>2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
+    <select id="ta-year"><option value="2027" selected>2027</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
     <div><label for="ta-region">Location</label>
     <select id="ta-region"><option value="other" selected>Outside Île-de-France</option><option value="idf">Île-de-France (Paris region)</option></select></div>
   </div>
-  <p class="small">Year the building permit was granted or the prior declaration accepted: its values apply, whenever the works end.</p>
+  <p class="small">Year the building permit was granted or the prior declaration accepted: its values apply, whenever the works end. 2027: rules of the finance law for 2027 (2026: permits up to 30 December).</p>
   <label for="ta-use">Use</label>
-  <select id="ta-use"><option value="main_residence" selected>Main home or an annex of it</option><option value="other">Second home, rented home, shop, office</option><option value="business">Industrial or craft premises, warehouse</option></select>
+  <select id="ta-use"><option value="main_residence" selected>Main home (until 2026: with its annexes)</option><option value="other">Second home, rented home, shop, office (in 2027: also a garage)</option><option value="business">Industrial or craft premises, warehouse</option><option value="annex">Annex other than parking, garden shed (2027: not taxed)</option></select>
   <div class="row2">
     <div><label for="ta-surface">New taxable surface (m²)</label>
     <input id="ta-surface" inputmode="decimal" autocomplete="off" value="20"></div>
     <div><label for="ta-existing">Existing surface of the home (m²)</label>
     <input id="ta-existing" inputmode="decimal" autocomplete="off" value="120"></div>
   </div>
-  <p class="small">Closed and covered levels with a ceiling above 1.80 m, measured inside the walls (shed, garage, veranda, extension, house). For a new house the existing surface is 0; for a shed or an extension, the current surface of the house and its annexes.</p>
+  <p class="small">Closed and covered levels with a ceiling above 1.80 m, measured inside the walls (garage, veranda, extension, house; garden shed until 2026), rounded down to the m² in 2027. For a new house the existing surface is 0; for an extension, the current surface of the house (and, until 2026, of its annexes).</p>
   <div class="row2">
     <div><label for="ta-pool">Pool: basin surface (m²)</label>
     <input id="ta-pool" inputmode="decimal" autocomplete="off" value="0"></div>
@@ -57,12 +57,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Free calculator by <a class="embed-brand" href="https://calcpronto.com/en/french-development-tax-calculator/">CalcPronto</a></span> · <a href="https://calcpronto.com/en/french-development-tax-calculator/">Explanations and official sources</a></p>
-  <p class="small">Indicative calculation of the French taxe d&#39;aménagement on a project authorised in 2024, 2025 or 2026, at the flat values of the year of the authorisation and the rates you enter, rules checked on 06/12/2026. Each part is rounded down to the euro, as in the examples of service-public.gouv.fr: the notice can differ by €1 per part. Not covered: optional exemptions voted locally (sheds of 20 m² or less, PTZ homes…), social housing, change of use, reconstruction, ZAC and PUP sectors, the preventive archaeology tax. The DGFiP notice prevails. Not legal or tax advice.</p>
+  <p class="small">Indicative calculation of the French taxe d&#39;aménagement on a project authorised in 2024, 2025, 2026 (until 30 December) or 2027, at the flat values of the year of the authorisation and the rates you enter, rules checked on 01/01/2027 (for 2027: finance law for 2027). Each part is rounded down to the euro, as in the examples of service-public.gouv.fr: the notice can differ by €1 per part. Not covered: optional exemptions voted locally (PTZ homes…), social housing, change of use, reconstruction, ZAC and PUP sectors, the preventive archaeology tax and, for 2027, the extension of a main home under 100 m². The DGFiP notice prevails. Not legal or tax advice.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "en", "locale": "en-GB", "currency": "EUR", "page": "tam", "base": "/"};</script>
-<script src="/js/t-en.js?v=b413f1d9" defer></script>
-<script src="/js/calc.js?v=b413f1d9" defer></script>
+<script src="/js/t-en.js?v=057ca270" defer></script>
+<script src="/js/calc.js?v=057ca270" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

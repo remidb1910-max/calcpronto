@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=b413f1d9">
+<link rel="stylesheet" href="/css/style.css?v=057ca270">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -18,20 +18,20 @@
 <form class="calc" onsubmit="return false">
   <div class="row2">
     <div><label for="ta-year">Année de l&#39;autorisation</label>
-    <select id="ta-year"><option value="2026" selected>2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
+    <select id="ta-year"><option value="2027" selected>2027</option><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option></select></div>
     <div><label for="ta-region">Lieu</label>
     <select id="ta-region"><option value="other" selected>Hors Île-de-France</option><option value="idf">Île-de-France</option></select></div>
   </div>
-  <p class="small">Année où le permis de construire a été accordé ou la déclaration préalable acceptée : ses valeurs s&#39;appliquent, quelle que soit la date de fin des travaux.</p>
+  <p class="small">Année où le permis de construire a été accordé ou la déclaration préalable acceptée : ses valeurs s&#39;appliquent, quelle que soit la date de fin des travaux. 2027 : règles de la loi de finances pour 2027 (2026 : autorisation jusqu&#39;au 30 décembre).</p>
   <label for="ta-use">Usage</label>
-  <select id="ta-use"><option value="main_residence" selected>Résidence principale ou son annexe</option><option value="other">Résidence secondaire, logement loué, commerce, bureau</option><option value="business">Local industriel ou artisanal, entrepôt</option></select>
+  <select id="ta-use"><option value="main_residence" selected>Résidence principale (jusqu&#39;en 2026 : avec ses annexes)</option><option value="other">Résidence secondaire, logement loué, commerce, bureau (en 2027 : aussi un garage)</option><option value="business">Local industriel ou artisanal, entrepôt</option><option value="annex">Annexe hors stationnement, abri de jardin (2027 : non taxée)</option></select>
   <div class="row2">
     <div><label for="ta-surface">Surface taxable créée (m²)</label>
     <input id="ta-surface" inputmode="decimal" autocomplete="off" value="20"></div>
     <div><label for="ta-existing">Surface déjà construite du logement (m²)</label>
     <input id="ta-existing" inputmode="decimal" autocomplete="off" value="120"></div>
   </div>
-  <p class="small">Niveaux clos et couverts de plus de 1,80 m sous plafond, mesurés à l&#39;intérieur des murs (abri, garage, véranda, extension, maison). Pour une maison neuve, surface existante 0 ; pour un abri ou une extension, la surface actuelle de la maison et de ses annexes.</p>
+  <p class="small">Niveaux clos et couverts de plus de 1,80 m sous plafond, mesurés à l&#39;intérieur des murs (garage, véranda, extension, maison ; abri de jardin jusqu&#39;en 2026), arrondis au m² inférieur en 2027. Pour une maison neuve, surface existante 0 ; pour une extension, la surface actuelle de la maison (et, jusqu&#39;en 2026, de ses annexes).</p>
   <div class="row2">
     <div><label for="ta-pool">Piscine : surface du bassin (m²)</label>
     <input id="ta-pool" inputmode="decimal" autocomplete="off" value="0"></div>
@@ -57,12 +57,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/taxe-amenagement/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/taxe-amenagement/">Explications et sources officielles</a></p>
-  <p class="small">Calcul indicatif de la taxe d&#39;aménagement d&#39;un projet autorisé en 2024, 2025 ou 2026, aux valeurs forfaitaires de l&#39;année de l&#39;autorisation et aux taux que vous saisissez, règles vérifiées le 06/12/2026. Chaque part est arrondie à l&#39;euro inférieur, comme dans les exemples de service-public.gouv.fr : l&#39;avis peut différer d&#39;un euro par part. Non couverts : exonérations facultatives votées par la commune ou le département (abris de 20 m² ou moins, logements financés par un PTZ…), logements sociaux, changements de destination, reconstructions, secteurs de ZAC et PUP, taxe d&#39;archéologie préventive. L&#39;avis de la DGFiP fait foi. Ce n&#39;est pas un conseil juridique ou fiscal.</p>
+  <p class="small">Calcul indicatif de la taxe d&#39;aménagement d&#39;un projet autorisé en 2024, 2025, 2026 (jusqu&#39;au 30 décembre) ou 2027, aux valeurs forfaitaires de l&#39;année de l&#39;autorisation et aux taux que vous saisissez, règles vérifiées le 01/01/2027 (pour 2027 : loi de finances pour 2027). Chaque part est arrondie à l&#39;euro inférieur, comme dans les exemples de service-public.gouv.fr : l&#39;avis peut différer d&#39;un euro par part. Non couverts : exonérations facultatives votées par la commune ou le département (logements financés par un PTZ…), logements sociaux, changements de destination, reconstructions, secteurs de ZAC et PUP, taxe d&#39;archéologie préventive et, pour 2027, l&#39;extension d&#39;une résidence principale de moins de 100 m². L&#39;avis de la DGFiP fait foi. Ce n&#39;est pas un conseil juridique ou fiscal.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "tam", "base": "/"};</script>
-<script src="/js/t-fr.js?v=b413f1d9" defer></script>
-<script src="/js/calc.js?v=b413f1d9" defer></script>
+<script src="/js/t-fr.js?v=057ca270" defer></script>
+<script src="/js/calc.js?v=057ca270" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
