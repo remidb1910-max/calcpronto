@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=057ca270">
+<link rel="stylesheet" href="/css/style.css?v=1550761d">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,8 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculateur</h2>
 <form class="calc" onsubmit="return false">
+  <label for="oe-year">Année</label>
+  <select id="oe-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
   <label for="oe-gross">Salaire brut mensuel (€)</label>
   <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
   <p class="small">Votre salaire brut par mois selon votre contrat (Bruttogehalt), le même chaque mois.</p>
@@ -23,6 +25,11 @@
   <select id="oe-payments"><option value="14" selected>14 (avec les 13e et 14e mois)</option><option value="12">12 (sans primes annuelles)</option></select>
   <label for="oe-state">Land de travail</label>
   <select id="oe-state"><option value="other" selected>Tous sauf Vienne (cotisation logement 0,50 %)</option><option value="vienna">Vienne (cotisation logement 0,75 %)</option></select>
+  <div id="oe-contract-box">
+    <label for="oe-contract">Début du contrat</label>
+    <select id="oe-contract"><option value="before_2027" selected>Avant 2027 (contrat en cours au 31 décembre 2026)</option><option value="from_2027">En 2027</option></select>
+    <p class="small">En 2027, la cotisation chômage réduite des bas salaires en dépend (jusqu&#39;à 2 751 € brut par mois).</p>
+  </div>
   <label for="oe-u18">Enfants de moins de 18 ans ouvrant droit aux allocations familiales</label>
   <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
   <label for="oe-o18">Enfants de 18 ans ou plus ouvrant droit aux allocations familiales</label>
@@ -30,7 +37,8 @@
   <p class="small">Pour le Familienbonus Plus demandé à l&#39;employeur (formulaire E 30).</p>
   <div id="oe-kids-box" hidden>
     <label for="oe-fb">Familienbonus Plus</label>
-    <select id="oe-fb"><option value="full" selected>Entier (166,68 € / 58,34 € par mois et par enfant)</option><option value="half">Moitié (partagé avec l&#39;autre parent)</option><option value="none">Non demandé à l&#39;employeur</option></select>
+    <select id="oe-fb"><option value="full" selected>Entier (166,68 € / 58,34 € par mois et par enfant)</option><option value="three_quarters">75 % (à partir de 2027 : partage 75/25 avec l&#39;autre parent)</option><option value="half">Moitié (partagé avec l&#39;autre parent)</option><option value="quarter">25 % (à partir de 2027 : partage 75/25 avec l&#39;autre parent)</option><option value="none">Non demandé à l&#39;employeur</option></select>
+    <p class="small">À partir de 2027, quand les deux parents le demandent et qu&#39;aucun enfant du foyer n&#39;a moins de 4 ans, le partage est 75/25 ou 50/50 ; le bonus entier pour un seul parent suppose un enfant de moins de 4 ans ou un seul bénéficiaire.</p>
     <label class="check"><input type="checkbox" id="oe-sole"> Seul revenu du foyer ou parent isolé (Alleinverdiener / Alleinerzieher)</label>
   </div>
 </form>  </section>
@@ -41,12 +49,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculateur gratuit fourni par <a class="embed-brand" href="https://calcpronto.com/fr/salaire-brut-net-autriche/">CalcPronto</a></span> · <a href="https://calcpronto.com/fr/salaire-brut-net-autriche/">Explications et sources officielles</a></p>
-  <p class="small">Calcul indicatif, règles vérifiées le 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), pour un salarié payé le même salaire brut chaque mois de 2026. Votre fiche de paie et votre avis d&#39;imposition font foi. Le forfait pendulaire, la cotisation syndicale, les majorations exonérées, les avantages en nature et les remboursements de la déclaration de revenus ne sont pas inclus.</p>
+  <p class="small">Calcul indicatif, règles vérifiées le 02/01/2027 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), pour un salarié payé le même salaire brut chaque mois de 2027. Votre fiche de paie et votre avis d&#39;imposition font foi. Le forfait pendulaire, la cotisation syndicale, les majorations exonérées, les avantages en nature et les remboursements de la déclaration de revenus ne sont pas inclus.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "fr", "locale": "fr-FR", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
-<script src="/js/t-fr.js?v=057ca270" defer></script>
-<script src="/js/calc.js?v=057ca270" defer></script>
+<script src="/js/t-fr.js?v=1550761d" defer></script>
+<script src="/js/calc.js?v=1550761d" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

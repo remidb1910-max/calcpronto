@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=057ca270">
+<link rel="stylesheet" href="/css/style.css?v=1550761d">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,8 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Rechner</h2>
 <form class="calc" onsubmit="return false">
+  <label for="oe-year">Jahr</label>
+  <select id="oe-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
   <label for="oe-gross">Bruttogehalt pro Monat (€)</label>
   <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
   <p class="small">Ihr monatliches Bruttogehalt laut Vertrag, jeden Monat gleich.</p>
@@ -23,6 +25,11 @@
   <select id="oe-payments"><option value="14" selected>14 (mit Urlaubszuschuss und Weihnachtsremuneration)</option><option value="12">12 (ohne Sonderzahlungen)</option></select>
   <label for="oe-state">Bundesland des Arbeitsorts</label>
   <select id="oe-state"><option value="other" selected>Alle außer Wien (Wohnbauförderung 0,50 %)</option><option value="vienna">Wien (Wohnbauförderung 0,75 %)</option></select>
+  <div id="oe-contract-box">
+    <label for="oe-contract">Beginn des Dienstverhältnisses</label>
+    <select id="oe-contract"><option value="before_2027" selected>Vor 2027 (am 31.12.2026 aufrechtes Dienstverhältnis)</option><option value="from_2027">Ab 2027</option></select>
+    <p class="small">2027 hängt der verringerte Arbeitslosenversicherungsbeitrag bei geringem Einkommen davon ab (bis 2.751 € brutto im Monat).</p>
+  </div>
   <label for="oe-u18">Kinder unter 18 mit Familienbeihilfe</label>
   <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
   <label for="oe-o18">Kinder ab 18 mit Familienbeihilfe</label>
@@ -30,7 +37,8 @@
   <p class="small">Für den beim Arbeitgeber beantragten Familienbonus Plus (Formular E 30).</p>
   <div id="oe-kids-box" hidden>
     <label for="oe-fb">Familienbonus Plus</label>
-    <select id="oe-fb"><option value="full" selected>Ganz (166,68 € / 58,34 € pro Monat und Kind)</option><option value="half">Halb (mit dem anderen Elternteil geteilt)</option><option value="none">Nicht beim Arbeitgeber beantragt</option></select>
+    <select id="oe-fb"><option value="full" selected>Ganz (166,68 € / 58,34 € pro Monat und Kind)</option><option value="three_quarters">75 % (ab 2027: Aufteilung 75 : 25 mit dem anderen Elternteil)</option><option value="half">Halb (mit dem anderen Elternteil geteilt)</option><option value="quarter">25 % (ab 2027: Aufteilung 75 : 25 mit dem anderen Elternteil)</option><option value="none">Nicht beim Arbeitgeber beantragt</option></select>
+    <p class="small">Ab 2027 gilt, wenn beide Elternteile beantragen und kein Kind im Haushalt unter 4 Jahre alt ist, die Aufteilung 75 : 25 oder 50 : 50; den ganzen Betrag für einen Elternteil gibt es nur mit einem Kind unter 4 oder bei nur einem Anspruchsberechtigten.</p>
     <label class="check"><input type="checkbox" id="oe-sole"> Alleinverdiener oder Alleinerzieher</label>
   </div>
 </form>  </section>
@@ -41,12 +49,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Kostenloser Rechner von <a class="embed-brand" href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/">CalcPronto</a></span> · <a href="https://calcpronto.com/de/brutto-netto-rechner-oesterreich/">Erklärungen und offizielle Quellen</a></p>
-  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), für Dienstnehmer mit jeden Monat gleichem Bruttogehalt im Jahr 2026. Maßgeblich sind die Lohnabrechnung und der Steuerbescheid. Pendlerpauschale, Gewerkschaftsbeitrag, steuerfreie Zulagen, Sachbezüge und Erstattungen der Arbeitnehmerveranlagung sind nicht berücksichtigt.</p>
+  <p class="small">Unverbindliche Berechnung, Regeln geprüft am 02/01/2027 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), für Dienstnehmer mit jeden Monat gleichem Bruttogehalt im Jahr 2027. Maßgeblich sind die Lohnabrechnung und der Steuerbescheid. Pendlerpauschale, Gewerkschaftsbeitrag, steuerfreie Zulagen, Sachbezüge und Erstattungen der Arbeitnehmerveranlagung sind nicht berücksichtigt.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "de", "locale": "de-DE", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
-<script src="/js/t-de.js?v=057ca270" defer></script>
-<script src="/js/calc.js?v=057ca270" defer></script>
+<script src="/js/t-de.js?v=1550761d" defer></script>
+<script src="/js/calc.js?v=1550761d" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

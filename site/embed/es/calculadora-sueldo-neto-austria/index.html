@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=057ca270">
+<link rel="stylesheet" href="/css/style.css?v=1550761d">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,8 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calculadora</h2>
 <form class="calc" onsubmit="return false">
+  <label for="oe-year">Año</label>
+  <select id="oe-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
   <label for="oe-gross">Sueldo bruto mensual (€)</label>
   <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
   <p class="small">Su sueldo bruto mensual según el contrato (Bruttogehalt), igual todos los meses.</p>
@@ -23,6 +25,11 @@
   <select id="oe-payments"><option value="14" selected>14 (con las pagas 13.ª y 14.ª)</option><option value="12">12 (sin pagas extra)</option></select>
   <label for="oe-state">Estado federado del trabajo</label>
   <select id="oe-state"><option value="other" selected>Todos salvo Viena (contribución de vivienda 0,50 %)</option><option value="vienna">Viena (contribución de vivienda 0,75 %)</option></select>
+  <div id="oe-contract-box">
+    <label for="oe-contract">Inicio del contrato</label>
+    <select id="oe-contract"><option value="before_2027" selected>Antes de 2027 (contrato vigente el 31 de diciembre de 2026)</option><option value="from_2027">En 2027</option></select>
+    <p class="small">En 2027 de ello depende la cotización por desempleo reducida de los sueldos bajos (hasta 2.751 € brutos al mes).</p>
+  </div>
   <label for="oe-u18">Hijos menores de 18 años con prestación familiar</label>
   <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
   <label for="oe-o18">Hijos de 18 años o más con prestación familiar</label>
@@ -30,7 +37,8 @@
   <p class="small">Para el Familienbonus Plus solicitado al empleador (formulario E 30).</p>
   <div id="oe-kids-box" hidden>
     <label for="oe-fb">Familienbonus Plus</label>
-    <select id="oe-fb"><option value="full" selected>Entero (166,68 € / 58,34 € al mes por hijo)</option><option value="half">Mitad (compartido con el otro progenitor)</option><option value="none">No solicitado al empleador</option></select>
+    <select id="oe-fb"><option value="full" selected>Entero (166,68 € / 58,34 € al mes por hijo)</option><option value="three_quarters">75 % (desde 2027: reparto 75/25 con el otro progenitor)</option><option value="half">Mitad (compartido con el otro progenitor)</option><option value="quarter">25 % (desde 2027: reparto 75/25 con el otro progenitor)</option><option value="none">No solicitado al empleador</option></select>
+    <p class="small">Desde 2027, si lo solicitan ambos progenitores y ningún hijo del hogar tiene menos de 4 años, el reparto es 75/25 o 50/50; el importe entero para uno solo exige un hijo menor de 4 años o un único beneficiario.</p>
     <label class="check"><input type="checkbox" id="oe-sole"> Único perceptor de ingresos o familia monoparental (Alleinverdiener / Alleinerzieher)</label>
   </div>
 </form>  </section>
@@ -41,12 +49,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calculadora gratuita de <a class="embed-brand" href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/">CalcPronto</a></span> · <a href="https://calcpronto.com/es/calculadora-sueldo-neto-austria/">Explicaciones y fuentes oficiales</a></p>
-  <p class="small">Cálculo indicativo, normas verificadas el 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), para un trabajador con el mismo sueldo bruto todos los meses de 2026. Prevalecen la nómina y la liquidación del impuesto. No se incluyen los desplazamientos (Pendlerpauschale), la cuota sindical, los complementos exentos, las retribuciones en especie ni las devoluciones de la declaración.</p>
+  <p class="small">Cálculo indicativo, normas verificadas el 02/01/2027 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), para un trabajador con el mismo sueldo bruto todos los meses de 2027. Prevalecen la nómina y la liquidación del impuesto. No se incluyen los desplazamientos (Pendlerpauschale), la cuota sindical, los complementos exentos, las retribuciones en especie ni las devoluciones de la declaración.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "es", "locale": "es-ES", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
-<script src="/js/t-es.js?v=057ca270" defer></script>
-<script src="/js/calc.js?v=057ca270" defer></script>
+<script src="/js/t-es.js?v=1550761d" defer></script>
+<script src="/js/calc.js?v=1550761d" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}

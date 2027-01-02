@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, follow">
 <base target="_blank">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/style.css?v=057ca270">
+<link rel="stylesheet" href="/css/style.css?v=1550761d">
 </head>
 <body class="embed">
 <main class="embed-main">
@@ -16,6 +16,8 @@
   <section class="card" aria-labelledby="calc-h">
     <h2 id="calc-h" style="margin-top:0;font-size:1.05rem">Calcolatore</h2>
 <form class="calc" onsubmit="return false">
+  <label for="oe-year">Anno</label>
+  <select id="oe-year"><option value="2027" selected>2027</option><option value="2026">2026</option></select>
   <label for="oe-gross">Stipendio lordo mensile (€)</label>
   <input id="oe-gross" inputmode="decimal" autocomplete="off" value="3500">
   <p class="small">Il tuo lordo mensile da contratto (Bruttogehalt), uguale ogni mese.</p>
@@ -23,6 +25,11 @@
   <select id="oe-payments"><option value="14" selected>14 (con 13ª e 14ª)</option><option value="12">12 (senza mensilità aggiuntive)</option></select>
   <label for="oe-state">Land del luogo di lavoro</label>
   <select id="oe-state"><option value="other" selected>Tutti tranne Vienna (contributo casa 0,50 %)</option><option value="vienna">Vienna (contributo casa 0,75 %)</option></select>
+  <div id="oe-contract-box">
+    <label for="oe-contract">Inizio del rapporto di lavoro</label>
+    <select id="oe-contract"><option value="before_2027" selected>Prima del 2027 (rapporto in corso al 31 dicembre 2026)</option><option value="from_2027">Nel 2027</option></select>
+    <p class="small">Nel 2027 ne dipende il contributo di disoccupazione ridotto per gli stipendi bassi (fino a 2.751 € lordi al mese).</p>
+  </div>
   <label for="oe-u18">Figli sotto i 18 anni con assegni familiari</label>
   <select id="oe-u18"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
   <label for="oe-o18">Figli di 18 anni o più con assegni familiari</label>
@@ -30,7 +37,8 @@
   <p class="small">Per il Familienbonus Plus chiesto al datore di lavoro (modulo E 30).</p>
   <div id="oe-kids-box" hidden>
     <label for="oe-fb">Familienbonus Plus</label>
-    <select id="oe-fb"><option value="full" selected>Intero (166,68 € / 58,34 € al mese per figlio)</option><option value="half">Metà (diviso con l&#39;altro genitore)</option><option value="none">Non chiesto al datore di lavoro</option></select>
+    <select id="oe-fb"><option value="full" selected>Intero (166,68 € / 58,34 € al mese per figlio)</option><option value="three_quarters">75 % (dal 2027: ripartizione 75/25 con l&#39;altro genitore)</option><option value="half">Metà (diviso con l&#39;altro genitore)</option><option value="quarter">25 % (dal 2027: ripartizione 75/25 con l&#39;altro genitore)</option><option value="none">Non chiesto al datore di lavoro</option></select>
+    <p class="small">Dal 2027, se lo chiedono entrambi i genitori e nessun figlio del nucleo ha meno di 4 anni, la ripartizione è 75/25 o 50/50; l&#39;importo intero per un solo genitore richiede un figlio sotto i 4 anni o un unico beneficiario.</p>
     <label class="check"><input type="checkbox" id="oe-sole"> Unico percettore di reddito o genitore solo (Alleinverdiener / Alleinerzieher)</label>
   </div>
 </form>  </section>
@@ -41,12 +49,12 @@
 </div>
 <footer class="embed-foot">
   <p><span>Calcolatore gratuito di <a class="embed-brand" href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/">CalcPronto</a></span> · <a href="https://calcpronto.com/it/calcolo-stipendio-netto-austria/">Spiegazioni e fonti ufficiali</a></p>
-  <p class="small">Calcolo indicativo, regole verificate il 18/12/2026 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), per un lavoratore con lo stesso lordo ogni mese del 2026. Prevalgono la busta paga e l&#39;accertamento fiscale. Non sono inclusi l&#39;indennità per pendolari, la quota sindacale, le maggiorazioni esenti, i benefit in natura e i rimborsi della dichiarazione.</p>
+  <p class="small">Calcolo indicativo, regole verificate il 02/01/2027 (bmf.gv.at, ris.bka.gv.at, gesundheitskasse.at), per un lavoratore con lo stesso lordo ogni mese del 2027. Prevalgono la busta paga e l&#39;accertamento fiscale. Non sono inclusi l&#39;indennità per pendolari, la quota sindacale, le maggiorazioni esenti, i benefit in natura e i rimborsi della dichiarazione.</p>
 </footer>
 </main>
 <script>window.CP = {"lang": "it", "locale": "it-IT", "currency": "EUR", "page": "salaryat", "base": "/"};</script>
-<script src="/js/t-it.js?v=057ca270" defer></script>
-<script src="/js/calc.js?v=057ca270" defer></script>
+<script src="/js/t-it.js?v=1550761d" defer></script>
+<script src="/js/calc.js?v=1550761d" defer></script>
 <script>
 (function(){if(window.parent===window)return;var last=0;
 function send(){var h=Math.ceil(document.body.getBoundingClientRect().height);if(h!==last){last=h;try{parent.postMessage({cpHeight:h},"*")}catch(e){}}}
